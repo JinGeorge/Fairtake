@@ -348,8 +348,10 @@ def test_contested_group_counts_as_contested():
                                         group_status="contested", alt_group="conditional")}
     sub = run(labels, _cameras()).sub_issues[0]
     assert sub.contested_count == 1 and sub.stance_contested["support"] == 1
-    assert sub.stance_result.robust is True  # the stance itself is agreed
-    assert sub.group_result.robust is False  # for 21 or 20 of 35: majority or narrow
+    # The stance is agreed, but pass B's group puts r01 in the only conditional stance:
+    # support 21 or 20 of 35, majority or narrow, at both levels.
+    assert sub.stance_result.robust is False and sub.stance_result.alt_kinds == ["narrow_majority"]
+    assert sub.group_result.robust is False
 
 
 # ---------------------------------------------------------------------------
@@ -367,3 +369,42 @@ def test_exclusion_of_unknown_response_rejected():
 def test_alt_exclusion_must_name_a_counted_response():
     with pytest.raises(ValueError, match="alt_exclusions"):
         run(build({"a": 5}), {"main": book(st("a"))}, triage={"x": "off_topic"}, alt_exclusions={"x": "off_topic"})
+
+
+# ---------------------------------------------------------------------------
+# v2.3: mismatches at stance level
+# ---------------------------------------------------------------------------
+
+
+def _broad_conditional(n_for_in_conditional=2):
+    """Poll 5 as the live run saw it: supporters inside a broad `conditional` stance."""
+    codebook = {"main": book(st("support", "for"), st("against", "against"), st("conditional", "conditional"),
+                             st("alternative", "alternative"))}
+    labels = build({"support": 17, "against": 9, "conditional": 7, "alternative": 1, "other": 1})
+    cond = [rid for rid, lab in labels.items() if lab["main"].stance == "conditional"]
+    _with_groups(labels, {rid: "for" for rid in cond[:n_for_in_conditional]})
+    return labels, codebook
+
+
+def test_mismatch_makes_a_confident_wrong_stance_call_unsettled():
+    labels, codebook = _broad_conditional()
+    sub = run(labels, codebook).sub_issues[0]
+    assert (sub.stance_result.kind, sub.stance_result.stance_id) == ("plurality", "support")  # 17 of 35
+    assert sub.stance_result.robust is False
+    assert sub.stance_result.alt_kinds == ["narrow_majority"]  # 19 of 35 if they belong in `support`
+    assert sub.group_result.kind == "narrow_majority" and sub.group_flags == ["conditional"]
+
+
+def test_no_stance_move_when_two_stances_share_the_group():
+    labels, codebook = _broad_conditional()
+    codebook["main"].insert(1, st("support_later", "for"))  # now two `for` stances: no single target
+    sub = run(labels, codebook).sub_issues[0]
+    assert sub.stance_result.robust is True
+
+
+def test_other_is_never_moved_at_stance_level():
+    labels, codebook = _broad_conditional(n_for_in_conditional=0)
+    other = [rid for rid, lab in labels.items() if lab["main"].stance == "other"]
+    _with_groups(labels, {rid: "for" for rid in other})
+    sub = run(labels, codebook).sub_issues[0]
+    assert sub.stance_result.robust is True

@@ -151,3 +151,8 @@ def exclusion_agreement_with(proposed: Mapping[str, str], final: Mapping[str, Fi
     if not ids:
         return 1.0
     return sum((rid in proposed) == (rid in final) for rid in ids) / len(ids)
+
+
+# Public names for reconciling single labels, used for the Call 1b merge.
+reconcile_label = _final
+mark_contested = _contested

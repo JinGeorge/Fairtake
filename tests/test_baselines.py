@@ -236,3 +236,13 @@ def test_failed_run_is_recorded_and_others_continue(tmp_path):
 
 def test_excluded_marker_is_shared_with_the_scorer():
     assert EXCLUDED == "excluded"
+
+
+def test_null_theme_id_is_renamed():
+    poll_id = "poll1_pool_hours"
+    answer = perfect_answer(poll_id)
+    answer["sub_issues"][0]["themes"][0]["id"] = "null"
+    client = client_for([poll_id], override={poll_id: {"StrongBaselineOutput": answer}})
+    report, _ = single_call.run(load_poll(poll_id, CFG), SETTINGS, client, base_seed=1)
+    ids = {t.stance_id for t in report.sub_issues[0].themes}
+    assert "null" not in ids and "theme1" in ids

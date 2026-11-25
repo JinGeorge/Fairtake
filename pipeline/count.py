@@ -198,10 +198,32 @@ def _enumerate(
     return _Robustness(robust, _sorted_kinds({k for k, _ in outcomes} - {base[0]}))
 
 
-def _stance_outcome(version: Version, sub: str) -> str | None:
+def _stance_outcomes(version: Version, sub: str, groups: Mapping[str, str | None],
+                     only_stance_of: Mapping[str, str]) -> set[str | None]:
+    """Possible stances for one version at stance level.
+
+    A mismatched response (own group differs from its stance's group) may also
+    belong to the stance of its own group, when exactly one stance has that
+    group (``only_stance_of``): the shared codebook may have put it in the wrong
+    stance even though both passes agreed (spec §4.7, v2.3).
+    """
     if not _is_in(version):
-        return None
-    return version[sub][0]  # type: ignore[index]
+        return {None}
+    stance, group = version[sub]  # type: ignore[index]
+    out: set[str | None] = {stance}
+    if stance != OTHER and group != _stance_group(groups, stance) and group in only_stance_of:
+        out.add(only_stance_of[group])
+    return out
+
+
+def _only_stance_of(groups: Mapping[str, str | None], real_stances: Sequence[str]) -> dict[str, str]:
+    """Group type -> stance, for group types held by exactly one real stance."""
+    by_group: dict[str, list[str]] = {}
+    for s in real_stances:
+        g = groups.get(s)
+        if g is not None:
+            by_group.setdefault(g, []).append(s)
+    return {g: ids[0] for g, ids in by_group.items() if len(ids) == 1}
 
 
 def _group_outcomes(version: Version, sub: str, groups: Mapping[str, str | None]) -> set[str | None]:
@@ -228,8 +250,10 @@ def _robustness(
     n_s = n_g = 0
     units_s: list[list[str | None]] = []
     units_g: list[list[str | None]] = []
+    single = _only_stance_of(groups, real_stances)
     for primary, alt in versions.values():
-        s_opts = sorted({_stance_outcome(primary, sub), _stance_outcome(alt, sub)}, key=str)
+        s_opts = sorted(_stance_outcomes(primary, sub, groups, single) | _stance_outcomes(alt, sub, groups, single),
+                        key=str)
         g_opts = sorted(_group_outcomes(primary, sub, groups) | _group_outcomes(alt, sub, groups), key=str)
         for opts, fixed, units, is_stance in ((s_opts, fixed_s, units_s, True), (g_opts, fixed_g, units_g, False)):
             if len(opts) > 1:

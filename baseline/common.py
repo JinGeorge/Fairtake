@@ -23,6 +23,7 @@ from pipeline.seeds import shuffled
 from schema.report import (
     NOT_ADDRESSED,
     OTHER,
+    FORBIDDEN_STANCE_IDS,
     RESERVED_STANCES,
     BaselineExclusion,
     BaselineSubIssue,
@@ -56,7 +57,7 @@ def user_message(prepared: PreparedPoll, sub_questions: Sequence[str] | None, se
 def clean_id(raw: str, used: set[str], fallback: str) -> str:
     """A valid, unique stance or sub-issue id (``^[a-z0-9_]{1,40}$``, not reserved)."""
     out = _ID_CHARS.sub("_", raw.strip().lower()).strip("_")[:_MAX_ID]
-    if not out or out in used or out in RESERVED_STANCES:
+    if not out or out in used or out in RESERVED_STANCES or out in FORBIDDEN_STANCE_IDS:
         out = fallback
         k = 2
         while out in used:

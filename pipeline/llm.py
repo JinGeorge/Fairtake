@@ -281,8 +281,13 @@ class LLMClient:
         return completion, False
 
     def call_json(self, call: str, system: str, user: str, output_model: type[T], usage: Usage,
-                  seed: int | None = None) -> T:
-        """One structured call. ``call`` names the model slot in ``llm.models``."""
+                  seed: int | None = None, context: dict[str, Any] | None = None) -> T:
+        """One structured call. ``call`` names the model slot in ``llm.models``.
+
+        ``context`` is passed to Pydantic validation, so output models can check
+        rules that depend on the poll (known ids, ``max_stances``); a broken rule
+        triggers the one repair attempt like any other format error.
+        """
         model = self.model_for(call)
         payload = {
             "provider": self.settings.provider,
@@ -301,7 +306,7 @@ class LLMClient:
         cost = self._cost(model, completion)
         repaired = False
         try:
-            result = output_model.model_validate_json(completion.text)
+            result = output_model.model_validate_json(completion.text, context=context)
         except ValidationError as err:
             repaired = True
             problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in err.errors()[:20])
@@ -313,7 +318,7 @@ class LLMClient:
             repair_cost = self._cost(model, completion)
             cost = None if cost is None or repair_cost is None else cost + repair_cost
             try:
-                result = output_model.model_validate_json(completion.text)
+                result = output_model.model_validate_json(completion.text, context=context)
             except ValidationError as err2:
                 raise LLMError(f"{call}: output did not match {output_model.__name__} after one repair "
                                f"({err2.error_count()} problems)") from None

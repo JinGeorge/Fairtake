@@ -2,19 +2,18 @@
 
 Usage::
 
-    python -m eval.run_all --systems strong,naive --runs 5
+    python -m eval.run_all --systems pipeline,strong,naive --runs 5
     python -m eval.run_all --systems strong --runs 1 --polls poll5_security_cameras
 
 Writes ``results/<timestamp>/``:
 
 - ``<system>/<poll>_run<k>.json``: every report
-- ``<system>/<poll>_run<k>.output.json``: the parsed LLM output behind it
-  (synthetic eval data only; never do this with real responses)
+- ``<system>/<poll>_run<k>.output.json``: the parsed LLM output behind it (the
+  pipeline's stage trace), synthetic eval data only; never do this with real responses
 - ``scores.json``: per-poll, per-run scores, plus any errors
 - ``summary.md``: mean ± sd per system over polls and runs
 - ``alternatives_used.json``: overlay alternative labels the scorer accepted
 
-The pipeline arm is added once ``pipeline/run.py`` exists.
 """
 
 from __future__ import annotations
@@ -29,6 +28,7 @@ from statistics import mean, stdev
 from typing import Any
 
 from baseline import single_call, single_call_naive
+from pipeline import run as pipeline_run
 from eval.score import score_report
 from pipeline.config import REPO_ROOT, Settings, load_config
 from pipeline.llm import LLMClient, LLMError
@@ -38,9 +38,12 @@ from schema.report import PollInput, Report
 
 SystemFn = Callable[[PollInput, Settings, LLMClient, int], tuple[Report, Any]]
 SYSTEMS: dict[str, SystemFn] = {
+    "pipeline": pipeline_run.run,
     "strong": single_call.run,
     "naive": single_call_naive.run,
 }
+PIPELINE_CALLS = ("call1_design", "call1b_other", "call2a_code", "call2b_code", "call3_write", "call4_privacy")
+MODEL_SLOTS = {"pipeline": PIPELINE_CALLS, "strong": ("baseline",), "naive": ("baseline",)}
 RUN_SEED_STEP = 10  # pass A, pass B and Call 1 use base, base+1, base+2; runs must not overlap
 
 SUMMARY_METRICS = [
@@ -51,6 +54,10 @@ SUMMARY_METRICS = [
     ("majority_calls_correct", "calls correct"),
     ("wrong_unflagged", "wrong & unflagged"),
     ("flag_rate", "flag rate"),
+    ("accuracy_agreed", "accuracy, agreed labels"),
+    ("accuracy_contested", "accuracy, contested labels"),
+    ("pass_agreement", "pass agreement"),
+    ("exclusion_agreement", "exclusion agreement"),
     ("group_type_accuracy", "group type acc."),
     ("response_group_accuracy", "response group acc."),
     ("exclusion_precision", "excl. precision"),
@@ -121,8 +128,9 @@ def run_all(systems: Sequence[str], runs: int, polls: Sequence[str], settings: S
                 report.meta.run_index = 1  # eval runs are repeats for stability, not re-runs (spec §6)
                 (folder / f"{poll_id}_run{k}.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
                 if output is not None:
-                    (folder / f"{poll_id}_run{k}.output.json").write_text(output.model_dump_json(indent=2),
-                                                                         encoding="utf-8")
+                    text = (output.model_dump_json(indent=2) if hasattr(output, "model_dump_json")
+                            else json.dumps(output, indent=2, default=str))
+                    (folder / f"{poll_id}_run{k}.output.json").write_text(text, encoding="utf-8")
                 row.update(score_report(report, settings))
                 scores.append(row)
                 print(f"{system} {poll_id} run {k}: done", file=sys.stderr)
@@ -137,7 +145,7 @@ def run_all(systems: Sequence[str], runs: int, polls: Sequence[str], settings: S
 def main(argv: Sequence[str] | None = None) -> int:
     settings = load_config()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--systems", default="strong,naive", help="comma-separated: " + ", ".join(SYSTEMS))
+    parser.add_argument("--systems", default="pipeline,strong,naive", help="comma-separated: " + ", ".join(SYSTEMS))
     parser.add_argument("--runs", type=int, default=settings.eval.n_runs)
     parser.add_argument("--polls", default="", help="comma-separated poll ids (default: all dev polls)")
     parser.add_argument("--out", default="", help="output folder (default: results/<timestamp>)")
@@ -153,7 +161,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     client = LLMClient(settings.llm)
     try:
-        client.model_for("baseline")  # fail before any call if the model is not set
+        for system in systems:  # fail before any call if a model is not set
+            for slot in MODEL_SLOTS[system]:
+                client.model_for(slot)
     except LLMError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2

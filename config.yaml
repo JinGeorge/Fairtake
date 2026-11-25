@@ -18,14 +18,14 @@ llm:
   max_output_tokens: 16000
   strict_schema: true           # OpenAI structured outputs in strict mode
   prices: {}                    # optional, USD per million tokens: {model: {input: 0.0, output: 0.0}}
-  models:                       # set these before running any LLM call
-    call1_design: CHANGE_ME
-    call1b_other: CHANGE_ME
-    call2a_code: CHANGE_ME
-    call2b_code: CHANGE_ME
-    call3_write: CHANGE_ME
-    call4_privacy: CHANGE_ME
-    baseline: gpt-4o-mini
+  models:                       # one model per call; change any line on its own
+    call1_design: gpt-4o-mini   # spec default tier: strong
+    call1b_other: gpt-4o-mini   # strong
+    call2a_code: gpt-4o-mini    # cheaper
+    call2b_code: gpt-4o-mini    # cheaper; a different model here is the pass_b_model ablation
+    call3_write: gpt-4o-mini    # strong
+    call4_privacy: gpt-4o-mini  # cheaper
+    baseline: gpt-4o-mini       # both baselines; keep comparable with the pipeline's models
 
 # LLM judge for the evaluation. Should be a different model family from `llm`.
 judge:
