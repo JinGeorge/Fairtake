@@ -16,15 +16,21 @@ from pipeline.llm import (
     Usage,
     api_key,
     strict_json_schema,
+    strip_thinking,
 )
 from schema.report import NaiveBaselineOutput, StrongBaselineOutput
 
 CFG = load_config()
 
 
+OPENAI_DEFAULTS = dict(structured_output="json_schema", max_tokens_param="max_completion_tokens",
+                       top_p=None, extra_body={}, base_url=None)
+
+
 def llm_settings(**updates):
+    """OpenAI-style defaults, whatever provider config.yaml names; tests opt in to other options."""
     models = CFG.llm.models.model_copy(update={"baseline": "fake-model"})
-    return CFG.llm.model_copy(update={"models": models, **updates})
+    return CFG.llm.model_copy(update={"models": models, **OPENAI_DEFAULTS, **updates})
 
 
 class Answer(BaseModel):
@@ -116,6 +122,16 @@ def test_second_failure_raises():
         LLMClient(llm_settings(), transport, cache_dir=None).call_json("baseline", "s", "u", Answer, Usage())
 
 
+class TimeoutTransport(FakeTransport):
+    def complete(self, **kwargs):
+        raise TimeoutError("Request timed out.")
+
+
+def test_provider_error_becomes_llm_error():
+    with pytest.raises(LLMError, match="TimeoutError after retries"):
+        LLMClient(llm_settings(), TimeoutTransport(), cache_dir=None).call_json("baseline", "s", "u", Answer, Usage())
+
+
 def test_cache_serves_repeat_calls(tmp_path):
     transport = FakeTransport('{"title": "x", "n": 3, "note": null}')
     client = LLMClient(llm_settings(), transport, cache_dir=tmp_path / "cache")
@@ -199,6 +215,47 @@ def test_openai_refusal_and_truncation(kwargs, match):
     client, _ = _openai_client(**kwargs)
     with pytest.raises(LLMError, match=match):
         OpenAITransport(llm_settings(), client).complete(**ARGS)
+
+
+def test_nim_request_shape():
+    settings = llm_settings(structured_output="guided_json", max_tokens_param="max_tokens", top_p=0.95,
+                            extra_body={"chat_template_kwargs": {"enable_thinking": True}})
+    client, captured = _openai_client('{"a": 1}')
+    OpenAITransport(settings, client).complete(**ARGS)
+    assert "response_format" not in captured and "max_completion_tokens" not in captured
+    assert captured["max_tokens"] == 500 and captured["top_p"] == 0.95
+    assert captured["extra_body"]["nvext"]["guided_json"] == {"type": "object"}
+    assert captured["extra_body"]["chat_template_kwargs"] == {"enable_thinking": True}
+
+
+def test_prompt_mode_puts_the_schema_in_the_system_prompt():
+    client, captured = _openai_client()
+    OpenAITransport(llm_settings(structured_output="prompt"), client).complete(**ARGS)
+    assert "response_format" not in captured and "extra_body" not in captured
+    assert '{"type": "object"}' in captured["messages"][0]["content"]
+
+
+def test_default_request_has_no_extra_fields():
+    client, captured = _openai_client()
+    OpenAITransport(llm_settings(), client).complete(**ARGS)
+    assert "top_p" not in captured and "extra_body" not in captured and "max_tokens" not in captured
+
+
+@pytest.mark.parametrize("raw", [
+    '<think>count them... {"n": 9}</think>\n{"a": 1}',
+    '```json\n{"a": 1}\n```',
+    '<think>x</think>```json\n{"a": 1}\n```',
+    '{"a": 1}',
+])
+def test_thinking_and_fences_are_stripped(raw):
+    assert strip_thinking(raw) == '{"a": 1}'
+
+
+def test_transport_options_change_the_cache_key(tmp_path):
+    a = LLMClient(llm_settings(), FakeTransport(), cache_dir=tmp_path)
+    b = LLMClient(llm_settings(top_p=0.9), FakeTransport(), cache_dir=tmp_path)
+    payload = {"model": "m", "seed": 1}
+    assert a._cache_path(payload) != b._cache_path(payload)
 
 
 def test_anthropic_uses_a_forced_tool_call():

@@ -58,7 +58,7 @@ class KeyModel:
     provider = "fake"
 
     def __init__(self, poll_id, *, drop_view=None, disagree=None, bad_evidence_once=None, leak_once=False,
-                 leak_always=False, flag=None, injection=None):
+                 leak_always=False, flag=None, injection=None, choice_with_groups=False):
         self.truth = load_truth(poll_id, CFG)
         self.drop_view = drop_view  # Call 1 leaves this view out of the codebook
         self.disagree = disagree or {}  # {rid: stance} pass B says instead
@@ -66,6 +66,9 @@ class KeyModel:
         self.leak_once, self.leak_always = leak_once, leak_always
         self.flag = flag  # stance whose summary Call 4 flags
         self.injection = injection  # (rid, span) Call 1 marks as injection
+        # Call 1 types null-group sub-issues as choice but still gives them for/against groups,
+        # and the passes give for/against per response: code must null them all.
+        self.choice_with_groups = choice_with_groups
         self.calls = []
 
     def complete(self, **kw):
@@ -80,7 +83,12 @@ class KeyModel:
     def truth_sub(self, sub):
         return next(t for t in self.truth.sub_issues if t.id == sub)
 
+    def is_choice(self, sub):
+        return all(g is None for g in self.truth_sub(sub).groups.values())
+
     def group_of(self, sub, view):
+        if self.choice_with_groups and self.is_choice(sub) and view != NOT_ADDRESSED:
+            return "for"
         return (self.truth_sub(sub).groups.get(view) if view != NOT_ADDRESSED else None) or "none"
 
     # Call 1
@@ -88,9 +96,11 @@ class KeyModel:
         ids = [rid for rid, _ in RESPONSE.findall(kw["user"])]
         codebook = []
         for t in self.truth.sub_issues:
-            stances = [{"id": v, "label": v.replace("_", " ").title(), "group": g,
+            wrong = self.choice_with_groups and self.is_choice(t.id)
+            stances = [{"id": v, "label": v.replace("_", " ").title(),
+                        "group": ("for" if i == 0 else "against") if wrong else g,
                         "definition": f"Holds the {v.replace('_', ' ')} position"}
-                       for v, g in t.groups.items() if v != self.drop_view]
+                       for i, (v, g) in enumerate(t.groups.items()) if v != self.drop_view]
             codebook.append({"sub_issue": t.id, "stances": stances})
         spans = []
         if self.injection:
@@ -99,7 +109,9 @@ class KeyModel:
             "proposed_exclusions": [{"id": rid, "reason": self.truth.excluded[rid]} for rid in ids
                                     if self.truth.excluded.get(rid) in ("off_topic", "low_content")],
             "redact_spans": spans,
-            "sub_issues": [{"id": t.id, "description": t.id.replace("_", " ")} for t in self.truth.sub_issues],
+            "sub_issues": [{"id": t.id, "description": t.id.replace("_", " "),
+                            "question_type": "choice" if self.is_choice(t.id) else "stance"}
+                           for t in self.truth.sub_issues],
             "codebook": codebook,
         }
 
@@ -133,7 +145,7 @@ class KeyModel:
         texts = dict(RESPONSE.findall(user))
         new, labels = [], []
         for t in self.truth.sub_issues:
-            if f"`{t.id}`:" not in user or self.drop_view not in t.groups:
+            if not re.search(rf"`{t.id}`( \(choice question[^)]*\))?:", user) or self.drop_view not in t.groups:
                 continue
             new.append({"sub_issue": t.id, "stances": [{
                 "id": self.drop_view, "label": self.drop_view.replace("_", " ").title(),
@@ -396,3 +408,54 @@ def test_null_stance_is_dropped_from_the_codebook():
     assert result.report.meta.llm_calls == 5
     assert all(s["id"] != "null" for s in result.trace["design"]["codebook"]["main"])
     assert score_report(result.report, CFG)["stance_accuracy"] == 1.0
+
+
+# ---------------------------------------------------------------------------
+# Question type (v2.3)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("poll_id", ["poll1_pool_hours", "poll3_pet_policy"])
+def test_choice_question_drops_wrong_groups(poll_id):
+    """Call 1 and both passes give a choice question for/against groups; code nulls them all."""
+    report = run(poll_id, KeyModel(poll_id, choice_with_groups=True))[0].report
+    sub = report.sub_issues[0]
+    assert sub.question_type == "choice"
+    assert sub.group_result is None and sub.group_flags == []
+    assert all(t.group is None and t.group_mismatch == 0 for t in sub.themes)
+    assert set(sub.response_groups.values()) <= {"none"}
+    scores = score_report(report, CFG)
+    assert scores["stance_accuracy"] == 1.0 and scores["wrong_unflagged"] == 0
+
+
+def test_coding_prompt_marks_choice_sub_issues():
+    model = KeyModel("poll1_pool_hours")
+    run("poll1_pool_hours", model)
+    coding = next(c for c in model.calls if c["schema_name"] == "CodingWire")
+    assert "(choice question: every label's group is `none`)" in coding["user"]
+
+
+def test_stance_question_keeps_its_groups():
+    model = KeyModel("poll2_dues_increase")
+    report = run("poll2_dues_increase", model)[0].report
+    sub = report.sub_issues[0]
+    assert sub.question_type == "stance" and sub.group_result is not None
+    coding = next(c for c in model.calls if c["schema_name"] == "CodingWire")
+    assert "choice question" not in coding["user"]
+
+
+def test_call1_prompt_asks_for_one_stance_per_answer():
+    model = KeyModel("poll1_pool_hours")
+    run("poll1_pool_hours", model)
+    system = next(c for c in model.calls if c["schema_name"] == "DesignWire")["system"]
+    assert "`question_type`" in system
+    assert "One stance per answer to the question, not per reason or detail" in system
+    assert "Prefer splitting" not in system
+
+
+def test_prompts_count_a_no_with_a_suggestion_as_against():
+    model = KeyModel("poll2_dues_increase")
+    run("poll2_dues_increase", model)
+    rule = "suggests what to do instead is `against`"
+    for schema in ("DesignWire", "CodingWire"):
+        assert rule in next(c for c in model.calls if c["schema_name"] == schema)["system"]

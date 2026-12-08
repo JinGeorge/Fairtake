@@ -98,7 +98,8 @@ def place(prepared: PreparedPoll, exclusions_out: Sequence[BaselineExclusion],
     sub_issues, theme_ids, raw_ids, placed = [], {}, {}, {}
     for i, sub in enumerate(subs_out):
         sid = clean_id(sub.id, used_subs, "main" if i == 0 else f"sub{i + 1}")
-        sub_issues.append(SubIssue(id=sid, description=sub.description))
+        sub_issues.append(SubIssue(id=sid, description=sub.description,
+                                   question_type=getattr(sub, "question_type", "stance")))
         used_themes: set[str] = set()
         raw_ids[sid] = {}
         theme_ids[sid] = []
@@ -131,8 +132,9 @@ def place(prepared: PreparedPoll, exclusions_out: Sequence[BaselineExclusion],
 def codebook_for(subs_out: Sequence[BaselineSubIssue], placement: Placement) -> dict[str, list[Stance]]:
     codebook = {}
     for sub, meta in zip(subs_out, placement.sub_issues):
+        choice = meta.question_type == "choice"
         stances = [
-            Stance(id=tid, label=t.label, group=t.group, definition=t.definition)
+            Stance(id=tid, label=t.label, group=None if choice else t.group, definition=t.definition)
             for t, tid in zip(sub.themes, placement.theme_ids[meta.id])
         ]
         stances += [

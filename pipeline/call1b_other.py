@@ -21,7 +21,7 @@ from pipeline.config import Settings
 from pipeline.llm import LLMClient, Usage
 from pipeline.prompting import codebook_text, load_prompt, question_text, responses_block
 from pipeline.validate import validate_pass
-from schema.report import RESERVED_STANCES, Label, OtherWire, Stance, SubIssue
+from schema.report import RESERVED_STANCES, Label, OtherWire, Stance, SubIssue, choice_sub_ids
 
 CALL = "call1b_other"
 CHECK_CALL = "call2b_code"
@@ -37,10 +37,14 @@ class OtherPass:
 
 def _extend(codebook: Mapping[str, Sequence[Stance]], new: Mapping[str, Sequence[Stance]]) -> dict[str, list[Stance]]:
     out = {}
+    choice = choice_sub_ids(dict(codebook))
     for sub, stances in codebook.items():
         real = [s for s in stances if s.id not in RESERVED_STANCES]
         reserved = [s for s in stances if s.id in RESERVED_STANCES]
-        out[sub] = real + list(new.get(sub, [])) + reserved
+        added = list(new.get(sub, []))
+        if sub in choice:
+            added = [s.model_copy(update={"group": None}) for s in added]
+        out[sub] = real + added + reserved
     return out
 
 

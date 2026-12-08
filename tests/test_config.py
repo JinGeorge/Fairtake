@@ -18,7 +18,7 @@ def _write(tmp_path, data):
 def test_default_config_loads():
     cfg = load_config(DEFAULT_CONFIG_PATH)
     assert cfg.llm.provider == "openai"
-    assert cfg.llm.api_key_env == "OPENAI_API_KEY"
+    assert cfg.llm.api_key_env.endswith("_API_KEY")  # a variable name, never a key
     assert cfg.pipeline.clear_majority == 0.60
     assert cfg.pipeline.min_group == 3
 

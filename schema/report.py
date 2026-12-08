@@ -30,6 +30,8 @@ KIND_ORDER: tuple[str, ...] = ("majority", "narrow_majority", "plurality", "no_c
 ThemeKind = Literal["majority", "narrow_majority", "plurality", "minority"]
 LabelStatus = Literal["agreed", "contested", "ambiguous"]
 ReportStatus = Literal["ok", "too_few_responses"]
+# stance: support or oppose one proposal; choice: pick between options (no group-level result).
+QuestionType = Literal["stance", "choice"]
 
 RESPONSE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 STANCE_ID_PATTERN = r"^[a-z0-9_]{1,40}$"
@@ -85,6 +87,27 @@ class Stance(_Model):
 class SubIssue(_Model):
     id: str = Field(pattern=STANCE_ID_PATTERN)
     description: str
+    question_type: QuestionType = "stance"
+
+
+def apply_question_types(sub_issues: list[SubIssue], codebook: dict[str, list[Stance]]) -> dict[str, list[Stance]]:
+    """A choice sub-issue has no for/against: every stance in it gets group null (spec §4.2).
+
+    The LLM only says which kind of question it is; code applies what that means.
+    """
+    choice = {s.id for s in sub_issues if s.question_type == "choice"}
+    return {
+        sid: [s.model_copy(update={"group": None}) if sid in choice else s for s in stances]
+        for sid, stances in codebook.items()
+    }
+
+
+def choice_sub_ids(codebook: dict[str, list[Stance]]) -> set[str]:
+    """Sub-issues with no grouped real stance: choice questions, whose labels get group none."""
+    return {
+        sid for sid, stances in codebook.items()
+        if all(s.group is None for s in stances if s.id not in RESERVED_STANCES)
+    }
 
 
 class RedactSpan(_Model):
@@ -283,7 +306,7 @@ class DesignWire(_Model):
             if (ids is None or s.id in ids) and s.span.strip():
                 spans.setdefault(s.id, []).append(RedactSpan(span=s.span, reason=s.reason))
         return DesignOutput(proposed_exclusions=proposed, redact_spans=spans, sub_issues=self.sub_issues,
-                            codebook=codebook)
+                            codebook=apply_question_types(self.sub_issues, codebook))
 
 
 class CodingWire(_Model):
@@ -374,6 +397,7 @@ class BaselineTheme(_Model):
 class BaselineSubIssue(_Model):
     id: str
     description: str
+    question_type: QuestionType = "stance"
     themes: list[BaselineTheme]
     not_addressed_ids: list[str]
 
@@ -469,6 +493,7 @@ class CommonGround(_Model):
 class SubIssueReport(_Model):
     id: str
     description: str
+    question_type: QuestionType = "stance"
     not_addressed: int = Field(ge=0)
     addressed: int = Field(ge=0)
     other_count: int = Field(ge=0)

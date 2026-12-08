@@ -37,7 +37,8 @@ def codebook_text(sub_issues: Sequence[SubIssue], codebook: Mapping[str, Sequenc
     for sub in sub_issues:
         if sub.id not in codebook:
             continue
-        lines.append(f"Sub-issue `{sub.id}`: {sub.description}")
+        kind = " (choice question: every label's group is `none`)" if sub.question_type == "choice" else ""
+        lines.append(f"Sub-issue `{sub.id}`{kind}: {sub.description}")
         lines += [stance_line(s) for s in codebook[sub.id]]
         lines.append("")
     return "\n".join(lines).rstrip()
