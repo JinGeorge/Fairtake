@@ -252,3 +252,16 @@ def test_call1_exclusion_agreement():
                     {"r1": "off_topic", "r2": "off_topic"})
     assert exclusion_agreement_with({"r1": "off_topic", "r3": "low_content"}, out.exclusions,
                                     ["r1", "r2", "r3", "r4"]) == 0.5
+
+
+def test_choice_sub_issue_forces_group_none():
+    choice = {"main": [st("extend"), st("keep"), st("other"), st("not_addressed")]}
+    labels = [lab("r01", "extend", TEXTS["r01"][:20], group="for")]
+    result = validate_pass(labels, ["r01"], choice, TEXTS)
+    assert result.labels["r01"]["main"].group == "none"
+
+
+def test_stance_sub_issue_keeps_label_groups():
+    labels = [lab("r01", "support", TEXTS["r01"][:20], group="conditional")]
+    result = validate_pass(labels, ["r01"], CODEBOOK, TEXTS)
+    assert result.labels["r01"]["main"].group == "conditional"

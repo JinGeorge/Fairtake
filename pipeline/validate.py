@@ -12,7 +12,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from schema.report import NO_GROUP, NOT_ADDRESSED, Label, RedactSpan, Stance
+from schema.report import NO_GROUP, NOT_ADDRESSED, Label, RedactSpan, Stance, choice_sub_ids
 
 REMOVED = "[removed]"
 _WHITESPACE = re.compile(r"\s+")
@@ -57,6 +57,7 @@ def validate_pass(
     per sub-issue with a known stance, a group and real evidence.
     """
     valid_stances = {sub: {s.id for s in stances} for sub, stances in codebook.items()}
+    choice = choice_sub_ids(dict(codebook))
     expected = set(expected_ids)
     seen: dict[tuple[str, str], list[Label]] = {}
     labelled: set[str] = set()
@@ -96,7 +97,10 @@ def validate_pass(
                 problems.append(problem)
                 all_ok = False
             else:
-                valid.setdefault(rid, {})[sub] = seen[(rid, sub)][0]
+                label = seen[(rid, sub)][0]
+                if sub in choice and label.group != NO_GROUP:
+                    label = label.model_copy(update={"group": NO_GROUP})  # choice question: no group types
+                valid.setdefault(rid, {})[sub] = label
         if not all_ok:
             failed.append(rid)
     return PassValidation(valid, failed, problems, excluded)

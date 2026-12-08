@@ -211,6 +211,7 @@ def _sub_issue_report(
     report = SubIssueReport(
         id=sid,
         description=description,
+        question_type=sub_meta.question_type,
         not_addressed=sub.not_addressed,
         addressed=sub.addressed,
         other_count=sub.other_count,

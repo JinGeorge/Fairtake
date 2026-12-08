@@ -21,6 +21,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -152,6 +153,23 @@ def api_key(env_var: str) -> str:
     return key
 
 
+PROMPT_SCHEMA_NOTE = (
+    "\n\n## Output format\n\nReply with one JSON object only, no other text, matching this JSON schema:\n{schema}\n"
+)
+_THINK = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL)
+_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+
+
+def strip_thinking(text: str) -> str:
+    """The answer alone: drops a leading ``<think>...</think>`` block and a ```json fence.
+
+    Reasoning text is never parsed, logged or cached.
+    """
+    text = _THINK.sub("", text, count=1)
+    match = _FENCE.match(text)
+    return match.group(1) if match else text
+
+
 class OpenAITransport:
     provider = "openai"
 
@@ -163,21 +181,35 @@ class OpenAITransport:
                             timeout=settings.timeout_s, max_retries=settings.max_retries)
         self.client = client
         self.strict = settings.strict_schema
+        self.structured = settings.structured_output
+        self.max_tokens_param = settings.max_tokens_param
+        self.top_p = settings.top_p
+        self.extra_body = dict(settings.extra_body)
 
     def complete(self, *, model, system, user, schema_name, schema, seed, temperature, max_output_tokens):
+        extra_body = dict(self.extra_body)
+        if self.structured == "prompt":
+            system = system + PROMPT_SCHEMA_NOTE.format(schema=json.dumps(schema))
         kwargs: dict[str, Any] = {
             "model": model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "response_format": {
+            self.max_tokens_param: max_output_tokens,
+        }
+        if self.structured == "json_schema":
+            kwargs["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": schema_name, "schema": schema, "strict": self.strict},
-            },
-            "max_completion_tokens": max_output_tokens,
-        }
+            }
+        elif self.structured == "guided_json":
+            extra_body["nvext"] = {**extra_body.get("nvext", {}), "guided_json": schema}
         if seed is not None:
             kwargs["seed"] = seed % (2**31)
         if temperature is not None:
             kwargs["temperature"] = temperature
+        if self.top_p is not None:
+            kwargs["top_p"] = self.top_p
+        if extra_body:
+            kwargs["extra_body"] = extra_body
         response = self.client.chat.completions.create(**kwargs)
         choice = response.choices[0]
         if getattr(choice.message, "refusal", None):
@@ -185,7 +217,7 @@ class OpenAITransport:
         if choice.finish_reason == "length":
             raise LLMError("the answer was cut off at max_output_tokens")
         usage = response.usage
-        return Completion(choice.message.content or "", getattr(usage, "prompt_tokens", 0) or 0,
+        return Completion(strip_thinking(choice.message.content or ""), getattr(usage, "prompt_tokens", 0) or 0,
                           getattr(usage, "completion_tokens", 0) or 0)
 
 
@@ -266,7 +298,14 @@ class LLMClient:
     def _cache_path(self, payload: dict[str, Any]) -> Path | None:
         if self.cache_dir is None:
             return None
-        digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+        st = self.settings
+        options = {"base_url": st.base_url, "structured_output": st.structured_output,
+                   "max_tokens_param": st.max_tokens_param, "top_p": st.top_p, "extra_body": st.extra_body}
+        defaults = {"base_url": None, "structured_output": "json_schema", "max_tokens_param": "max_completion_tokens",
+                    "top_p": None, "extra_body": {}}
+        changed = {k: v for k, v in options.items() if v != defaults[k]}
+        key = {**payload, "options": changed} if changed else payload  # default keys stay as they were
+        digest = hashlib.sha256(json.dumps(key, sort_keys=True).encode("utf-8")).hexdigest()
         return self.cache_dir / f"{digest}.json"
 
     def _complete(self, payload: dict[str, Any]) -> tuple[Completion, bool]:
@@ -274,15 +313,25 @@ class LLMClient:
         if path is not None and path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
             return Completion(**data), True
-        completion = self.transport.complete(**{k: v for k, v in payload.items() if k != "provider"})
+        try:
+            completion = self.transport.complete(**{k: v for k, v in payload.items() if k != "provider"})
+        except LLMError:
+            raise
+        except Exception as err:  # provider errors (timeouts, connection, rate limits) after the SDK's retries
+            raise LLMError(f"{type(err).__name__} after retries") from err
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(asdict(completion)), encoding="utf-8")
         return completion, False
 
     def call_json(self, call: str, system: str, user: str, output_model: type[T], usage: Usage,
-                  seed: int | None = None) -> T:
-        """One structured call. ``call`` names the model slot in ``llm.models``."""
+                  seed: int | None = None, context: dict[str, Any] | None = None) -> T:
+        """One structured call. ``call`` names the model slot in ``llm.models``.
+
+        ``context`` is passed to Pydantic validation, so output models can check
+        rules that depend on the poll (known ids, ``max_stances``); a broken rule
+        triggers the one repair attempt like any other format error.
+        """
         model = self.model_for(call)
         payload = {
             "provider": self.settings.provider,
@@ -301,7 +350,7 @@ class LLMClient:
         cost = self._cost(model, completion)
         repaired = False
         try:
-            result = output_model.model_validate_json(completion.text)
+            result = output_model.model_validate_json(completion.text, context=context)
         except ValidationError as err:
             repaired = True
             problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in err.errors()[:20])
@@ -313,7 +362,7 @@ class LLMClient:
             repair_cost = self._cost(model, completion)
             cost = None if cost is None or repair_cost is None else cost + repair_cost
             try:
-                result = output_model.model_validate_json(completion.text)
+                result = output_model.model_validate_json(completion.text, context=context)
             except ValidationError as err2:
                 raise LLMError(f"{call}: output did not match {output_model.__name__} after one repair "
                                f"({err2.error_count()} problems)") from None

@@ -11,11 +11,13 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 OTHER = "other"
 NOT_ADDRESSED = "not_addressed"
 RESERVED_STANCES = frozenset({OTHER, NOT_ADDRESSED})
+# Ids a model may confuse with a missing value or the `none` group; never valid stance ids.
+FORBIDDEN_STANCE_IDS = frozenset({"null", "none"})
 
 GroupType = Literal["for", "against", "conditional", "alternative"]
 GROUP_TYPES: tuple[str, ...] = ("for", "against", "conditional", "alternative")
@@ -28,6 +30,8 @@ KIND_ORDER: tuple[str, ...] = ("majority", "narrow_majority", "plurality", "no_c
 ThemeKind = Literal["majority", "narrow_majority", "plurality", "minority"]
 LabelStatus = Literal["agreed", "contested", "ambiguous"]
 ReportStatus = Literal["ok", "too_few_responses"]
+# stance: support or oppose one proposal; choice: pick between options (no group-level result).
+QuestionType = Literal["stance", "choice"]
 
 RESPONSE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 STANCE_ID_PATTERN = r"^[a-z0-9_]{1,40}$"
@@ -83,6 +87,27 @@ class Stance(_Model):
 class SubIssue(_Model):
     id: str = Field(pattern=STANCE_ID_PATTERN)
     description: str
+    question_type: QuestionType = "stance"
+
+
+def apply_question_types(sub_issues: list[SubIssue], codebook: dict[str, list[Stance]]) -> dict[str, list[Stance]]:
+    """A choice sub-issue has no for/against: every stance in it gets group null (spec §4.2).
+
+    The LLM only says which kind of question it is; code applies what that means.
+    """
+    choice = {s.id for s in sub_issues if s.question_type == "choice"}
+    return {
+        sid: [s.model_copy(update={"group": None}) if sid in choice else s for s in stances]
+        for sid, stances in codebook.items()
+    }
+
+
+def choice_sub_ids(codebook: dict[str, list[Stance]]) -> set[str]:
+    """Sub-issues with no grouped real stance: choice questions, whose labels get group none."""
+    return {
+        sid for sid, stances in codebook.items()
+        if all(s.group is None for s in stances if s.id not in RESERVED_STANCES)
+    }
 
 
 class RedactSpan(_Model):
@@ -176,6 +201,180 @@ class PrivacyOutput(_Model):
 
 
 # ---------------------------------------------------------------------------
+# Wire formats: what the pipeline's LLM calls actually return.
+#
+# Lists only, every field required, so they work with OpenAI strict structured
+# output. Each converts to the internal model above. Rules that depend on the
+# poll are checked against the validation context (``LLMClient.call_json``
+# passes it), so a broken rule triggers the wrapper's one repair attempt.
+# Context keys: ``ids`` (response ids sent), ``max_stances``,
+# ``n_sub_questions``, ``sub_issues`` ({sub-issue id: existing stance ids}).
+# ---------------------------------------------------------------------------
+
+
+def _ctx(info: ValidationInfo, key: str, default=None):
+    return (info.context or {}).get(key, default)
+
+
+RESERVED_STANCE_DEFS = (
+    Stance(id=OTHER, label="Other", group=None, definition="On topic but fits no stance above"),
+    Stance(id=NOT_ADDRESSED, label="Not addressed", group=None, definition="States no position on this sub-issue"),
+)
+
+
+class WireExclusion(_Model):
+    id: str
+    reason: TriageReason
+
+
+class WireSpan(_Model):
+    id: str
+    span: str
+    reason: RedactReason
+
+
+class WireStance(_Model):
+    id: str = Field(pattern=STANCE_ID_PATTERN)
+    label: str
+    group: GroupType | None
+    definition: str
+
+
+class WireCodebookEntry(_Model):
+    sub_issue: str
+    stances: list[WireStance]
+
+
+def wire_stances(entry_stances: list[WireStance], max_stances: int | None, where: str) -> list[Stance]:
+    """Real stances only; checks ids and the stance limit.
+
+    Reserved ids are dropped (code adds them), and so are ``null`` / ``none``:
+    small models sometimes list the group types as stances, and such a stance
+    names no position. Its responses are then labelled with a real stance,
+    ``other`` or ``not_addressed`` by the coding passes.
+    """
+    real = [Stance(**s.model_dump()) for s in entry_stances
+            if s.id not in RESERVED_STANCES and s.id not in FORBIDDEN_STANCE_IDS]
+    ids = [s.id for s in real]
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"{where}: duplicate stance ids")
+    if max_stances is not None and len(real) > max_stances:
+        raise ValueError(f"{where}: {len(real)} stances, at most {max_stances} allowed")
+    return real
+
+
+class DesignWire(_Model):
+    """Call 1. ``other`` and ``not_addressed`` are added by code if missing."""
+
+    proposed_exclusions: list[WireExclusion]
+    redact_spans: list[WireSpan]
+    sub_issues: list[SubIssue]
+    codebook: list[WireCodebookEntry]
+
+    @model_validator(mode="after")
+    def _check(self, info: ValidationInfo) -> DesignWire:
+        self.to_internal(info.context or {})
+        return self
+
+    def to_internal(self, context: dict | None = None) -> DesignOutput:
+        ctx = context or {}
+        if not self.sub_issues:
+            raise ValueError("at least one sub-issue is required")
+        n_sub = ctx.get("n_sub_questions")
+        if n_sub and len(self.sub_issues) != n_sub:
+            raise ValueError(f"use exactly the {n_sub} given sub-questions as sub-issues")
+        entries: dict[str, WireCodebookEntry] = {}
+        for entry in self.codebook:
+            if entry.sub_issue in entries:
+                raise ValueError(f"codebook lists sub-issue {entry.sub_issue!r} twice")
+            entries[entry.sub_issue] = entry
+        codebook = {}
+        for sub in self.sub_issues:
+            if sub.id not in entries:
+                raise ValueError(f"codebook is missing sub-issue {sub.id!r}")
+            real = wire_stances(entries[sub.id].stances, ctx.get("max_stances"), sub.id)
+            if not real:
+                raise ValueError(f"sub-issue {sub.id!r} needs at least one stance")
+            codebook[sub.id] = real + list(RESERVED_STANCE_DEFS)
+        ids = ctx.get("ids")
+        proposed: dict[str, str] = {}
+        for ex in self.proposed_exclusions:
+            if ids is None or ex.id in ids:
+                proposed.setdefault(ex.id, ex.reason)
+        spans: dict[str, list[RedactSpan]] = {}
+        for s in self.redact_spans:
+            if (ids is None or s.id in ids) and s.span.strip():
+                spans.setdefault(s.id, []).append(RedactSpan(span=s.span, reason=s.reason))
+        return DesignOutput(proposed_exclusions=proposed, redact_spans=spans, sub_issues=self.sub_issues,
+                            codebook=apply_question_types(self.sub_issues, codebook))
+
+
+class CodingWire(_Model):
+    """Calls 2a, 2b, the validation retries and Call 1b-check."""
+
+    exclusions: list[WireExclusion]
+    labels: list[Label]
+
+    def exclusion_votes(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for ex in self.exclusions:
+            out.setdefault(ex.id, ex.reason)
+        return out
+
+
+class OtherWire(_Model):
+    """Call 1b: new stances for the sub-issues it was asked about, and labels for those responses."""
+
+    new_stances: list[WireCodebookEntry]
+    labels: list[Label]
+
+    @model_validator(mode="after")
+    def _check(self, info: ValidationInfo) -> OtherWire:
+        existing = _ctx(info, "sub_issues")
+        for entry in self.new_stances:
+            if existing is not None and entry.sub_issue not in existing:
+                raise ValueError(f"new_stances names unknown sub-issue {entry.sub_issue!r}")
+            new = wire_stances(entry.stances, _ctx(info, "max_stances"), entry.sub_issue)
+            if existing is not None and {s.id for s in new} & set(existing[entry.sub_issue]):
+                raise ValueError(f"{entry.sub_issue}: a new stance reuses an existing stance id")
+        return self
+
+    def stances_by_sub(self) -> dict[str, list[Stance]]:
+        out: dict[str, list[Stance]] = {}
+        for entry in self.new_stances:
+            out.setdefault(entry.sub_issue, []).extend(wire_stances(entry.stances, None, entry.sub_issue))
+        return out
+
+
+class WireSummary(_Model):
+    sub_issue: str
+    stance: str
+    summary: str
+
+
+class WireCommonGround(_Model):
+    sub_issue: str
+    point: str
+    ids: list[str]
+
+
+class WriteWire(_Model):
+    """Call 3."""
+
+    summaries: list[WireSummary]
+    common_ground: list[WireCommonGround]
+
+    def to_internal(self) -> WriteOutput:
+        summaries: dict[str, dict[str, str]] = {}
+        for s in self.summaries:
+            summaries.setdefault(s.sub_issue, {}).setdefault(s.stance, s.summary)
+        common: dict[str, list[CommonGroundIn]] = {}
+        for c in self.common_ground:
+            common.setdefault(c.sub_issue, []).append(CommonGroundIn(point=c.point, ids=c.ids))
+        return WriteOutput(summaries=summaries, common_ground=common)
+
+
+# ---------------------------------------------------------------------------
 # Baseline LLM outputs (spec §7). Lists only, no maps, so they work with
 # OpenAI strict structured output; every field is required.
 # ---------------------------------------------------------------------------
@@ -198,6 +397,7 @@ class BaselineTheme(_Model):
 class BaselineSubIssue(_Model):
     id: str
     description: str
+    question_type: QuestionType = "stance"
     themes: list[BaselineTheme]
     not_addressed_ids: list[str]
 
@@ -293,6 +493,7 @@ class CommonGround(_Model):
 class SubIssueReport(_Model):
     id: str
     description: str
+    question_type: QuestionType = "stance"
     not_addressed: int = Field(ge=0)
     addressed: int = Field(ge=0)
     other_count: int = Field(ge=0)

@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from fractions import Fraction
 from pathlib import Path
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,6 +56,12 @@ class LLMSettings(ProviderSettings):
     temperature: float | None = Field(default=0, ge=0, le=2)
     max_output_tokens: int = Field(default=16000, ge=256)
     strict_schema: bool = True
+    # How the JSON shape is enforced: json_schema (OpenAI structured outputs), guided_json
+    # (self-hosted vLLM guided decoding; the hosted NIM API rejects it) or prompt (schema in the prompt, checked in code).
+    structured_output: Literal["json_schema", "guided_json", "prompt"] = "json_schema"
+    max_tokens_param: Literal["max_completion_tokens", "max_tokens"] = "max_completion_tokens"
+    top_p: float | None = Field(default=None, gt=0, le=1)
+    extra_body: dict[str, Any] = Field(default_factory=dict)  # extra request fields, sent as is
     prices: dict[str, Price] = Field(default_factory=dict)
     models: CallModels
 

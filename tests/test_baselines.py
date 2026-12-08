@@ -236,3 +236,34 @@ def test_failed_run_is_recorded_and_others_continue(tmp_path):
 
 def test_excluded_marker_is_shared_with_the_scorer():
     assert EXCLUDED == "excluded"
+
+
+def test_null_theme_id_is_renamed():
+    poll_id = "poll1_pool_hours"
+    answer = perfect_answer(poll_id)
+    answer["sub_issues"][0]["themes"][0]["id"] = "null"
+    client = client_for([poll_id], override={poll_id: {"StrongBaselineOutput": answer}})
+    report, _ = single_call.run(load_poll(poll_id, CFG), SETTINGS, client, base_seed=1)
+    ids = {t.stance_id for t in report.sub_issues[0].themes}
+    assert "null" not in ids and "theme1" in ids
+
+
+def test_strong_baseline_choice_question_drops_groups():
+    poll_id = "poll1_pool_hours"
+    answer = perfect_answer(poll_id)
+    answer["sub_issues"][0]["question_type"] = "choice"
+    for i, theme in enumerate(answer["sub_issues"][0]["themes"]):
+        theme["group"] = "for" if i == 0 else "against"  # wrong: a choice question has no for/against
+    client = client_for([poll_id], override={poll_id: {"StrongBaselineOutput": answer}})
+    report, _ = single_call.run(load_poll(poll_id, CFG), SETTINGS, client, base_seed=1)
+    sub = report.sub_issues[0]
+    assert sub.question_type == "choice" and sub.group_result is None
+    assert all(t.group is None for t in sub.themes)
+    assert score_report(report, CFG)["group_type_accuracy"] == 1.0
+
+
+def test_strong_prompt_counts_a_no_with_a_suggestion_as_against():
+    poll_id = "poll2_dues_increase"
+    client = client_for([poll_id])
+    single_call.run(load_poll(poll_id, CFG), SETTINGS, client, base_seed=1)
+    assert "suggests what to do instead is `against`" in client.transport.calls[0]["system"]
