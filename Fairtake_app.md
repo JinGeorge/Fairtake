@@ -149,7 +149,7 @@ draft → open → closed → analysing → analysed
    - `pipeline/loader.py` stays as it is: it reads `evalset/` only and refuses answer keys.
    - **Decided (2026-12-09):** the app builds a `PollInput` in memory in `app/analyse.py`, and never writes a poll file to disk. Writing a temporary poll file for the loader would put decrypted text on disk (pipeline §4.1).
 2. **Building the input.**
-   - Decrypt the poll's responses and shuffle them.
+   - Decrypt the poll's responses and order them by their random database id (built in step 3). That order carries no arrival order and is the same on every run, so a re-run sees the same input; the pipeline then shuffles with its seed.
    - Assign them ids `r01…rNN`. The mapping to database ids is never stored.
    - Pass the `question`, the `sub_questions`, and `n_invited` = the number of links issued.
    - `roster_names` is not used in the MVP (decided 2026-12-09), so Fairtake stores no member names.
@@ -208,7 +208,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 1. **Question text in the report output.** Today the report carries `poll_id` but not the question. Pass the question through to the stored report. Code only.
 2. **Short, plain stance labels.** Add a rule to Call 1's labels: about 5 words, in members' plain language, saying the position (for example "Only at entrances/car park" instead of "Support limited coverage"). The definitions stay as they are. Because the coding passes also see the labels, re-run the 5 eval polls once (about 30 calls) to check that labelling scores don't drop.
 3. **One-line `gist` per theme (deferred).** The simple view uses the first sentence of each summary. Add a `gist` from Call 3 only if that reads badly on real reports; it would also need the leakage and privacy checks.
-4. **Say who shares each common-ground point.** The existing rule already requires at least `MIN_GROUP` respondents across at least two different groups (pipeline §4.9), and stays. Before per-response ids are stripped (§7.4), code records each point's groups and respondent count, so the page can say who shares it. The heading is "Shared across views", not "What most agree on". Code only, no prompt change.
+4. **Say who shares each common-ground point.** The existing rule already requires at least `MIN_GROUP` respondents across at least two different groups (pipeline §4.9), and stays. Before per-response ids are stripped (§7.4), code records each point's groups and respondent count, so the page can say who shares it. The heading is "Shared across views", not "What most agree on". Code only, no prompt change. **Built in step 3** (`app/analyse.py`), because it must happen before the ids are stripped: each stored point carries `n_respondents`, `groups` and `stance_ids`.
 
 ---
 

@@ -487,7 +487,12 @@ class Theme(_Model):
 
 class CommonGround(_Model):
     point: str
-    response_ids: list[str]
+    response_ids: list[str] = Field(default_factory=list)  # stripped when the app stores a report
+    # Filled in by the app before ``response_ids`` are stripped (app spec §7.4, §8.4 item 4),
+    # so the report page can say who shares the point. The pipeline leaves them unset.
+    n_respondents: int | None = Field(default=None, ge=0)
+    groups: list[GroupType] | None = None  # group types of the respondents' stances, in GROUP_TYPES order
+    stance_ids: list[str] | None = None  # the respondents' stances, in report order
 
 
 class SubIssueReport(_Model):

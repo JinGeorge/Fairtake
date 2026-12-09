@@ -5,6 +5,10 @@
     python -m app.cli close <poll id>
     python -m app.cli close-expired
     python -m app.cli count <poll id>
+    python -m app.cli analyse <poll id> [--rerun-reason "..."]
+    python -m app.cli job <poll id>
+
+``analyse`` only queues the run; ``python -m app.worker`` runs it.
 
 ``create-poll`` prints each member link once, on standard output (or writes
 them to ``--csv``). Only their hashes are stored, so they can't be shown again.
@@ -18,7 +22,11 @@ import sys
 import uuid
 from datetime import datetime
 
+from sqlalchemy import select
+
+from app.analyse import request_analyse
 from app.db import make_engine, make_sessionmaker
+from app.models import Job
 from app.polls import (
     PollError,
     close_expired_polls,
@@ -64,6 +72,12 @@ def _parser() -> argparse.ArgumentParser:
         s = sub.add_parser(name, help=help_)
         s.add_argument("poll_id", type=uuid.UUID)
     sub.add_parser("close-expired", help="close every open poll past its closing time")
+
+    a = sub.add_parser("analyse", help="queue the Analyse run for a closed poll")
+    a.add_argument("poll_id", type=uuid.UUID)
+    a.add_argument("--rerun-reason", help="needed to re-run an analysed poll; logged")
+    j = sub.add_parser("job", help="show the latest Analyse job of a poll")
+    j.add_argument("poll_id", type=uuid.UUID)
     return p
 
 
@@ -110,6 +124,17 @@ def _dispatch(args, session, settings: AppSettings) -> int:
         print(f"closed {len(closed)} polls", file=sys.stderr)
     elif args.command == "count":
         print(response_count(session, args.poll_id))
+    elif args.command == "analyse":
+        job = request_analyse(session, args.poll_id, rerun_reason=args.rerun_reason)
+        print(f"job {job.id} queued; `python -m app.worker` runs it", file=sys.stderr)
+    elif args.command == "job":
+        job = session.scalars(select(Job).where(Job.poll_id == args.poll_id)
+                              .order_by(Job.created_at.desc()).limit(1)).one_or_none()
+        if job is None:
+            print("no jobs", file=sys.stderr)
+            return 1
+        detail = job.stage or job.error or ""
+        print(f"{job.id} {job.status} {detail}".rstrip())
     return 0
 
 
