@@ -132,12 +132,19 @@ class EvalSettings(_Settings):
         return (REPO_ROOT / getattr(self, name)).resolve()
 
 
+class AppConfig(_Settings):
+    """Web app tunables (Fairtake_app.md). Secrets live in .env, never here."""
+
+    max_response_chars: int = Field(default=1000, ge=1)
+
+
 class Settings(_Settings):
     llm: LLMSettings
     judge: JudgeSettings
     pipeline: PipelineSettings
     scrub: ScrubSettings
     eval: EvalSettings
+    app: AppConfig = Field(default_factory=AppConfig)
 
 
 def config_path(path: str | Path | None = None) -> Path:

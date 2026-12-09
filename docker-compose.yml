@@ -1,0 +1,24 @@
+# Local development only (app spec §10). Postgres for now; the web app and the
+# worker are added in later build steps. Bound to 127.0.0.1, so it is not
+# reachable from the network. No backups are configured: when deployed, keep
+# backups for at most 14 days (app spec §4).
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: fairtake
+      POSTGRES_PASSWORD: ${FAIRTAKE_DB_PASSWORD:-fairtake_dev}
+      POSTGRES_DB: fairtake
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fairtake -d fairtake"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

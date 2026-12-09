@@ -5,6 +5,12 @@ python-dotenv      # load API keys from .env
 pydantic           # report and LLM output schemas
 pyyaml             # config.yaml
 
+# Web app (Fairtake_app.md)
+sqlalchemy>=2      # database models and sessions
+alembic            # migrations
+cryptography       # AES-GCM envelope encryption of responses
+psycopg[binary]    # Postgres driver
+
 # Evaluation
 numpy
 scipy              # Hungarian matching for stance alignment
