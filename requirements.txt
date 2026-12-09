@@ -10,6 +10,11 @@ sqlalchemy>=2      # database models and sessions
 alembic            # migrations
 cryptography       # AES-GCM envelope encryption of responses
 psycopg[binary]    # Postgres driver
+fastapi            # web routes
+uvicorn            # web server (python -m app.serve)
+jinja2             # server-rendered, autoescaped templates
+python-multipart   # form parsing
+httpx              # FastAPI's test client
 
 # Evaluation
 numpy

@@ -1,0 +1,143 @@
+"""FastAPI app: member response form (app spec §2, §10, §11 step 2).
+
+Routes are thin: they call ``app.responses`` and render a template. Run with
+``python -m app.serve`` (redacted logging, no access log with IP addresses).
+"""
+
+from __future__ import annotations
+
+import functools
+import hashlib
+import mimetypes
+from pathlib import Path
+
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session, sessionmaker
+
+from app import csrf
+from app.db import make_engine, make_sessionmaker
+from app.logs import access_log_middleware
+from app.ratelimit import RateLimiter
+from app.responses import LinkState, Outcome, open_link, submit
+from app.settings import AppSettings
+
+HERE = Path(__file__).parent
+
+# Static file types come from the OS; on Windows the registry can map .js to
+# text/plain, which browsers then refuse to run under `nosniff`. Pin them.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+
+CSP = ("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; "
+       "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+
+@functools.cache
+def static_url(path: str) -> str:
+    """``/static/<path>?v=<content hash>``, so a changed file is never served from a stale cache."""
+    digest = hashlib.sha256((HERE / "static" / path).read_bytes()).hexdigest()[:10]
+    return f"/static/{path}?v={digest}"
+
+
+ERRORS = {
+    Outcome.EMPTY: "Please write a response before sending.",
+    Outcome.TOO_LONG: "Your response is longer than {max} characters. Please shorten it.",
+}
+
+
+def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = None) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    if sessions is None:
+        sessions = make_sessionmaker(make_engine(settings.database_url))
+    secure = settings.env == "prod"
+    max_chars = settings.max_response_chars
+    limiter = RateLimiter(settings.config.app.rate_limit_per_minute)
+    templates = Jinja2Templates(directory=HERE / "templates")  # autoescapes .html
+    templates.env.globals["static_url"] = static_url
+
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+    @app.middleware("http")
+    async def headers_and_limits(request: Request, call_next):
+        if request.url.path.startswith("/r/") and not limiter.allow(request.client and request.client.host):
+            response = templates.TemplateResponse(request, "message.html", {
+                "title": "Too many requests",
+                "body": "Please wait a minute and try again."}, status_code=429)
+        else:
+            response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        if not request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
+        if secure:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return response
+
+    app.middleware("http")(access_log_middleware)
+
+    def form_page(request: Request, token: str, view, *, text: str = "", error: str | None = None,
+                  status: int = 200) -> HTMLResponse:
+        csrf_token = csrf.token_for(request.cookies, secure)
+        response = templates.TemplateResponse(request, "respond.html", {
+            "view": view, "token": token, "text": text, "error": error, "max_chars": max_chars,
+            "csrf_field": csrf.FIELD, "csrf_token": csrf_token}, status_code=status)
+        csrf.set_cookie(response, csrf_token, secure)
+        return response
+
+    def link_page(request: Request, state: LinkState) -> HTMLResponse:
+        if state is LinkState.CLOSED:
+            return templates.TemplateResponse(request, "message.html", {
+                "title": "This poll has closed",
+                "body": "It is no longer taking responses."}, status_code=410)
+        return templates.TemplateResponse(request, "message.html", {
+            "title": "This link has already been used or isn't valid",
+            "body": "Each link works once. If you haven't responded yet, check that you "
+                    "copied the whole link, or ask the organiser for a new one."}, status_code=404)
+
+    @app.get("/", response_class=HTMLResponse)
+    def index(request: Request):
+        return templates.TemplateResponse(request, "message.html", {
+            "title": "Fairtake",
+            "body": "Anonymous feedback, fairly summarised. To respond to a poll, open the link you were given."})
+
+    @app.get("/r/{token}", response_class=HTMLResponse)
+    def show_form(request: Request, token: str):
+        with sessions() as session:
+            state, view = open_link(session, token)
+        if state is not LinkState.OPEN:
+            return link_page(request, state)
+        return form_page(request, token, view)
+
+    @app.post("/r/{token}", response_class=HTMLResponse)
+    def send(request: Request, token: str, response: str = Form(""), csrf_token: str = Form("")):
+        if not csrf.is_valid(request.cookies, csrf_token, secure):
+            return templates.TemplateResponse(request, "message.html", {
+                "title": "Please try again",
+                "body": "This form expired or was sent from somewhere else. Reopen your link to "
+                        "respond; it hasn't been used up."}, status_code=403)
+        with sessions() as session:
+            outcome = submit(session, settings.master_key, token, response, max_chars)
+            if outcome is Outcome.ACCEPTED:
+                return RedirectResponse("/thanks", status_code=303)
+            if outcome is Outcome.INVALID_LINK:
+                return link_page(request, LinkState.INVALID)
+            if outcome is Outcome.CLOSED:
+                return link_page(request, LinkState.CLOSED)
+            state, view = open_link(session, token)
+        if state is not LinkState.OPEN:
+            return link_page(request, state)
+        return form_page(request, token, view, text=response, status=422,
+                         error=ERRORS[outcome].format(max=max_chars))
+
+    @app.get("/thanks", response_class=HTMLResponse)
+    def thanks(request: Request):
+        return templates.TemplateResponse(request, "message.html", {
+            "title": "Thank you, your response is in",
+            "body": "It is stored encrypted, and nobody, including the organiser, can see it or "
+                    "tell that it was yours. You can close this page."})
+
+    return app

@@ -19,7 +19,8 @@ from sqlalchemy import text
 from app import crypto
 from app.db import make_engine, make_sessionmaker
 from app.models import Base, Organiser, Poll
-from pipeline.config import REPO_ROOT
+from app.polls import create_poll
+from pipeline.config import REPO_ROOT, load_config
 
 TEST_DB_VAR = "FAIRTAKE_TEST_DATABASE_URL"
 
@@ -77,6 +78,37 @@ def session(engine):
 @pytest.fixture
 def master_key() -> bytes:
     return os.urandom(32)
+
+
+@pytest.fixture
+def sessions(engine):
+    """A session factory, for code that opens its own sessions (web app, threads)."""
+    return make_sessionmaker(engine)
+
+
+@pytest.fixture
+def app_cfg():
+    return load_config().app
+
+
+@pytest.fixture
+def owner(session):
+    o = Organiser(email=f"{uuid.uuid4().hex[:8]}@example.test")
+    session.add(o)
+    session.commit()
+    return o
+
+
+@pytest.fixture
+def new_poll(session, master_key, app_cfg, owner):
+    """Create a poll through the service; return (poll_id, plain tokens)."""
+
+    def _make(n_links: int = 3, question: str = "Should the pool open later?", **kwargs):
+        created = create_poll(session, master_key, app_cfg, owner_id=owner.id, question=question,
+                              n_links=n_links, **kwargs)
+        return created.poll_id, created.tokens
+
+    return _make
 
 
 @pytest.fixture

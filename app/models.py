@@ -2,7 +2,8 @@
 
 Anonymity rules (app spec §3), checked by tests/app/test_schema.py:
 - ``invites`` and ``responses`` share no foreign key, id or value; the only
-  column they have in common is ``poll_id``.
+  column they have in common is ``poll_id``. Used invites are deleted, not
+  marked (see ``Invite``).
 - Neither table has a timestamp; invites have no "used at".
 - Response ids are random UUIDs (version 4), never sequence numbers.
 - Every token column holds a SHA-256 hash (``app.tokens.hash_token``), never
@@ -109,13 +110,17 @@ class Poll(Base):
 
 
 class Invite(Base):
-    """A member link. No timestamps and no reference to any response."""
+    """An unused member link. No timestamps and no reference to any response.
+
+    A link's row is deleted when it is used, in the same transaction that
+    inserts the response (``app.responses``). Marking it used instead would
+    leave both rows with the same Postgres ``xmin``, which joins them.
+    """
 
     __tablename__ = "invites"
 
     token_hash: Mapped[str] = mapped_column(String(HASH_LEN), primary_key=True)
     poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), index=True)
-    used: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Response(Base):
