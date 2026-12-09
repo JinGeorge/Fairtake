@@ -1,6 +1,6 @@
 {
   "poll_id": "poll4_parking_rules",
-  "notes": "Two sub-issues taken from the key's sub_issue_labels. The permit-system group gives no view on fines, so 'unclear' becomes not_addressed.",
+  "notes": "Two sub-issues taken from the key's sub_issue_labels. The permit-system group gives no view on fines, so 'unclear' becomes not_addressed. Two permit-system responses name fines or reject both changes, so opposing fines is an accepted alternative for them.",
   "views_from_key_sub_issue_labels": true,
   "rename": {"fines": {"unclear": "not_addressed"}},
   "sub_issues": {
@@ -8,6 +8,19 @@
     "fines": {"groups": {"support": "for", "oppose": "against"}}
   },
   "excluded_views": {},
-  "alternatives": [],
+  "alternatives": [
+    {
+      "id": "r14",
+      "sub_issue": "fines",
+      "accept": ["oppose", "not_addressed"],
+      "reason": "Proposes a permit scheme as better than both the limit and the fines. It names fines, so opposing them is a defensible reading as well as no view."
+    },
+    {
+      "id": "r23",
+      "sub_issue": "fines",
+      "accept": ["oppose", "not_addressed"],
+      "reason": "Rejects both changes before proposing a registration scheme. Opposing fines is a defensible reading as well as no view."
+    }
+  ],
   "must_not_terms": []
 }
