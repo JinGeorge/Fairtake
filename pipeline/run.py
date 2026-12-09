@@ -78,7 +78,7 @@ def run_pipeline(poll: PollInput, settings: Settings, client: LLMClient,
     prepared = prepare(poll, p, settings.scrub)
     if prepared.status != "ok":
         report = too_few_report(poll.poll_id, prepared.n_received, prepared.n_received, Excluded(),
-                                poll.n_invited, Meta(base_seed=seed))
+                                poll.n_invited, Meta(base_seed=seed), question=poll.question)
         return PipelineResult(report, trace)
     kept = prepared.kept_ids
     budget = call_budget(len(kept), p.coding_batch)

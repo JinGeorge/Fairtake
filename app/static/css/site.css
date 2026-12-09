@@ -153,3 +153,62 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
   font-size: 0.85rem;
   text-align: center;
 }
+
+/* Report pages (app spec §8). Bars are inline SVG: no chart library, no inline styles (CSP). */
+h3 { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.note {
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.93rem;
+}
+
+.sub-issue { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.sub-issue h2 { font-size: 1.1rem; }
+
+.result {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  line-height: 1.4;
+  margin: 1rem 0;
+}
+
+.bars { list-style: none; margin: 0; padding: 0; }
+.bar { margin: 0 0 1.1rem; }
+.bar-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.bar-label { font-weight: 650; }
+.bar-count { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-track { display: block; width: 100%; height: 0.55rem; margin: 0.3rem 0 0.35rem; }
+.bar-bg { fill: var(--line); }
+.bar-fill { fill: var(--accent); }
+.bar-reason { margin: 0; color: var(--muted); font-size: 0.93rem; }
+
+.shared { margin: 0; padding-left: 1.1rem; }
+.shared li { margin-bottom: 0.6rem; }
+.who { display: block; color: var(--muted); font-size: 0.88rem; }
+
+.aside { color: var(--muted); font-size: 0.93rem; margin: 0.5rem 0; }
+
+.more { margin: 2rem 0 0; }
+a { color: var(--accent); text-underline-offset: 0.15em; }
+
+.table-wrap { overflow-x: auto; }
+.views { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+.views th, .views td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.views thead th { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+.views .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  margin-left: 0.25rem;
+}
+
+.terms dt { font-weight: 650; margin-top: 0.5rem; }
+.terms dd { margin: 0; color: var(--muted); }

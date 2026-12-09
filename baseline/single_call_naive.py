@@ -151,7 +151,7 @@ def run(poll: PollInput, settings: Settings, client: LLMClient,
     prepared = prepare(poll, settings.pipeline, settings.scrub)
     if prepared.status != "ok":
         return too_few_report(poll.poll_id, prepared.n_received, prepared.n_received, Excluded(),
-                              poll.n_invited, Meta(base_seed=seed)), None
+                              poll.n_invited, Meta(base_seed=seed), question=poll.question), None
 
     usage = Usage()
     user = user_message(prepared, poll.sub_questions, call_seeds(seed)["pass_a"], settings.pipeline.shuffle)

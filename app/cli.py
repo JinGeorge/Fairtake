@@ -7,11 +7,13 @@
     python -m app.cli count <poll id>
     python -m app.cli analyse <poll id> [--rerun-reason "..."]
     python -m app.cli job <poll id>
+    python -m app.cli create-share-link <poll id>
 
 ``analyse`` only queues the run; ``python -m app.worker`` runs it.
 
 ``create-poll`` prints each member link once, on standard output (or writes
 them to ``--csv``). Only their hashes are stored, so they can't be shown again.
+``create-share-link`` likewise prints a new report link once.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ from app.polls import (
     response_count,
 )
 from app.settings import AppSettings, SettingsError, load_settings
+from app.share import create_share_link, report_link
 
 
 def member_link(base_url: str, token: str) -> str:
@@ -78,6 +81,8 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument("--rerun-reason", help="needed to re-run an analysed poll; logged")
     j = sub.add_parser("job", help="show the latest Analyse job of a poll")
     j.add_argument("poll_id", type=uuid.UUID)
+    r = sub.add_parser("create-share-link", help="make a report link for a poll and print it")
+    r.add_argument("poll_id", type=uuid.UUID)
     return p
 
 
@@ -135,6 +140,9 @@ def _dispatch(args, session, settings: AppSettings) -> int:
             return 1
         detail = job.stage or job.error or ""
         print(f"{job.id} {job.status} {detail}".rstrip())
+    elif args.command == "create-share-link":
+        print(report_link(cfg.base_url, create_share_link(session, args.poll_id)))
+        print("Anyone with this link can read the report. It can't be shown again.", file=sys.stderr)
     return 0
 
 
