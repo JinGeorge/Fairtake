@@ -1,4 +1,4 @@
-"""Database tables (app spec §5).
+"""Database tables (app spec §5). Postgres only (app spec §10).
 
 Anonymity rules (app spec §3), checked by tests/app/test_schema.py:
 - ``invites`` and ``responses`` share no foreign key, id or value; the only
@@ -17,7 +17,6 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
-    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -30,6 +29,7 @@ from sqlalchemy import (
     Text,
     Uuid,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
 POLL_STATUSES = ("draft", "open", "closed", "analysing", "analysed", "failed")
@@ -98,7 +98,7 @@ class Poll(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     question: Mapped[str] = mapped_column(Text)
-    sub_questions: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    sub_questions: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="draft")
     closes_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     n_invited: Mapped[int] = mapped_column(Integer, default=0)
@@ -136,7 +136,7 @@ class Report(Base):
 
     poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), primary_key=True)
     run_index: Mapped[int] = mapped_column(Integer, primary_key=True)
-    report_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    report_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
     rerun_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 

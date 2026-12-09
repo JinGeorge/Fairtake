@@ -1,22 +1,13 @@
-"""Database engine and sessions (SQLAlchemy 2)."""
+"""Database engine and sessions (SQLAlchemy 2, Postgres only; app spec §10)."""
 
 from __future__ import annotations
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 
 def make_engine(url: str, **kwargs) -> Engine:
-    engine = create_engine(url, **kwargs)
-    if engine.dialect.name == "sqlite":
-        # SQLite ignores foreign keys unless asked; Postgres always enforces them.
-        @event.listens_for(engine, "connect")
-        def _fk_on(dbapi_conn, _record):  # pragma: no cover - trivial
-            cur = dbapi_conn.cursor()
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.close()
-
-    return engine
+    return create_engine(url, pool_pre_ping=True, **kwargs)
 
 
 def make_sessionmaker(engine: Engine) -> sessionmaker[Session]:

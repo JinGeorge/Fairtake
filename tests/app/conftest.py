@@ -1,9 +1,11 @@
 """App test fixtures.
 
-Every database test runs on SQLite. It also runs on Postgres when
-``FAIRTAKE_TEST_DATABASE_URL`` is set (``docker compose up -d db``); the
-tables in that database are dropped and recreated for each test, so point it
-at a database used only for tests.
+Database tests run on Postgres only, the database the app is deployed on
+(app spec §10). Point ``FAIRTAKE_TEST_DATABASE_URL`` at a database used only
+for tests: its tables are dropped and recreated for each test. It is read from
+the environment, or else from ``.env`` (only this one value is read from it).
+Locally, ``docker compose up -d db`` provides one (see .env.example). Without
+it, database tests are skipped, except in CI, where they fail.
 """
 
 from __future__ import annotations
@@ -17,28 +19,44 @@ from sqlalchemy import text
 from app import crypto
 from app.db import make_engine, make_sessionmaker
 from app.models import Base, Organiser, Poll
+from pipeline.config import REPO_ROOT
 
-PG_URL = os.environ.get("FAIRTAKE_TEST_DATABASE_URL", "").strip()
-BACKENDS = ["sqlite"] + (["postgres"] if PG_URL else [])
+TEST_DB_VAR = "FAIRTAKE_TEST_DATABASE_URL"
 
 
-def _reset_postgres(engine) -> None:
+def _test_db_url() -> str:
+    url = os.environ.get(TEST_DB_VAR, "").strip()
+    if url:
+        return url
+    try:
+        from dotenv import dotenv_values
+    except ImportError:  # pragma: no cover
+        return ""
+    return (dotenv_values(REPO_ROOT / ".env").get(TEST_DB_VAR) or "").strip()
+
+
+PG_URL = _test_db_url()
+NO_DB_MESSAGE = "FAIRTAKE_TEST_DATABASE_URL is not set (run `docker compose up -d db`, see .env.example)"
+
+
+def _reset(engine) -> None:
     Base.metadata.drop_all(engine)
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
 
-@pytest.fixture(params=BACKENDS)
-def db_url(request, tmp_path):
-    if request.param == "sqlite":
-        yield f"sqlite:///{(tmp_path / 'app.db').as_posix()}"
-        return
+@pytest.fixture
+def db_url():
+    if not PG_URL:
+        if os.environ.get("CI"):
+            pytest.fail(NO_DB_MESSAGE)
+        pytest.skip(NO_DB_MESSAGE)
     engine = make_engine(PG_URL)
-    _reset_postgres(engine)
-    engine.dispose()
+    if engine.dialect.name != "postgresql":
+        pytest.fail("FAIRTAKE_TEST_DATABASE_URL must point at Postgres")
+    _reset(engine)
     yield PG_URL
-    engine = make_engine(PG_URL)
-    _reset_postgres(engine)
+    _reset(engine)
     engine.dispose()
 
 

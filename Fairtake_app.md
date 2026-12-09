@@ -250,7 +250,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 3. **No business logic in templates.** Counting, ordering and wording decisions (including the hedged result wording) happen in tested Python view models, never in Jinja.
 
 **Also decided (2026-12-09):**
-- **Database:** Postgres through SQLAlchemy 2, with Alembic migrations. Tests run on SQLite for unit tests, since encryption happens in the app, and on a Postgres started in Docker when one is available. SQLite-only was rejected: weaker under concurrent submits and two writing processes (web and worker), and `CLAUDE.md` names Postgres.
+- **Database:** Postgres through SQLAlchemy 2, with Alembic migrations. **Tests run on Postgres only (decided 2026-12-09):** a Postgres started with Docker Compose locally, and a Postgres service container in CI. Testing on SQLite was dropped, because the tests that matter most (two submits racing for one link, and the worker claiming jobs with `SKIP LOCKED`) need Postgres's locking, and CI should check the database that is deployed. Database tests are skipped locally when no test database is set, and fail in CI. SQLite for the app itself was rejected too: weaker under concurrent submits and two writing processes (web and worker), and `CLAUDE.md` names Postgres.
 - **Crypto:** `cryptography`, for AES-GCM.
 - **Jobs:** a `jobs` table plus a worker process (`python -m app.worker`). No queue service for the MVP.
 
@@ -351,7 +351,7 @@ The app is built as a thin end-to-end slice, then filled out:
 7. ~~**The §8.4 pipeline changes**~~ **Decided:** 1 (question text), 2 (plain labels) and 4 (who shares each common-ground point) in the MVP; 3 (`gist`) deferred (§8.4).
 8. ~~**Encryption**~~ **Decided:** envelope encryption, a data key per poll wrapped by the master key, with the `cryptography` library (§4).
 9. ~~**Pipeline input**~~ **Decided:** built in memory in `app/analyse.py`, never written to disk (§7).
-10. ~~**Database**~~ **Decided:** Postgres with SQLAlchemy 2 and Alembic; SQLite for unit tests (§10).
+10. ~~**Database**~~ **Decided:** Postgres with SQLAlchemy 2 and Alembic; tests also run on Postgres only (§10).
 11. ~~**Jobs**~~ **Decided:** a `jobs` table plus a worker process, claimed with `SKIP LOCKED` (§5, §7).
 12. ~~**Response length**~~ **Decided:** 1,000 characters (§10).
 13. ~~**Backup retention**~~ **Decided:** at most 14 days, so a shredded poll stays readable from a backup for at most 14 days after the shred (§4, §12).

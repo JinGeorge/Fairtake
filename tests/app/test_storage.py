@@ -51,15 +51,6 @@ def test_database_holds_no_plaintext(engine, session, make_poll):
         assert not any(n in blob for n in needles)
 
 
-def test_sqlite_file_holds_no_plaintext(engine, session, make_poll):
-    if engine.dialect.name != "sqlite":
-        pytest.skip("raw file check is for SQLite only")
-    _store_responses(session, make_poll, SECRET_TEXTS)
-    engine.dispose()
-    raw = open(engine.url.database, "rb").read()
-    assert b"gate code 4471" not in raw and b"pool open until" not in raw
-
-
 def test_stored_response_decrypts_with_the_master_key(session, make_poll, master_key):
     poll = _store_responses(session, make_poll, SECRET_TEXTS[:1])
     stored_poll = session.get(Poll, poll.id)
