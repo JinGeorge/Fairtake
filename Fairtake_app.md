@@ -2,7 +2,7 @@
 
 This spec covers the web app around the pipeline: build-order steps 3–5 in `CLAUDE.md` (the response form and encrypted storage, the report page, the invite service and admin dashboard). The pipeline itself is specified in `Fairtake_pipelinev2.md` (v2.3); this spec only adds how the app feeds it and shows its output.
 
-**Status:** draft. All open decisions in §13 were settled on 2026-12-09. Items still marked **Proposed** are implementation details not yet confirmed: envelope encryption (§4), the in-memory input and the jobs worker (§7), the database, crypto and jobs choices and the 2,000-character limit (§10). Nothing here is built yet.
+**Status:** draft. All open decisions in §13 were settled on 2026-12-09, including the implementation choices that were marked Proposed (§13, items 8–13). Nothing here is built yet.
 
 ---
 
@@ -83,7 +83,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
 ## 4. Encryption and data retention
 
 - **Response text is encrypted in the app before it reaches the database.**
-  - **Proposed:** envelope encryption.
+  - **Decided (2026-12-09):** envelope encryption.
   - Each poll gets a random 256-bit data key. The data key is stored encrypted under a master key from `.env` (`FAIRTAKE_MASTER_KEY`).
   - Each response is encrypted with AES-256-GCM using the poll's data key. The poll id and response id are bound to the ciphertext as associated data, so a ciphertext can't be moved to another poll unnoticed.
   - Library: `cryptography`.
@@ -94,7 +94,8 @@ Even the organiser can't learn whether a given person answered; they only see ho
   - The app must start with `llm.cache_dir: null`, and must refuse to start in production if a cache directory is set.
 - **Retention.**
   - **Decided (2026-12-09): 14 days, with early delete.** Encrypted responses are kept for 14 days after the first report is stored, so a logged re-run is still possible (pipeline §6.1).
-  - On day 14 a daily cleanup job deletes the responses and the poll's data key (crypto-shredding), so any copy left in a backup is unreadable. The report stays; it holds no response text.
+  - On day 14 a daily cleanup job deletes the responses and the poll's data key (crypto-shredding). The report stays; it holds no response text.
+  - **Backups are kept for at most 14 days (decided 2026-12-09).** A backup holds the poll's wrapped data key as well as its ciphertext, and the master key can still unwrap it, so shredding only makes the data unreadable once every backup taken before the shred has expired. With backups capped at 14 days, a shredded poll stays recoverable from a backup for at most 14 days after the shred, and never indefinitely. Deleted rows can also stay on the live Postgres disk and in its write-ahead log until they are reused; this is covered by the same limit and listed in §12.
   - **Early delete:** once a report exists, the organiser's poll page offers "Delete responses now". It is irreversible, asks for confirmation, and ends any chance of a re-run.
   - Every shred is recorded in `poll_events` (when, and whether it was automatic or early).
   - **The form tells members:** "Your response is encrypted, and deleted no later than 14 days after the report is made."
@@ -115,6 +116,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
 | `responses` | `id` (random uuid), `poll_id`, `ciphertext`, `nonce` | No timestamps, no invite reference |
 | `reports` | `poll_id`, `run_index`, `report_json`, `rerun_reason` (nullable), `created_at` | Stores the cleaned report (§7.4) |
 | `share_links` | `poll_id`, `token_hash`, `revoked` (bool) | Report link; can be revoked and replaced |
+| `jobs` | `id` (uuid), `poll_id`, `status`, `stage` (nullable), `rerun_reason` (nullable), `error` (nullable), `created_at`, `started_at` (nullable), `finished_at` (nullable) | Analyse runs (§7). Status is one of queued, running, done, failed. `stage` shows progress. `error` holds an error type only, never response text |
 | `poll_events` | `poll_id`, `event`, `detail`, `created_at` | Audit log: created, opened, closed, analysed, re-run with reason, shredded. Never holds response content. |
 
 The response count is `SELECT count(*) FROM responses WHERE poll_id = …`. `n_invited` is the number of links issued.
@@ -143,7 +145,7 @@ draft → open → closed → analysing → analysed
 
 1. **A separate input path.**
    - `pipeline/loader.py` stays as it is: it reads `evalset/` only and refuses answer keys.
-   - The app builds a `PollInput` in memory with a new function (**Proposed:** `app/analyse.py`), and never writes a poll file to disk.
+   - **Decided (2026-12-09):** the app builds a `PollInput` in memory in `app/analyse.py`, and never writes a poll file to disk. Writing a temporary poll file for the loader would put decrypted text on disk (pipeline §4.1).
 2. **Building the input.**
    - Decrypt the poll's responses and shuffle them.
    - Assign them ids `r01…rNN`. The mapping to database ids is never stored.
@@ -152,7 +154,7 @@ draft → open → closed → analysing → analysed
 3. **Running it.**
    - Call `run_pipeline(poll, settings, client)` with the production config: no cache, and the production models.
    - It runs as a background job, because it takes about 20–30 seconds.
-   - **Proposed:** a `jobs` row plus a worker process, not inside the web request.
+   - **Decided (2026-12-09):** a `jobs` row plus a worker process, not inside the web request. The worker claims a job with `SELECT … FOR UPDATE SKIP LOCKED`, so no two workers run the same job. FastAPI background tasks were rejected (a restart loses the job silently), and so was Redis (one more service, not needed at this scale).
 4. **Storing the result.**
    - First, for each common-ground point, record which groups its respondents belong to and how many there are (§8.4, item 4).
    - Then store the report JSON **without** `response_ids` (in themes and in common-ground points), `response_groups`, `contested_ids`, `other_ids`, `not_addressed_ids` or `meta.excluded_ids`.
@@ -247,15 +249,15 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 2. **Pages are built from Pydantic view models.** For example, `report_view.py` turns a stored report into a `SimpleReportView`; the template only displays it. A JavaScript page can later receive the same model as JSON.
 3. **No business logic in templates.** Counting, ordering and wording decisions (including the hedged result wording) happen in tested Python view models, never in Jinja.
 
-**Also proposed:**
-- **Database:** Postgres through SQLAlchemy 2, with Alembic migrations. Tests run on a Postgres started in Docker, or on SQLite for unit tests, since encryption happens in the app.
+**Also decided (2026-12-09):**
+- **Database:** Postgres through SQLAlchemy 2, with Alembic migrations. Tests run on SQLite for unit tests, since encryption happens in the app, and on a Postgres started in Docker when one is available. SQLite-only was rejected: weaker under concurrent submits and two writing processes (web and worker), and `CLAUDE.md` names Postgres.
 - **Crypto:** `cryptography`, for AES-GCM.
 - **Jobs:** a `jobs` table plus a worker process (`python -m app.worker`). No queue service for the MVP.
 
 **Hosting (decided 2026-12-09):**
 - **Now: local only, with Docker Compose** running the web app, the worker and Postgres. Email uses the console setting (§9), so no email provider is needed yet.
 - **Later: a small VPS** (for example Hetzner or DigitalOcean) running the same Compose setup, with Caddy in front for HTTPS. Caddy is configured so request logs hold neither tokens nor IP addresses, which keeps §3 true end to end.
-- **Before going live:** a domain and an email provider (SPF and DKIM); backups (they hold encrypted responses until the 14-day shred); a privacy notice and terms (what is stored, the 14-day deletion, responses sent to an AI provider); a check of where the server and the AI provider are located if members are in places with strict privacy laws; and the production checks from §4 (no LLM cache, no console email).
+- **Before going live:** a domain and an email provider (SPF and DKIM); backups, kept for at most 14 days (§4), since they hold encrypted responses and wrapped data keys; a privacy notice and terms (what is stored, the 14-day deletion, responses sent to an AI provider); a check of where the server and the AI provider are located if members are in places with strict privacy laws; and the production checks from §4 (no LLM cache, no console email).
 - Platform hosts (Fly.io, Render, Railway) are not planned, because their request logs usually can't be controlled; using one would mean moving member tokens to a URL fragment (§3).
 
 **Layout:**
@@ -280,7 +282,7 @@ tests/app/         # app tests (§11)
 
 **Security basics:**
 - CSRF protection on every form.
-- A response length limit (**Proposed:** 2,000 characters).
+- A response length limit of **1,000 characters** (decided 2026-12-09), checked on the server, with a character counter on the form that is not needed for the form to work. The longest eval-set response is 141 characters.
 - Rate limiting on submit and on token lookup.
 - Strict security headers: CSP with no third-party sources, `Referrer-Policy: no-referrer` so tokens don't leak through Referer headers, and HSTS when deployed.
 
@@ -333,6 +335,7 @@ The app is built as a thin end-to-end slice, then filled out:
 - **The organiser knows who received which link,** and can see the count change after handing one out. This shows that someone answered, never what they said.
 - **Whoever controls an organiser's inbox can manage their polls,** as with any password reset. They still can't see responses.
 - **Names are caught by AI checks, not guaranteed by code.** With no member list, a name in a response is removed by Call 1's redaction and Call 4's privacy review; code only blocks names that come with a longer copied phrase. If both AI checks missed a lone name, it could reach the report. On the eval set (poll 5's names and unit number) this never happened. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).
+- **Shredding takes effect after backups expire.** For up to 14 days after a shred, a backup taken before it, together with the master key, can still decrypt that poll's responses. Deleted rows can also linger on the live Postgres disk and in its write-ahead log until the space is reused. The 14-day backup cap (§4) bounds this; it does not remove it.
 - **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12).
 
 ---
@@ -346,3 +349,9 @@ The app is built as a thin end-to-end slice, then filled out:
 5. ~~**Hosting**~~ **Decided:** local with Docker Compose now; a small VPS later for a live demo (§10).
 6. ~~**Roster names for scrubbing**~~ **Decided:** left out of the MVP; names are caught by the AI checks (§7, §12). Can be added later as an optional, encrypted member list with no pipeline changes.
 7. ~~**The §8.4 pipeline changes**~~ **Decided:** 1 (question text), 2 (plain labels) and 4 (who shares each common-ground point) in the MVP; 3 (`gist`) deferred (§8.4).
+8. ~~**Encryption**~~ **Decided:** envelope encryption, a data key per poll wrapped by the master key, with the `cryptography` library (§4).
+9. ~~**Pipeline input**~~ **Decided:** built in memory in `app/analyse.py`, never written to disk (§7).
+10. ~~**Database**~~ **Decided:** Postgres with SQLAlchemy 2 and Alembic; SQLite for unit tests (§10).
+11. ~~**Jobs**~~ **Decided:** a `jobs` table plus a worker process, claimed with `SKIP LOCKED` (§5, §7).
+12. ~~**Response length**~~ **Decided:** 1,000 characters (§10).
+13. ~~**Backup retention**~~ **Decided:** at most 14 days, so a shredded poll stays readable from a backup for at most 14 days after the shred (§4, §12).
