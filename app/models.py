@@ -23,12 +23,14 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     MetaData,
     String,
     Text,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
@@ -155,10 +157,18 @@ class ShareLink(Base):
 
 
 class Job(Base):
-    """An Analyse run (app spec §7). ``error`` holds an error type only."""
+    """An Analyse run (app spec §7). ``error`` holds an error type only.
+
+    At most one job per poll is queued or running at a time (a partial unique
+    index), so two Analyse clicks can't start two runs.
+    """
 
     __tablename__ = "jobs"
-    __table_args__ = (CheckConstraint(_in("status", JOB_STATUSES), name="status"),)
+    __table_args__ = (
+        CheckConstraint(_in("status", JOB_STATUSES), name="status"),
+        Index("uq_jobs_active_poll", "poll_id", unique=True,
+              postgresql_where=text("status IN ('queued', 'running')")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), index=True)
