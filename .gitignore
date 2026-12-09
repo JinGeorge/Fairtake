@@ -4,6 +4,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .claude/settings.local.json
-Fairtake_pipelinev2.md
-CLAUDE.md
+.claude/worktrees/
 results/
