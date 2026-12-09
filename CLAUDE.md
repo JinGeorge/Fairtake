@@ -6,7 +6,9 @@ An anonymous feedback tool for groups such as HOAs/strata committees, clubs and 
 
 **Core idea:** LLM summaries under-represent minority views and misstate splits. Fairtake has the LLM only *read and label* responses (stance coding), twice in independent passes; code does all counting, majority calls, ordering and checking, and flags any majority call that could change with the labels the two passes disagree on. An evaluation harness measures this against a strong single-call baseline.
 
-**The pipeline build spec is `Fairtake_pipelinev2.md` (v2.3). It is the source of truth for the pipeline, schema, metrics and layout.** `FAIRTAKE_PIPELINE.md` (v2.1), `architecture_for_review.md` (v2.1 review brief) and `plan_for_review.md` (cluster-first design) are historical only; do not build from them.
+**The pipeline build spec is `Fairtake_pipelinev2.md` (v2.3). It is the source of truth for the pipeline, schema, metrics and layout.** The web app spec is `Fairtake_app.md`. Older drafts (`FAIRTAKE_PIPELINE.md`, `architecture_for_review.md`, `plan_for_review.md`) are historical only; do not build from them.
+
+**Current progress is in `STATUS.md`.** Read it first when asked "where are we" or "what's next", instead of re-deriving it from the code. Update it at the end of every build step, in the same commit.
 
 ## Components
 1. Admin dashboard: create poll, invite links, response count only
@@ -18,13 +20,13 @@ An anonymous feedback tool for groups such as HOAs/strata committees, clubs and 
 7. Evaluation harness
 
 ## Build order
-1. Evaluation set (done, in `evalset/`)
-2. AI pipeline, Milestone 1 (see spec §10): deterministic code + tests → overlays, matcher, scorer → baselines → pipeline → error analysis → results table
-3. Response form and encrypted storage
-4. Report page
-5. Invite service and admin dashboard
+1. Evaluation set (in `evalset/`)
+2. AI pipeline, Milestone 1 (pipeline spec §10)
+3. Web app, built in the order of `Fairtake_app.md` §11 (that list is authoritative for app steps)
 
-Milestone 2 of the pipeline (new polls, locked test set, judge calibration) can come after step 2 or later.
+Milestone 2 of the pipeline (new polls, locked test set, judge calibration) can come after the app MVP. `STATUS.md` says which steps are done.
+
+To begin a step, use the `start-next-step` skill (`.claude/skills/start-next-step/SKILL.md`).
 
 ## Evaluation set (`evalset/`, never modify)
 - `evalset/polls/<id>.json`: question + 40 responses (`poll_id`, `question`, `n_responses`, `responses`). **The only input the pipeline may see.** `pipeline/loader.py` reads only this folder.
