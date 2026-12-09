@@ -55,7 +55,10 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         sessions = make_sessionmaker(make_engine(settings.database_url))
     secure = settings.env == "prod"
     max_chars = settings.max_response_chars
+    # Separate buckets: readers of a shared report (often many people behind one
+    # building's IP) must not use up the limit for member links, or each other's.
     limiter = RateLimiter(settings.config.app.rate_limit_per_minute)
+    report_limiter = RateLimiter(settings.config.app.report_rate_limit_per_minute)
     templates = Jinja2Templates(directory=HERE / "templates")  # autoescapes .html
     templates.env.globals["static_url"] = static_url
 
@@ -63,7 +66,15 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
 
     @app.middleware("http")
     async def headers_and_limits(request: Request, call_next):
-        if request.url.path.startswith(("/r/", "/report/")) and not limiter.allow(request.client and request.client.host):
+        path = request.url.path
+        client = request.client and request.client.host
+        if path.startswith("/r/"):
+            allowed = limiter.allow(client)
+        elif path.startswith("/report/"):
+            allowed = report_limiter.allow(client)
+        else:
+            allowed = True
+        if not allowed:
             response = templates.TemplateResponse(request, "message.html", {
                 "title": "Too many requests",
                 "body": "Please wait a minute and try again."}, status_code=429)

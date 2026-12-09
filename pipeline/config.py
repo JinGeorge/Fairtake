@@ -141,6 +141,7 @@ class AppConfig(_Settings):
     max_links_per_poll: int = Field(default=1000, ge=1)
     base_url: str = "http://127.0.0.1:8000"
     rate_limit_per_minute: int = Field(default=30, ge=1)
+    report_rate_limit_per_minute: int = Field(default=120, ge=1)
     worker_interval_s: float = Field(default=2.0, gt=0)
 
 

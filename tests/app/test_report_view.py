@@ -50,7 +50,8 @@ def test_an_unsettled_call_is_never_stated_as_settled():
                       "so it isn't clear whether this is a majority.")
     assert "narrow majority" not in result and "clear majority favours" not in result
     detail = _details(dues_report()).sub_issues[0]
-    assert "not settled" in detail.result.lower() or "lies between" in detail.result
+    assert detail.result == ('"Approve the increase" is the largest view, but 3 responses were hard to classify. '
+                             "Depending on how they are counted, the result is a narrow majority or no clear majority.")
     assert detail.robustness.startswith("Not settled")
     assert "no clear majority" in detail.robustness
 
@@ -93,7 +94,7 @@ def test_shared_across_views_says_who_shares_it():
 
 
 def test_not_counted_line():
-    assert _simple(dues_report()).not_counted_line == "2 responses weren't counted (off-topic or no clear view)."
+    assert _simple(dues_report()).not_counted_line == "2 responses weren't counted (empty, off-topic or no clear view)."
     assert _simple(pet_report()).not_counted_line is None
 
 
@@ -106,11 +107,19 @@ def test_run_line_and_rerun_reason():
 
 
 def test_too_few_responses_shows_the_count_only():
-    view = _simple(too_few_report())
+    report = too_few_report()
+    report.n_received, report.excluded.no_content = 4, 1  # one of the four was empty
+    view = _simple(report)
     assert view.too_few and view.sub_issues == []
-    assert view.too_few_line.startswith("3 usable responses were received.")
-    details = _details(too_few_report())
+    assert view.respondents_line == "4 of 10 invited members responded."  # received, not "usable"
+    assert view.too_few_line.startswith("4 responses were received.")
+    assert "usable" not in view.respondents_line + view.too_few_line
+    details = _details(report)
     assert details.too_few and details.sub_issues == []
+    # Count only: no breakdown that could point at someone in a tiny group (§3.6).
+    assert details.excluded == [] and details.excluded_total == 0 and details.redactions == []
+    assert details.contested_exclusions_line is None
+    assert details.leak_replacements == 0 and details.privacy_replacements == 0
 
 
 def test_details_show_both_denominators_and_the_side_level_call():

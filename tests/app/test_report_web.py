@@ -128,8 +128,9 @@ def test_too_few_responses_shows_the_count_only(client, published):
     token = published(too_few_report())
     for path in (f"/report/{token}", f"/report/{token}/details"):
         html = _get(client, path)
-        assert "3 usable responses were received" in html
+        assert "3 responses were received" in html
         assert 'class="bars"' not in html and "<table" not in html
+        assert "Responses not counted" not in html and "Privacy checks" not in html
 
 
 def test_the_latest_run_is_shown(client, session, published):
@@ -167,6 +168,21 @@ def test_report_pages_are_static_html_with_strict_headers(client, published):
     assert "<script" not in page.text and "style=" not in page.text
     assert page.headers["Referrer-Policy"] == "no-referrer"
     assert page.headers["Cache-Control"] == "no-store"
+
+
+def test_report_readers_do_not_use_up_the_member_link_limit(db_url, master_key, sessions, published, new_poll):
+    """Members often share one IP; reading a report must not block anyone from responding."""
+    cfg = load_config()
+    cfg = cfg.model_copy(update={"app": cfg.app.model_copy(update={"rate_limit_per_minute": 2,
+                                                                     "report_rate_limit_per_minute": 3})})
+    settings = AppSettings(env="dev", database_url=db_url, master_key=master_key, config=cfg)
+    report_token = published(pet_report())
+    _, (member_token,) = new_poll(n_links=1)
+    with TestClient(create_app(settings, sessions), follow_redirects=False) as c:
+        assert [c.get(f"/report/{report_token}").status_code for _ in range(4)] == [200, 200, 200, 429]
+        assert c.get(f"/r/{member_token}").status_code == 200  # its own bucket is untouched
+        assert c.get(f"/r/{member_token}").status_code == 200
+        assert c.get(f"/r/{member_token}").status_code == 429
 
 
 def test_no_report_token_reaches_a_log_line(client, published):

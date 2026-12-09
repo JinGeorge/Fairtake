@@ -24,11 +24,18 @@ from pipeline.wording import (
     group_sentence,
     respondents,
     stance_sentence,
-    unsettled_sentence,
 )
 from schema.report import GROUP_TYPES, Report, SubIssueReport
 
 MAJORITY_KINDS = {"majority", "narrow_majority"}
+
+# Possible outcomes of an unsettled call, named without embedded hedges so a list of them reads cleanly.
+OUTCOME_NAME = {
+    "majority": "a clear majority",
+    "narrow_majority": "a narrow majority",
+    "plurality": "the largest view without a majority",
+    "no_clear_majority": "no clear majority",
+}
 
 # Who shares a common-ground point, by the group types of their views.
 GROUP_PHRASE = {
@@ -185,6 +192,11 @@ class DetailsReportView(BaseModel):
 
 
 def _respondents_line(report: Report) -> str:
+    if report.status != "ok":  # stopped by the size gate: say how many arrived, not how many were usable
+        n = report.n_received
+        if report.n_invited:
+            return f"{n} of {report.n_invited} invited members responded."
+        return f"{_plural(n, 'member', 'members')} responded."
     n = report.n_respondents
     if report.n_invited:
         return f"{n} of {report.n_invited} invited members gave a usable response."
@@ -192,7 +204,7 @@ def _respondents_line(report: Report) -> str:
 
 
 def _too_few_line(report: Report) -> str:
-    return f"{_plural(report.n_respondents, 'usable response was', 'usable responses were')} received. {TOO_FEW}"
+    return f"{_plural(report.n_received, 'response was', 'responses were')} received. {TOO_FEW}"
 
 
 def _run_line(report: Report) -> str | None:
@@ -232,7 +244,10 @@ def detailed_result(sub: SubIssueReport) -> str:
     if not sub.themes:
         return "No views were expressed on this."
     if result.robust is False and lead:
-        return unsettled_sentence(lead, sub.contested_count or 0, result.kind, list(result.alt_kinds or []))
+        hard = _plural(sub.contested_count or 0, "response was", "responses were")
+        outcomes = _join_or([OUTCOME_NAME[k] for k in dict.fromkeys([result.kind, *(result.alt_kinds or [])])])
+        return (f'"{lead}" is the largest view, but {hard} hard to classify. '
+                f"Depending on how they are counted, the result is {outcomes}.")
     return stance_sentence(result.kind, lead)
 
 
@@ -304,7 +319,7 @@ def simple_view(report: Report, question: str) -> SimpleReportView:
                                    not_addressed_line=_not_addressed_line(sub), shared=shared))
     total = report.excluded.total
     not_counted = (f"{_plural(total, 'response', 'responses')} "
-                   f"{'wasn' if total == 1 else 'weren'}'t counted (off-topic or no clear view).") if total else None
+                   f"{'wasn' if total == 1 else 'weren'}'t counted (empty, off-topic or no clear view).") if total else None
     return SimpleReportView(question=question, respondents_line=_respondents_line(report), too_few=False,
                             too_few_line=None, sub_issues=subs, not_counted_line=not_counted,
                             run_line=_run_line(report))
@@ -354,9 +369,12 @@ def details_view(report: Report, question: str, settings: PipelineSettings,
     """The details page: both denominators, side-level calls, robustness, how it was made (§8.2)."""
     question = report.question or question
     ok = report.status == "ok"
-    excluded = [(EXCLUSION_NAME[k], v) for k, v in report.excluded.model_dump().items() if v]
-    redactions = [(REDACTION_NAME.get(k, k.replace("_", " ")), v) for k, v in report.meta.redactions.items() if v]
-    k = report.contested_exclusions
+    # A small poll shows its count only (§3.6, §7.5): in a group of four, even
+    # "1 off-topic" or "abusive wording, in 1 place" can point at a person.
+    excluded = [(EXCLUSION_NAME[k], v) for k, v in report.excluded.model_dump().items() if v] if ok else []
+    redactions = [(REDACTION_NAME.get(k, k.replace("_", " ")), v)
+                  for k, v in report.meta.redactions.items() if v] if ok else []
+    k = report.contested_exclusions if ok else None
     return DetailsReportView(
         question=question,
         respondents_line=_respondents_line(report),
@@ -364,11 +382,11 @@ def details_view(report: Report, question: str, settings: PipelineSettings,
         too_few_line=None if ok else _too_few_line(report),
         sub_issues=[_detail_sub(s, report.n_respondents) for s in report.sub_issues] if ok else [],
         excluded=excluded,
-        excluded_total=report.excluded.total,
+        excluded_total=report.excluded.total if ok else 0,
         contested_exclusions_line=contested_exclusions_sentence(k) if k else None,
         redactions=redactions,
-        leak_replacements=len(report.meta.leak_replacements),
-        privacy_replacements=len(report.meta.privacy_replacements),
+        leak_replacements=len(report.meta.leak_replacements) if ok else 0,
+        privacy_replacements=len(report.meta.privacy_replacements) if ok else 0,
         terms=_terms(settings),
         how_made=HOW_MADE,
         run_line=_run_line(report),
