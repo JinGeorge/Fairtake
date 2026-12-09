@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Report{% endblock %}
+{% block content %}
+  <p class="eyebrow">Poll report</p>
+  <h1>{{ view.question }}</h1>
+  <p class="lead">{{ view.respondents_line }}</p>
+  {% if view.run_line %}<p class="note">{{ view.run_line }}</p>{% endif %}
+
+  {% if view.too_few %}
+    <p class="result">{{ view.too_few_line }}</p>
+  {% else %}
+    {% for sub in view.sub_issues %}
+      <section class="sub-issue">
+        {% if sub.heading %}<h2>{{ sub.heading }}</h2>{% endif %}
+        <p class="result">{{ sub.result }}</p>
+
+        <ul class="bars">
+          {% for bar in sub.bars %}
+            <li class="bar">
+              <div class="bar-head">
+                <span class="bar-label">{{ bar.label }}</span>
+                <span class="bar-count">{{ bar.x_of_y }}</span>
+              </div>
+              <svg class="bar-track" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <rect class="bar-bg" width="100" height="6" rx="3"/>
+                <rect class="bar-fill" width="{{ [bar.percent, 1]|max }}" height="6" rx="3"/>
+              </svg>
+              <p class="bar-reason">{{ bar.reason }}</p>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if sub.other_line %}<p class="aside">{{ sub.other_line }}</p>{% endif %}
+        {% if sub.not_addressed_line %}<p class="aside">{{ sub.not_addressed_line }}</p>{% endif %}
+
+        {% if sub.shared %}
+          <h3>Shared across views</h3>
+          <ul class="shared">
+            {% for point in sub.shared %}
+              <li>{{ point.point }}{% if point.who %}<span class="who">{{ point.who }}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+    {% endfor %}
+    {% if view.not_counted_line %}<p class="aside">{{ view.not_counted_line }}</p>{% endif %}
+  {% endif %}
+
+  <p class="more"><a href="/report/{{ token }}/details">See full details and how this was counted</a></p>
+{% endblock %}

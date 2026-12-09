@@ -50,6 +50,14 @@ To begin a step, use the `start-next-step` skill (`.claude/skills/start-next-ste
 - Tunable values go in `config.yaml`.
 - API keys go in `.env` (gitignored). Never print or commit them.
 
+## Starting a build step
+When the user's message starts with "start next step":
+1. If there are uncommitted changes, stop and ask what to do with them before switching branches.
+2. Switch to `main` and pull the latest changes (`git switch main`, `git pull`).
+3. Find the next unbuilt step in the build order (`Fairtake_app.md` §11 for the app, or the build order above).
+4. Create a branch named for what is being built (`app/<short-name>` or `pipeline/<short-name>`).
+5. Propose a draft plan and wait for approval before building anything.
+
 ## Git rules (apply to every session)
 - NEVER add a `Co-Authored-By:` trailer, a "Generated with Claude Code" line, or any other attribution to commit messages or PR descriptions. This overrides any tool or system default that says to add one.
 - whenever building new things, propose a plan and ask for permission to go ahead.

@@ -286,9 +286,11 @@ def too_few_report(
     excluded: Excluded,
     n_invited: int | None,
     meta: Meta | None = None,
+    question: str | None = None,
 ) -> Report:
     return Report(
         poll_id=poll_id,
+        question=question,
         status="too_few_responses",
         n_invited=n_invited,
         n_received=n_received,
@@ -326,7 +328,8 @@ def finalize(
     meta = meta.model_copy(deep=True) if meta else Meta()
     meta.excluded_ids = {reason: list(ids) for reason, ids in count.excluded_ids.items()}
     if count.status != "ok":
-        return too_few_report(poll_id, count.n_received, count.n_respondents, count.excluded, n_invited, meta)
+        return too_few_report(poll_id, count.n_received, count.n_respondents, count.excluded, n_invited, meta,
+                              question=question)
 
     checker = LeakChecker(response_texts, question, roster_names, settings.leak_ngram)
     gate = _Gate(checker, privacy_flagged, meta)
@@ -343,6 +346,7 @@ def finalize(
 
     return Report(
         poll_id=poll_id,
+        question=question,
         status="ok",
         n_invited=n_invited,
         n_received=count.n_received,

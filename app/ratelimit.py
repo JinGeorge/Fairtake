@@ -1,4 +1,4 @@
-"""In-memory rate limit for the /r/ routes (app spec §10).
+"""In-memory rate limit for the /r/ and /report/ routes (app spec §10), one instance each.
 
 Counts requests per client over a sliding minute. Held in memory only and
 never written anywhere, so no IP address is stored (app spec §3.4, §9). Keys

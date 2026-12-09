@@ -1,4 +1,4 @@
-"""FastAPI app: member response form (app spec §2, §10, §11 step 2).
+"""FastAPI app: member response form and report pages (app spec §2, §8, §10, §11 steps 2 and 4).
 
 Routes are thin: they call ``app.responses`` and render a template. Run with
 ``python -m app.serve`` (redacted logging, no access log with IP addresses).
@@ -21,8 +21,10 @@ from app import csrf
 from app.db import make_engine, make_sessionmaker
 from app.logs import access_log_middleware
 from app.ratelimit import RateLimiter
+from app.report_view import details_view, load_report, simple_view
 from app.responses import LinkState, Outcome, open_link, submit
 from app.settings import AppSettings
+from app.share import shared_report
 
 HERE = Path(__file__).parent
 
@@ -53,7 +55,10 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         sessions = make_sessionmaker(make_engine(settings.database_url))
     secure = settings.env == "prod"
     max_chars = settings.max_response_chars
+    # Separate buckets: readers of a shared report (often many people behind one
+    # building's IP) must not use up the limit for member links, or each other's.
     limiter = RateLimiter(settings.config.app.rate_limit_per_minute)
+    report_limiter = RateLimiter(settings.config.app.report_rate_limit_per_minute)
     templates = Jinja2Templates(directory=HERE / "templates")  # autoescapes .html
     templates.env.globals["static_url"] = static_url
 
@@ -61,7 +66,15 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
 
     @app.middleware("http")
     async def headers_and_limits(request: Request, call_next):
-        if request.url.path.startswith("/r/") and not limiter.allow(request.client and request.client.host):
+        path = request.url.path
+        client = request.client and request.client.host
+        if path.startswith("/r/"):
+            allowed = limiter.allow(client)
+        elif path.startswith("/report/"):
+            allowed = report_limiter.allow(client)
+        else:
+            allowed = True
+        if not allowed:
             response = templates.TemplateResponse(request, "message.html", {
                 "title": "Too many requests",
                 "body": "Please wait a minute and try again."}, status_code=429)
@@ -132,6 +145,32 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             return link_page(request, state)
         return form_page(request, token, view, text=response, status=422,
                          error=ERRORS[outcome].format(max=max_chars))
+
+    def report_unavailable(request: Request) -> HTMLResponse:
+        # One page for an unknown link, a revoked link and a poll with no report yet.
+        return templates.TemplateResponse(request, "message.html", {
+            "title": "This report isn't available",
+            "body": "The link may be mistyped or no longer valid, or the report isn't ready yet. "
+                    "Check with the organiser."}, status_code=404)
+
+    @app.get("/report/{token}", response_class=HTMLResponse)
+    def report_page(request: Request, token: str):
+        with sessions() as session:
+            shared = shared_report(session, token)
+        if shared is None:
+            return report_unavailable(request)
+        view = simple_view(load_report(shared.report_json), shared.question)
+        return templates.TemplateResponse(request, "report.html", {"view": view, "token": token})
+
+    @app.get("/report/{token}/details", response_class=HTMLResponse)
+    def report_details(request: Request, token: str):
+        with sessions() as session:
+            shared = shared_report(session, token)
+        if shared is None:
+            return report_unavailable(request)
+        view = details_view(load_report(shared.report_json), shared.question, settings.config.pipeline,
+                            shared.rerun_reason)
+        return templates.TemplateResponse(request, "report_details.html", {"view": view, "token": token})
 
     @app.get("/thanks", response_class=HTMLResponse)
     def thanks(request: Request):

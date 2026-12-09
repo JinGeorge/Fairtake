@@ -538,6 +538,7 @@ class Meta(_Model):
 
 class Report(_Model):
     poll_id: str
+    question: str | None = None  # the poll's question, shown on the report page (app spec §8.4 item 1)
     status: ReportStatus
     n_invited: int | None = None
     n_received: int = Field(ge=0)
