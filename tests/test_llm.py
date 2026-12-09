@@ -8,11 +8,13 @@ from pydantic import BaseModel
 
 from pipeline.config import load_config
 from pipeline.llm import (
+    CUTOFF_RETRY_SEED_OFFSET,
     AnthropicTransport,
     Completion,
     LLMClient,
     LLMError,
     OpenAITransport,
+    OutputCutOff,
     Usage,
     api_key,
     strict_json_schema,
@@ -48,7 +50,10 @@ class FakeTransport:
 
     def complete(self, **kwargs):
         self.calls.append(kwargs)
-        return Completion(self.texts.pop(0), input_tokens=1000, output_tokens=200)
+        item = self.texts.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return Completion(item, input_tokens=1000, output_tokens=200)
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +165,66 @@ def test_cost_from_prices():
     assert usage.cost_usd == pytest.approx((1000 * 2 + 200 * 10) / 1e6)
 
 
+GOOD = '{"title": "x", "n": 1, "note": null}'
+
+
+def test_cut_off_answer_is_asked_once_more_with_a_new_seed():
+    transport = FakeTransport(OutputCutOff(1000, 4000), GOOD)
+    usage = Usage()
+    out = LLMClient(llm_settings(), transport, cache_dir=None).call_json("baseline", "s", "u", Answer, usage, seed=7)
+    assert out.n == 1
+    assert [c["seed"] for c in transport.calls] == [7, 7 + CUTOFF_RETRY_SEED_OFFSET]
+    log = usage.calls[0]
+    assert usage.n_calls == 1 and log.cutoff_retry and not log.repaired
+    assert (log.input_tokens, log.output_tokens) == (2000, 4200)  # the cut-off answer's tokens still count
+
+
+def test_cut_off_retry_keeps_a_missing_seed_missing():
+    transport = FakeTransport(OutputCutOff(), GOOD)
+    LLMClient(llm_settings(), transport, cache_dir=None).call_json("baseline", "s", "u", Answer, Usage())
+    assert [c["seed"] for c in transport.calls] == [None, None]
+
+
+def test_cut_off_twice_raises_with_the_call_name():
+    transport = FakeTransport(OutputCutOff(), OutputCutOff())
+    with pytest.raises(LLMError, match=r"baseline: .*cut off .*also on a retry"):
+        LLMClient(llm_settings(), transport, cache_dir=None).call_json("baseline", "s", "u", Answer, Usage(), seed=1)
+
+
+def test_cut_off_retry_then_repair():
+    transport = FakeTransport(OutputCutOff(), '{"title": "x"}', GOOD)
+    usage = Usage()
+    LLMClient(llm_settings(), transport, cache_dir=None).call_json("baseline", "s", "u", Answer, usage, seed=1)
+    assert len(transport.calls) == 3 and usage.calls[0].cutoff_retry and usage.calls[0].repaired
+
+
+def test_cut_off_is_cached_and_replayed(tmp_path):
+    first = FakeTransport(OutputCutOff(10, 20), GOOD)
+    LLMClient(llm_settings(), first, cache_dir=tmp_path).call_json("baseline", "s", "u", Answer, Usage(), seed=3)
+    again = FakeTransport()
+    usage = Usage()
+    LLMClient(llm_settings(), again, cache_dir=tmp_path).call_json("baseline", "s", "u", Answer, usage, seed=3)
+    assert again.calls == [] and usage.calls[0].cached and usage.calls[0].cutoff_retry
+
+
+def test_per_call_output_cap():
+    settings = llm_settings(max_output_tokens_by_call={"call1_design": 4000})
+    models = settings.models.model_copy(update={"call1_design": "fake-model"})
+    transport = FakeTransport(GOOD, GOOD)
+    client = LLMClient(settings.model_copy(update={"models": models}), transport, cache_dir=None)
+    client.call_json("call1_design", "s", "u", Answer, Usage())
+    client.call_json("baseline", "s", "u", Answer, Usage())
+    assert [c["max_output_tokens"] for c in transport.calls] == [4000, settings.max_output_tokens]
+
+
+@pytest.mark.parametrize("caps, match", [({"call9": 4000}, "unknown call slots"), ({"call1_design": 10}, "below 256")])
+def test_output_caps_are_checked(caps, match):
+    data = llm_settings().model_dump()
+    data["max_output_tokens_by_call"] = caps
+    with pytest.raises(ValueError, match=match):
+        type(CFG.llm).model_validate(data)
+
+
 def test_unset_model_is_refused():
     models = CFG.llm.models.model_copy(update={"call1_design": "CHANGE_ME"})
     client = LLMClient(CFG.llm.model_copy(update={"models": models}), FakeTransport(), cache_dir=None)
@@ -215,6 +280,13 @@ def test_openai_refusal_and_truncation(kwargs, match):
     client, _ = _openai_client(**kwargs)
     with pytest.raises(LLMError, match=match):
         OpenAITransport(llm_settings(), client).complete(**ARGS)
+
+
+def test_openai_cut_off_carries_its_tokens():
+    client, _ = _openai_client(finish="length")
+    with pytest.raises(OutputCutOff) as err:
+        OpenAITransport(llm_settings(), client).complete(**ARGS)
+    assert (err.value.input_tokens, err.value.output_tokens) == (11, 5)
 
 
 def test_nim_request_shape():

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config.yaml"
@@ -55,6 +55,8 @@ class LLMSettings(ProviderSettings):
     cache_dir: str | None = None
     temperature: float | None = Field(default=0, ge=0, le=2)
     max_output_tokens: int = Field(default=16000, ge=256)
+    # Lower caps for single calls (keys are llm.models slots), so a runaway answer fails fast.
+    max_output_tokens_by_call: dict[str, int] = Field(default_factory=dict)
     strict_schema: bool = True
     # How the JSON shape is enforced: json_schema (OpenAI structured outputs), guided_json
     # (self-hosted vLLM guided decoding; the hosted NIM API rejects it) or prompt (schema in the prompt, checked in code).
@@ -64,6 +66,20 @@ class LLMSettings(ProviderSettings):
     extra_body: dict[str, Any] = Field(default_factory=dict)  # extra request fields, sent as is
     prices: dict[str, Price] = Field(default_factory=dict)
     models: CallModels
+
+    @field_validator("max_output_tokens_by_call")
+    @classmethod
+    def _known_calls(cls, caps: dict[str, int]) -> dict[str, int]:
+        unknown = sorted(set(caps) - set(CallModels.model_fields))
+        if unknown:
+            raise ValueError(f"unknown call slots: {unknown}")
+        low = sorted(call for call, cap in caps.items() if cap < 256)
+        if low:
+            raise ValueError(f"caps below 256 tokens: {low}")
+        return caps
+
+    def output_cap(self, call: str) -> int:
+        return self.max_output_tokens_by_call.get(call, self.max_output_tokens)
 
 
 class JudgeSettings(ProviderSettings):

@@ -2,8 +2,9 @@
 
 One entry point, ``LLMClient.call_json``: send a system and a user prompt, get
 back a validated Pydantic object. The wrapper handles structured output,
-retries, one schema-repair attempt, an eval-only response cache, and a log of
-model, tokens, latency and cost for every call.
+retries, one retry with a new seed if an answer hits its output cap, one
+schema-repair attempt, an eval-only response cache, and a log of model,
+tokens, latency and cost for every call.
 
 Transports talk to a provider. ``OpenAITransport`` (also any OpenAI-compatible
 endpoint via ``base_url``) and ``AnthropicTransport`` are provided; tests use a
@@ -45,6 +46,20 @@ class LLMError(RuntimeError):
     """A call failed after its retries, or the provider refused or truncated it."""
 
 
+class OutputCutOff(LLMError):
+    """The answer hit the output-token cap. Carries the tokens it used, so cost stays honest."""
+
+    def __init__(self, input_tokens: int = 0, output_tokens: int = 0):
+        super().__init__("the answer was cut off at max_output_tokens")
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
+# A cut-off answer is retried once with this added to its seed. Run seeds step by 10 and
+# per-call seeds by at most 6, so this never lands on another call's seed.
+CUTOFF_RETRY_SEED_OFFSET = 1_000_003
+
+
 @dataclass(frozen=True)
 class Completion:
     text: str
@@ -69,6 +84,7 @@ class CallLog:
     cost_usd: float | None
     cached: bool
     repaired: bool
+    cutoff_retry: bool = False  # the first answer hit the output cap and was asked again with a new seed
 
 
 @dataclass
@@ -214,9 +230,9 @@ class OpenAITransport:
         choice = response.choices[0]
         if getattr(choice.message, "refusal", None):
             raise LLMError("the model refused the request")
-        if choice.finish_reason == "length":
-            raise LLMError("the answer was cut off at max_output_tokens")
         usage = response.usage
+        if choice.finish_reason == "length":
+            raise OutputCutOff(getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0)
         return Completion(strip_thinking(choice.message.content or ""), getattr(usage, "prompt_tokens", 0) or 0,
                           getattr(usage, "completion_tokens", 0) or 0)
 
@@ -248,7 +264,7 @@ class AnthropicTransport:
             kwargs["temperature"] = temperature
         response = self.client.messages.create(**kwargs)  # no seed parameter on this API
         if response.stop_reason == "max_tokens":
-            raise LLMError("the answer was cut off at max_output_tokens")
+            raise OutputCutOff(response.usage.input_tokens, response.usage.output_tokens)
         for block in response.content:
             if getattr(block, "type", None) == "tool_use":
                 return Completion(json.dumps(block.input), response.usage.input_tokens, response.usage.output_tokens)
@@ -312,9 +328,17 @@ class LLMClient:
         path = self._cache_path(payload)
         if path is not None and path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
+            if data.get("cut_off"):  # replay a cached cut-off, so reruns take the same path
+                raise OutputCutOff(data.get("input_tokens", 0), data.get("output_tokens", 0))
             return Completion(**data), True
         try:
             completion = self.transport.complete(**{k: v for k, v in payload.items() if k != "provider"})
+        except OutputCutOff as err:
+            if path is not None:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"cut_off": True, "input_tokens": err.input_tokens,
+                                            "output_tokens": err.output_tokens}), encoding="utf-8")
+            raise
         except LLMError:
             raise
         except Exception as err:  # provider errors (timeouts, connection, rate limits) after the SDK's retries
@@ -323,6 +347,25 @@ class LLMClient:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(asdict(completion)), encoding="utf-8")
         return completion, False
+
+    def _complete_once_more_if_cut_off(self, payload: dict[str, Any]) -> tuple[Completion, bool, bool, int, int]:
+        """``_complete``, asking once more with a new seed if the answer hit the output cap.
+
+        Returns the completion, whether it was cached, whether a cut-off retry happened, and the
+        tokens the cut-off answer used (0 if none). A second cut-off raises ``LLMError``.
+        """
+        try:
+            completion, cached = self._complete(payload)
+            return completion, cached, False, 0, 0
+        except OutputCutOff as first:
+            seed = payload["seed"]
+            retry = {**payload, "seed": None if seed is None else seed + CUTOFF_RETRY_SEED_OFFSET}
+            try:
+                completion, cached = self._complete(retry)
+            except OutputCutOff:
+                raise LLMError(f"the answer was cut off at max_output_tokens "
+                               f"({payload['max_output_tokens']}), also on a retry with a new seed") from None
+            return completion, cached, True, first.input_tokens, first.output_tokens
 
     def call_json(self, call: str, system: str, user: str, output_model: type[T], usage: Usage,
                   seed: int | None = None, context: dict[str, Any] | None = None) -> T:
@@ -342,30 +385,42 @@ class LLMClient:
             "schema": strict_json_schema(output_model),
             "seed": seed,
             "temperature": self.settings.temperature,
-            "max_output_tokens": self.settings.max_output_tokens,
+            "max_output_tokens": self.settings.output_cap(call),
         }
         start = time.perf_counter()
-        completion, cached = self._complete(payload)
-        tokens_in, tokens_out = completion.input_tokens, completion.output_tokens
-        cost = self._cost(model, completion)
+        tokens_in = tokens_out = 0
+        cost: float | None = 0.0
+        cached = True
+        cutoff_retry = False
+
+        def ask(request: dict[str, Any]) -> Completion:
+            nonlocal tokens_in, tokens_out, cost, cached, cutoff_retry
+            try:
+                completion, was_cached, retried, lost_in, lost_out = self._complete_once_more_if_cut_off(request)
+            except LLMError as err:
+                raise LLMError(f"{call}: {err}") from None
+            cached = cached and was_cached
+            cutoff_retry = cutoff_retry or retried
+            for t_in, t_out in ((lost_in, lost_out), (completion.input_tokens, completion.output_tokens)):
+                tokens_in += t_in
+                tokens_out += t_out
+                part = self._cost(model, Completion("", t_in, t_out))
+                cost = None if cost is None or part is None else cost + part
+            return completion
+
+        completion = ask(payload)
         repaired = False
         try:
             result = output_model.model_validate_json(completion.text, context=context)
         except ValidationError as err:
             repaired = True
             problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in err.errors()[:20])
-            payload = {**payload, "user": user + REPAIR_NOTE.format(problems=problems)}
-            completion, cached_repair = self._complete(payload)
-            cached = cached and cached_repair
-            tokens_in += completion.input_tokens
-            tokens_out += completion.output_tokens
-            repair_cost = self._cost(model, completion)
-            cost = None if cost is None or repair_cost is None else cost + repair_cost
+            completion = ask({**payload, "user": user + REPAIR_NOTE.format(problems=problems)})
             try:
                 result = output_model.model_validate_json(completion.text, context=context)
             except ValidationError as err2:
                 raise LLMError(f"{call}: output did not match {output_model.__name__} after one repair "
                                f"({err2.error_count()} problems)") from None
         usage.calls.append(CallLog(call, model, tokens_in, tokens_out, round(time.perf_counter() - start, 3),
-                                   cost, cached, repaired))
+                                   cost, cached, repaired, cutoff_retry))
         return result

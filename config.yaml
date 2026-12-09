@@ -11,26 +11,33 @@ llm:
   provider: openai              # openai | anthropic (OpenRouter and NIM speak the OpenAI format)
   api_key_env: OPENAI_API_KEY   # name of the variable in .env, never the key itself
   base_url: null                # null = the provider's default endpoint
-  timeout_s: 120
+  timeout_s: 300                # reasoning model: calls take longer
   max_retries: 3
   cache_dir: results/.llm_cache # eval-only response cache; null disables it (must be null in production)
-  temperature: 0                # null = omit (some reasoning models reject it)
-  top_p: null                   # null = omit
-  max_output_tokens: 16000
-  max_tokens_param: max_completion_tokens  # max_completion_tokens (OpenAI) | max_tokens (OpenRouter, NIM and most others)
+  temperature: null             # gpt-6-luna allows only the default (1); 0 is rejected
+  top_p: null                   # null = omit (gpt-6-luna rejects top_p)
+  max_output_tokens: 16000      # reasoning tokens count towards this
+  max_output_tokens_by_call:    # lower caps per call, so a runaway answer fails fast instead of after minutes
+    call1_design: 8000          # ~1,000 tokens incl. reasoning at effort low on poll 4; raise it for higher effort
+  max_tokens_param: max_completion_tokens  # max_completion_tokens (OpenAI; gpt-6-luna rejects max_tokens) | max_tokens (OpenRouter, NIM and most others)
   structured_output: json_schema # json_schema (OpenAI strict; OpenRouter and NIM accept it) | guided_json (self-hosted vLLM) | prompt
   strict_schema: true           # used by json_schema only
-  extra_body: {}                # extra request fields, sent as is
+  extra_body:                   # extra request fields, sent as is, to every call
+    reasoning_effort: low       # gpt-6-luna: none | low | medium | high | xhigh
   prices: {}                    # optional, USD per million tokens: {model: {input: 0.0, output: 0.0}}
   models:                       # one model per call; change any line on its own
-    call1_design: gpt-4o-mini   # spec default tier: strong
-    call1b_other: gpt-4o-mini   # strong
-    call2a_code: gpt-4o-mini    # cheaper
-    call2b_code: gpt-4o-mini    # cheaper; a different model here is the pass_b_model ablation
-    call3_write: gpt-4o-mini    # strong
-    call4_privacy: gpt-4o-mini  # cheaper
-    baseline: gpt-4o-mini       # both baselines; keep comparable with the pipeline's models
+    call1_design: gpt-6-luna    # spec default tier: strong
+    call1b_other: gpt-6-luna    # strong
+    call2a_code: gpt-6-luna     # cheaper
+    call2b_code: gpt-6-luna     # cheaper; a different model here is the pass_b_model ablation
+    call3_write: gpt-6-luna     # strong
+    call4_privacy: gpt-6-luna   # cheaper
+    baseline: gpt-6-luna        # both baselines; keep comparable with the pipeline's models
+  # temperature and extra_body apply to every call: a non-reasoning model in any slot
+  # (gpt-4o-mini, gpt-4.1) would need temperature 0 and no reasoning_effort.
   # Previous setups, to switch back:
+  # - OpenAI gpt-4o-mini / gpt-4.1 (to 2026-12-09): timeout_s 120, temperature 0, extra_body {},
+  #   call1_design cap 4000, call1_design gpt-4.1, every other model gpt-4o-mini.
   # - Kimi on OpenRouter: api_key_env OPENROUTER_API_KEY, base_url https://openrouter.ai/api/v1,
   #   timeout_s 300, temperature null, max_output_tokens 16384, max_tokens_param max_tokens,
   #   every model moonshotai/kimi-k3.1-pro, prices {moonshotai/kimi-k3.1-pro: {input: 1.90, output: 9.50}}
@@ -48,9 +55,9 @@ judge:
   provider: openai
   api_key_env: OPENAI_API_KEY
   base_url: null
-  timeout_s: 120
+  timeout_s: 300
   max_retries: 3
-  model: gpt-4o-mini   # same family as `llm` for now; switch to another family before judge results count
+  model: gpt-6-luna    # same model as `llm` for now; switch to another family before judge results count
 
 # ---------------------------------------------------------------------------
 # Pipeline (spec v2.2, §4)
