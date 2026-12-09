@@ -1,0 +1,348 @@
+# Fairtake: Web App Spec (v0.1, draft for review)
+
+This spec covers the web app around the pipeline: build-order steps 3–5 in `CLAUDE.md` (the response form and encrypted storage, the report page, the invite service and admin dashboard). The pipeline itself is specified in `Fairtake_pipelinev2.md` (v2.3); this spec only adds how the app feeds it and shows its output.
+
+**Status:** draft. All open decisions in §13 were settled on 2026-12-09. Items still marked **Proposed** are implementation details not yet confirmed: envelope encryption (§4), the in-memory input and the jobs worker (§7), the database, crypto and jobs choices and the 2,000-character limit (§10). Nothing here is built yet.
+
+---
+
+## 1. Goal and scope
+
+**MVP goal:** one organiser can run a real anonymous poll end to end:
+
+1. Create a poll and get single-use links.
+2. Members answer through those links.
+3. The poll closes, and Analyse runs the pipeline once.
+4. Members open a readable report, with a details view for anyone who wants to check the numbers.
+
+**In scope for the MVP:**
+- one free-text question per poll, with optional sub-questions (pipeline §4.0);
+- links that the organiser hands out themselves;
+- English only;
+- one organiser per poll.
+
+**Out of scope for the MVP:**
+- sending invites by email or SMS;
+- organisations or teams;
+- editing a submitted response;
+- polls with several separate questions;
+- translations;
+- payments;
+- an analytics dashboard;
+- a public poll directory.
+
+---
+
+## 2. Roles and flows
+
+| Role | Can | Can never |
+|---|---|---|
+| **Organiser** (admin, signed in by email magic link, §9) | See their polls on a "My polls" dashboard, create a poll, copy or download member links, see the **response count**, close the poll, run Analyse, share the report | See any response text, or which link produced which response |
+| **Member** (respondent) | Open their link, submit one response, see a confirmation | Submit twice, see other responses |
+| **Reader** (anyone with the report link) | Read the report: the simple view and the details view | See response text, ids or labels |
+
+**Flows:**
+1. **Create.** The organiser enters a question, optional sub-questions, the number of links needed and an optional closing time. The organiser must be signed in (§9). The app then shows the member links (copy, or download as CSV) and adds the poll to "My polls".
+2. **Respond.** A member opens their link, reads the question and a short privacy note, writes a response and submits. The link is then used up. Reopening it shows "already used" and no content.
+3. **Watch.** The organiser's page shows "N responses received" and nothing else.
+4. **Close.** At the closing time, or when the organiser chooses, the poll stops accepting responses.
+5. **Analyse.** The organiser clicks Analyse, and the pipeline runs once in the background. The organiser's page shows its progress, then the report.
+6. **Share.** The organiser copies the report link and shares it with members.
+
+---
+
+## 3. Anonymity model
+
+**The promise:** nobody can connect a response to the person who wrote it. That includes the organiser, other members and anyone reading the database.
+
+Even the organiser can't learn whether a given person answered; they only see how many did. The organiser does know which link they gave to whom. That is unavoidable, so the guarantee must come from the server never connecting a link to a response.
+
+**Rules, enforced in code and covered by tests:**
+1. **Invites and responses are never linked.**
+   - The `invites` and `responses` tables have no foreign key, shared id or shared value between them.
+   - Submitting a response does two things in one transaction: it marks the invite used and inserts the response. Nothing records which invite produced which response.
+2. **No timing trail.**
+   - Responses have no timestamp, and invites have no "used at" time.
+   - Response ids are random UUIDs, not sequence numbers.
+   - The pipeline gets responses in shuffled order.
+   - *Residual risk:* someone with direct access to the database files might infer insertion order from physical row order. That is accepted for the MVP and listed in §12.
+3. **Tokens are stored as hashes.**
+   - A member link holds a random 128-bit token. The database stores only its SHA-256 hash.
+   - The plain token exists only in the link the organiser hands out.
+4. **No tracking.**
+   - No IP addresses, user agents, analytics or third-party scripts.
+   - Members get no cookie other than a CSRF cookie on the form. Organisers also get a session cookie (§9).
+   - **Tokens never reach a log (decided 2026-12-09).** Member links carry the token in the URL path (`/r/<token>`), so the form works without JavaScript. The app's access logging is off for `/r/` routes, or a log filter rewrites them to `/r/[token]`; a test checks that no log line contains a token. Error reports and tracebacks redact the path the same way.
+   - **Hosting logs:** before deploying, check whether the host or a proxy logs request paths. If those logs can't be turned off or filtered, switch member links to a URL fragment (`/r#<token>`, sent with the form by a few lines of JavaScript).
+   - **Residual risk:** a logged copy of a link is worthless once used, because tokens are single-use. Only a link that is logged and still unused could be misused, and only by someone with log access who submits before the member does.
+5. **The organiser sees counts only.** No organiser page or endpoint returns response text, labels or response ids. A test checks every organiser route against the stored response text.
+6. **Small polls get no views.** The pipeline's size gate (`too_few_responses`, fewer than 5) must be honoured: the report shows the count only (pipeline §6.3).
+
+---
+
+## 4. Encryption and data retention
+
+- **Response text is encrypted in the app before it reaches the database.**
+  - **Proposed:** envelope encryption.
+  - Each poll gets a random 256-bit data key. The data key is stored encrypted under a master key from `.env` (`FAIRTAKE_MASTER_KEY`).
+  - Each response is encrypted with AES-256-GCM using the poll's data key. The poll id and response id are bound to the ciphertext as associated data, so a ciphertext can't be moved to another poll unnoticed.
+  - Library: `cryptography`.
+- **Only the Analyse job decrypts.** No web route decrypts response text. Decrypted text lives in memory only while the pipeline runs (pipeline §4.1 persistence rule).
+- **The LLM provider sees plaintext.** This is how the product works: the AI is the one trusted reader. The member form must say so plainly.
+- **No LLM cache in production.**
+  - The eval cache writes prompts and model output to disk, which would break the "no plaintext persistence" rule.
+  - The app must start with `llm.cache_dir: null`, and must refuse to start in production if a cache directory is set.
+- **Retention.**
+  - **Decided (2026-12-09): 14 days, with early delete.** Encrypted responses are kept for 14 days after the first report is stored, so a logged re-run is still possible (pipeline §6.1).
+  - On day 14 a daily cleanup job deletes the responses and the poll's data key (crypto-shredding), so any copy left in a backup is unreadable. The report stays; it holds no response text.
+  - **Early delete:** once a report exists, the organiser's poll page offers "Delete responses now". It is irreversible, asks for confirmation, and ends any chance of a re-run.
+  - Every shred is recorded in `poll_events` (when, and whether it was automatic or early).
+  - **The form tells members:** "Your response is encrypted, and deleted no later than 14 days after the report is made."
+  - After a shred, the re-run button is gone and the report page can say "Responses deleted on <date>".
+  - A poll that never gets analysed is shredded 14 days after it closes, so responses can't sit forever.
+
+---
+
+## 5. Data model (Postgres)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `polls` | `id` (uuid), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `created_on` (date only) | Status is one of draft, open, closed, analysing, analysed, failed |
+| `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only) | Organisers only; members are never stored |
+| `login_tokens` | `token_hash` (unique), `organiser_id`, `expires_at`, `used` (bool) | Magic-link tokens: single use, about 15 minutes |
+| `sessions` | `id_hash`, `organiser_id`, `expires_at` | Signed-in sessions, about 30 days; deleting rows signs out everywhere |
+| `invites` | `poll_id`, `token_hash` (unique), `used` (bool) | No timestamps, no response reference |
+| `responses` | `id` (random uuid), `poll_id`, `ciphertext`, `nonce` | No timestamps, no invite reference |
+| `reports` | `poll_id`, `run_index`, `report_json`, `rerun_reason` (nullable), `created_at` | Stores the cleaned report (§7.4) |
+| `share_links` | `poll_id`, `token_hash`, `revoked` (bool) | Report link; can be revoked and replaced |
+| `poll_events` | `poll_id`, `event`, `detail`, `created_at` | Audit log: created, opened, closed, analysed, re-run with reason, shredded. Never holds response content. |
+
+The response count is `SELECT count(*) FROM responses WHERE poll_id = …`. `n_invited` is the number of links issued.
+
+---
+
+## 6. Poll lifecycle
+
+```
+draft → open → closed → analysing → analysed
+                            └──→ failed → (retry) analysing
+```
+
+- **Draft → open:** the organiser publishes the poll, and the member links start working.
+- **Open → closed:** at `closes_at`, or manually. Links stop accepting responses.
+- **Closed → analysing:** the organiser clicks Analyse. This needs at least one response; the pipeline handles the size gate itself.
+- **Analyse runs once** (pipeline §6.1).
+  - The first report is *the* report.
+  - A re-run needs a written reason, which goes to `poll_events`. It keeps the earlier report and increments `run_index`; the report page then shows "analysis run 2".
+  - The pipeline derives its seed from the poll id, so a re-run sees the same response order.
+- **A failed run** (for example the LLM provider is down) is recorded as `failed`, with an error class but no response text, and can be retried. A retry is not a re-run, because no report was stored.
+
+---
+
+## 7. Pipeline integration
+
+1. **A separate input path.**
+   - `pipeline/loader.py` stays as it is: it reads `evalset/` only and refuses answer keys.
+   - The app builds a `PollInput` in memory with a new function (**Proposed:** `app/analyse.py`), and never writes a poll file to disk.
+2. **Building the input.**
+   - Decrypt the poll's responses and shuffle them.
+   - Assign them ids `r01…rNN`. The mapping to database ids is never stored.
+   - Pass the `question`, the `sub_questions`, and `n_invited` = the number of links issued.
+   - `roster_names` is not used in the MVP (decided 2026-12-09), so Fairtake stores no member names.
+3. **Running it.**
+   - Call `run_pipeline(poll, settings, client)` with the production config: no cache, and the production models.
+   - It runs as a background job, because it takes about 20–30 seconds.
+   - **Proposed:** a `jobs` row plus a worker process, not inside the web request.
+4. **Storing the result.**
+   - First, for each common-ground point, record which groups its respondents belong to and how many there are (§8.4, item 4).
+   - Then store the report JSON **without** `response_ids` (in themes and in common-ground points), `response_groups`, `contested_ids`, `other_ids`, `not_addressed_ids` or `meta.excluded_ids`.
+   - These are internal per-response fields (pipeline §5). Once the id mapping is gone they point nowhere, but they are still per-response data, so they aren't kept.
+   - Keep the counts, the kinds, the robustness flags and the meta totals.
+   - The pipeline's `trace` (pass outputs, evidence quotes) is discarded, never stored.
+5. **Respecting the result.** A `too_few_responses` report shows the response count only.
+
+---
+
+## 8. Report pages (two layers)
+
+Both layers are rendered by templates from the same stored report JSON. **No LLM is involved in rendering**, so the LLM never writes about counts.
+
+### 8.1 Simple view (the default page at the report link)
+
+- **The question,** as a heading, and "N members gave a view". If `n_invited` is known: "N of M invited members gave a usable response" (pipeline §4.9).
+- **The result in one plain sentence,** from a fixed template. It must keep the hedge:
+  - "a narrow majority, not a clear one" stays;
+  - a call that isn't robust is never stated as settled. Example: "Support is the largest view, but a few responses were hard to classify, so it isn't clear whether this is a majority."
+- **One bar per view,** in report order, with "X of Y". **Every view is shown, including those held by one or two people.**
+- **One line per view on why people hold it.** This is the first sentence of the theme summary, or a `gist` field if one is added (§8.4). Views below `min_group` show their definition, as in the pipeline.
+- **"Shared across views":** the common-ground points, each saying who shares it, for example "9 respondents who are against or in favour with conditions". Never worded as what most people agree on unless its groups make up a majority.
+- **"N responses weren't counted (off-topic or no clear view)",** when there are any.
+- **For polls with several sub-issues:** one block per sub-issue, each with its own result. Never one overall "winner".
+- A link: "See full details and how this was counted".
+
+### 8.2 Details view
+
+- **Both denominators per sub-issue:** of all respondents, and of those who addressed it.
+- **The side-level call** (for, against, conditional, alternative) beside the stance-level call.
+- **Robustness:** settled or not, with the alternative outcomes (`alt_kinds`), and how many labels were contested.
+- **What the terms mean:** majority ≥ 60%, narrow majority above 50%, plurality = a lead of at least 10 points, no clear majority.
+- **Excluded responses** by reason, and the contested-exclusion count.
+- **Redaction, leak and privacy replacement counts.**
+- **"How this report was made":** an AI reads and labels each response twice; code does all the counting and majority calls; nobody saw individual responses.
+- **"Analysis run N" and the re-run reason,** if `run_index` > 1.
+
+### 8.3 Never shown, in either view
+
+- Response text or quoted evidence.
+- Response ids, per-response labels or per-response groups.
+- Names, unit numbers or other identifying details. The pipeline's leakage check and privacy review enforce this before the report is stored.
+
+### 8.4 Pipeline changes needed for the simple view
+
+**Decided (2026-12-09):** items 1, 2 and 4 are in the MVP; item 3 is deferred. They are built when step 4 (report pages) starts.
+
+1. **Question text in the report output.** Today the report carries `poll_id` but not the question. Pass the question through to the stored report. Code only.
+2. **Short, plain stance labels.** Add a rule to Call 1's labels: about 5 words, in members' plain language, saying the position (for example "Only at entrances/car park" instead of "Support limited coverage"). The definitions stay as they are. Because the coding passes also see the labels, re-run the 5 eval polls once (about 30 calls) to check that labelling scores don't drop.
+3. **One-line `gist` per theme (deferred).** The simple view uses the first sentence of each summary. Add a `gist` from Call 3 only if that reads badly on real reports; it would also need the leakage and privacy checks.
+4. **Say who shares each common-ground point.** The existing rule already requires at least `MIN_GROUP` respondents across at least two different groups (pipeline §4.9), and stays. Before per-response ids are stripped (§7.4), code records each point's groups and respondent count, so the page can say who shares it. The heading is "Shared across views", not "What most agree on". Code only, no prompt change.
+
+---
+
+## 9. Organiser access
+
+**Decided (2026-12-09): email magic-link sign-in** for organisers. Members never sign in; their single-use poll links are unchanged.
+
+**Sign-in flow:**
+1. The organiser enters their email on the sign-in page.
+2. The app makes a random token, stores only its hash with a 15-minute expiry, and emails a sign-in link. The first sign-in creates the organiser; there is no separate sign-up and no password.
+3. The link opens a page with a **Sign in** button. Only pressing it (a POST) uses the token, so email security scanners that open links automatically can't use it up.
+4. The app checks the token (exists, unused, not expired), marks it used, and sets a session cookie (about 30 days).
+5. Signed in, the organiser sees **My polls**: every poll they created, on any device where they have signed in.
+
+**Rules:**
+- Tokens are single-use, short-lived and stored only as hashes. Session ids are stored as hashes too.
+- The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`. "Sign out everywhere" deletes all of the organiser's sessions.
+- No account discovery: the sign-in page always answers "If that address can sign in, we've sent a link."
+- Rate limits per email and per IP address, held in memory only. IP addresses are never stored (§3).
+- Every organiser route checks that the signed-in organiser owns the poll.
+- The privacy page says: Fairtake stores organisers' email addresses so they can sign in, and nothing that identifies members.
+
+**Email sending:**
+- Production: a transactional email service (for example Postmark, Resend or Amazon SES) or SMTP, set in `.env`, with SPF and DKIM set up for the sending domain.
+- Development and demos: no email service. The app prints the sign-in link to the server console (`email.backend: console`), and refuses that setting in production.
+
+**Later:** organisations or teams (several organisers per poll), and moving a poll to another organiser.
+
+---
+
+## 10. Stack and layout
+
+**Decided (2026-12-09):**
+- **Web:** FastAPI with server-rendered Jinja2 templates (autoescaped), plus HTMX for small live updates such as the response count and Analyse progress. The response form must work on mobile and without JavaScript.
+- **Styling:** a deliberate visual design, not a bare default: Tailwind (built with its standalone CLI, so no Node.js app is needed) or hand-written CSS, with self-hosted fonts. No third-party scripts, fonts or CDNs. Report bars are drawn on the server as CSS or inline SVG, with no chart library.
+- **Why not a JavaScript frontend now:** the hard parts (encryption, unlinkable invites, run-once, jobs) are on the server, the app has about 6 simple pages, and the response form should not depend on JavaScript. A richer frontend stays possible later (below).
+
+**Migration-ready rules,** so a richer frontend (React islands on one page, or a separate frontend over JSON routes) only replaces templates:
+1. **Route handlers stay thin.** All logic lives in service modules (`polls.py`, `responses.py`, `analyse.py`, `report_view.py`). A route calls a service and renders a template, so a later JSON route can call the same service.
+2. **Pages are built from Pydantic view models.** For example, `report_view.py` turns a stored report into a `SimpleReportView`; the template only displays it. A JavaScript page can later receive the same model as JSON.
+3. **No business logic in templates.** Counting, ordering and wording decisions (including the hedged result wording) happen in tested Python view models, never in Jinja.
+
+**Also proposed:**
+- **Database:** Postgres through SQLAlchemy 2, with Alembic migrations. Tests run on a Postgres started in Docker, or on SQLite for unit tests, since encryption happens in the app.
+- **Crypto:** `cryptography`, for AES-GCM.
+- **Jobs:** a `jobs` table plus a worker process (`python -m app.worker`). No queue service for the MVP.
+
+**Hosting (decided 2026-12-09):**
+- **Now: local only, with Docker Compose** running the web app, the worker and Postgres. Email uses the console setting (§9), so no email provider is needed yet.
+- **Later: a small VPS** (for example Hetzner or DigitalOcean) running the same Compose setup, with Caddy in front for HTTPS. Caddy is configured so request logs hold neither tokens nor IP addresses, which keeps §3 true end to end.
+- **Before going live:** a domain and an email provider (SPF and DKIM); backups (they hold encrypted responses until the 14-day shred); a privacy notice and terms (what is stored, the 14-day deletion, responses sent to an AI provider); a check of where the server and the AI provider are located if members are in places with strict privacy laws; and the production checks from §4 (no LLM cache, no console email).
+- Platform hosts (Fly.io, Render, Railway) are not planned, because their request logs usually can't be controlled; using one would mean moving member tokens to a URL fragment (§3).
+
+**Layout:**
+
+```
+app/
+  main.py          # FastAPI app, routes wiring, security headers
+  settings.py      # app config (DB URL, master key from .env), production checks (no LLM cache)
+  db.py, models.py # SQLAlchemy models (§5), Alembic migrations in app/migrations/
+  crypto.py        # data keys, AES-GCM encrypt/decrypt
+  tokens.py        # token generation and hashing
+  auth.py          # magic-link sign-in, sessions, ownership checks
+  email.py         # send sign-in emails (service, SMTP, or console in development)
+  polls.py         # create, publish, close, lifecycle rules
+  responses.py     # submit (mark invite used + insert response, one transaction)
+  analyse.py       # build PollInput in memory, run pipeline, clean and store report
+  worker.py        # runs analyse jobs
+  report_view.py   # turn stored report JSON into simple/details view models
+  templates/, static/
+tests/app/         # app tests (§11)
+```
+
+**Security basics:**
+- CSRF protection on every form.
+- A response length limit (**Proposed:** 2,000 characters).
+- Rate limiting on submit and on token lookup.
+- Strict security headers: CSP with no third-party sources, `Referrer-Policy: no-referrer` so tokens don't leak through Referer headers, and HSTS when deployed.
+
+---
+
+## 11. Build order and acceptance criteria
+
+The app is built as a thin end-to-end slice, then filled out:
+
+1. **Data model and crypto.** Models, migrations, `crypto.py`, `tokens.py`. Tests:
+   - the database holds no plaintext;
+   - a ciphertext moved to another poll fails to decrypt;
+   - tokens are stored only as hashes.
+2. **Poll creation and the response form.** Create a poll and get links, without the dashboard UI yet. Then the form, submit, and "already used". Tests:
+   - single use, including two submits at once;
+   - no link between invites and responses: schema check, plus a check that submitting writes nothing correlatable;
+   - closed polls reject responses;
+   - length limit and CSRF.
+3. **Analyse.** Job, worker, in-memory `PollInput`, cleaned report storage. Tests:
+   - runs once, and a re-run needs a reason;
+   - a stored report contains none of the stripped fields;
+   - no cache in production;
+   - `too_few_responses` is honoured.
+
+   Use a fake LLM transport in tests.
+4. **Report pages.** Simple and details views, and the §8.4 pipeline tweaks after approval. Tests:
+   - every view appears;
+   - the hedged wording survives;
+   - the never-shown fields (§8.3) are absent from the HTML.
+5. **Organiser sign-in and pages.** Magic-link sign-in, sessions, My polls, poll page (count only), close, Analyse, share link, shred. Tests:
+   - no organiser route ever returns response text;
+   - an organiser can't open or change another organiser's poll;
+   - sign-in tokens are single-use, expire, and are only used by the POST, not by opening the link;
+   - the sign-in page answers the same for known and unknown emails;
+   - responses and the data key are gone after early delete and after day 14, and a re-run is then refused;
+   - share links can be revoked.
+6. **End-to-end check.** Run one eval poll through the app (its responses submitted through the form) and compare the stored report with the pipeline's own output for the same poll.
+
+**MVP done when:**
+- an organiser can run a real poll from creation to a shared report;
+- all anonymity and encryption tests pass;
+- the report pages show every view with exact counts and the correct hedged wording.
+
+---
+
+## 12. Known limits (accepted for the MVP)
+
+- **The LLM provider sees response text.** This is disclosed on the form; there is no way around it while the AI reads responses.
+- **Physical row order** in the database could hint at submission order to someone with database file access (§3.2). Responses carry no timestamps and the pipeline shuffles them, but this ordering isn't removed.
+- **The organiser knows who received which link,** and can see the count change after handing one out. This shows that someone answered, never what they said.
+- **Whoever controls an organiser's inbox can manage their polls,** as with any password reset. They still can't see responses.
+- **Names are caught by AI checks, not guaranteed by code.** With no member list, a name in a response is removed by Call 1's redaction and Call 4's privacy review; code only blocks names that come with a longer copied phrase. If both AI checks missed a lone name, it could reach the report. On the eval set (poll 5's names and unit number) this never happened. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).
+- **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12).
+
+---
+
+## 13. Open decisions
+
+1. ~~**Stack**~~ **Decided:** FastAPI + Jinja2 + HTMX + Postgres, built migration-ready (§10).
+2. ~~**Organiser access**~~ **Decided:** email magic-link sign-in with a My polls dashboard (§9).
+3. ~~**Keeping tokens out of logs**~~ **Decided:** token in the URL path, with app logs redacted; switch to a URL fragment if the host's logs can't be controlled (§3).
+4. ~~**Retention**~~ **Decided:** shred 14 days after the report (or after closing, if never analysed), with an early-delete button (§4).
+5. ~~**Hosting**~~ **Decided:** local with Docker Compose now; a small VPS later for a live demo (§10).
+6. ~~**Roster names for scrubbing**~~ **Decided:** left out of the MVP; names are caught by the AI checks (§7, §12). Can be added later as an optional, encrypted member list with no pipeline changes.
+7. ~~**The §8.4 pipeline changes**~~ **Decided:** 1 (question text), 2 (plain labels) and 4 (who shares each common-ground point) in the MVP; 3 (`gist`) deferred (§8.4).
