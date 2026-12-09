@@ -408,3 +408,36 @@ def test_other_is_never_moved_at_stance_level():
     _with_groups(labels, {rid: "for" for rid in other})
     sub = run(labels, codebook).sub_issues[0]
     assert sub.stance_result.robust is True
+
+
+def _fines(n_oppose, n_support, n_other, n_mismatched):
+    """Poll 4 run 2: opposers whose own group is `alternative`, with no `alternative` stance."""
+    codebook = {"main": book(st("oppose_fines", "against"), st("support_fines", "for"),
+                             st("conditional_fines", "conditional"))}
+    labels = build({"oppose_fines": n_oppose, "support_fines": n_support, "conditional_fines": 1, "other": n_other})
+    _with_groups(labels, {f"r{i:02d}": "alternative" for i in range(1, n_mismatched + 1)})
+    return labels, codebook
+
+
+def test_mismatch_with_no_stance_of_its_group_may_leave_the_leader():
+    labels, codebook = _fines(n_oppose=24, n_support=13, n_other=2, n_mismatched=2)
+    sub = run(labels, codebook).sub_issues[0]
+    assert (sub.stance_result.kind, sub.stance_result.stance_id) == ("majority", "oppose_fines")  # 24 of 40
+    # 22 or 23 of 40 if they belong elsewhere: the call is not settled.
+    assert sub.stance_result.robust is False and sub.stance_result.alt_kinds == ["narrow_majority"]
+    assert sub.group_flags == ["oppose_fines"]
+
+
+def test_mismatch_with_no_stance_of_its_group_that_crosses_no_threshold():
+    labels, codebook = _fines(n_oppose=30, n_support=7, n_other=2, n_mismatched=2)
+    sub = run(labels, codebook).sub_issues[0]
+    assert sub.stance_result.kind == "majority" and sub.stance_result.robust is True  # 28 to 30 of 40
+
+
+def test_leaving_a_stance_keeps_the_response_in_the_denominator():
+    # 6 of 10 is a majority. Counted as `other`, the moved response gives 5 of 10 (plurality);
+    # dropped from the denominator it would give 5 of 9 (narrow majority).
+    labels, codebook = _fines(n_oppose=6, n_support=3, n_other=0, n_mismatched=1)
+    sub = run(labels, codebook).sub_issues[0]
+    assert sub.stance_result.kind == "majority"
+    assert sub.stance_result.alt_kinds == ["plurality"]

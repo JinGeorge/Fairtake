@@ -205,14 +205,17 @@ def _stance_outcomes(version: Version, sub: str, groups: Mapping[str, str | None
     A mismatched response (own group differs from its stance's group) may also
     belong to the stance of its own group, when exactly one stance has that
     group (``only_stance_of``): the shared codebook may have put it in the wrong
-    stance even though both passes agreed (spec §4.7, v2.3).
+    stance even though both passes agreed (spec §4.7, v2.3). When no single
+    stance has its own group, it may instead leave its stance and be counted
+    as ``other`` (``""``: counted, not compared): the per-response group says
+    it may not hold this view, and there is no better stance to move it to.
     """
     if not _is_in(version):
         return {None}
     stance, group = version[sub]  # type: ignore[index]
     out: set[str | None] = {stance}
-    if stance != OTHER and group != _stance_group(groups, stance) and group in only_stance_of:
-        out.add(only_stance_of[group])
+    if stance != OTHER and group != _stance_group(groups, stance):
+        out.add(only_stance_of.get(group, ""))
     return out
 
 
