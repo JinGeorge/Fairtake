@@ -10,10 +10,7 @@ Last updated: 2026-12-09. Update this file at the end of every build step, in th
   1. Data model, envelope encryption, tokens (PR #8)
   2. Poll creation and the member response form (PR #9)
   3. Analyse job, worker and cleaned report storage (PR #10)
-
-## In progress
-
-- **App step 4, report pages** (simple and details views): branch `app/report-pages`, not yet committed.
+  4. Report pages: simple and details views, report links (PR #11)
 
 ## Next
 
