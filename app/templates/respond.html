@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Your view{% endblock %}
+{% block content %}
+  <p class="eyebrow">Anonymous poll</p>
+  <h1>{{ view.question }}</h1>
+  {% if view.sub_questions %}
+    <div class="subs">
+      <p>You can also say what you think about:</p>
+      <ul>
+        {% for sub in view.sub_questions %}<li>{{ sub }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" action="/r/{{ token }}" class="respond" novalidate>
+    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+    <label for="response">Your view, in your own words</label>
+    {% if error %}<p class="error" id="response-error" role="alert">{{ error }}</p>{% endif %}
+    <textarea id="response" name="response" rows="7" maxlength="{{ max_chars }}" required
+              data-max="{{ max_chars }}" aria-describedby="response-help{% if error %} response-error{% endif %}"
+              {% if error %}aria-invalid="true"{% endif %}>{{ text }}</textarea>
+    <p class="help" id="response-help">
+      Up to {{ max_chars }} characters. Please leave out names, unit numbers and other details that identify anyone.
+      <span class="counter" data-counter hidden></span>
+    </p>
+    <button type="submit">Send my response</button>
+    <p class="help">You can respond once. After sending, this link stops working.</p>
+  </form>
+
+  <section class="privacy" aria-labelledby="privacy-heading">
+    <h2 id="privacy-heading">Your privacy</h2>
+    <ul>
+      <li><strong>Anonymous.</strong> Your link isn't connected to what you write. Nobody, including the organiser, can see individual responses or tell whether you answered.</li>
+      <li><strong>Read by an AI.</strong> An AI service reads every response to write the summary report, so that provider sees your text. The report never quotes anyone.</li>
+      <li><strong>Encrypted and deleted.</strong> Your response is encrypted, and deleted no later than 14 days after the report is made.</li>
+    </ul>
+  </section>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/counter.js') }}" defer></script>{% endblock %}

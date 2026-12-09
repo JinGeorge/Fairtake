@@ -1,0 +1,126 @@
+"""Organiser commands until the dashboard exists (app spec §11, step 2).
+
+    python -m app.cli create-poll --owner you@example.org --question "..." --links 40
+    python -m app.cli publish <poll id>
+    python -m app.cli close <poll id>
+    python -m app.cli close-expired
+    python -m app.cli count <poll id>
+
+``create-poll`` prints each member link once, on standard output (or writes
+them to ``--csv``). Only their hashes are stored, so they can't be shown again.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+import uuid
+from datetime import datetime
+
+from app.db import make_engine, make_sessionmaker
+from app.polls import (
+    PollError,
+    close_expired_polls,
+    close_poll,
+    create_poll,
+    get_or_create_organiser,
+    publish_poll,
+    response_count,
+)
+from app.settings import AppSettings, SettingsError, load_settings
+
+
+def member_link(base_url: str, token: str) -> str:
+    return f"{base_url.rstrip('/')}/r/{token}"
+
+
+def _parse_time(value: str) -> datetime:
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("use ISO 8601, e.g. 2026-12-20T18:00+11:00") from None
+    if when.tzinfo is None:
+        raise argparse.ArgumentTypeError("add a time zone, e.g. 2026-12-20T18:00+11:00")
+    return when
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="python -m app.cli", description="Fairtake organiser commands")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    c = sub.add_parser("create-poll", help="create a poll and print its member links")
+    c.add_argument("--owner", required=True, help="organiser email (created if new)")
+    c.add_argument("--question", required=True)
+    c.add_argument("--sub-question", action="append", default=[], dest="sub_questions",
+                   help="optional; repeat for several")
+    c.add_argument("--links", type=int, required=True, help="number of member links")
+    c.add_argument("--closes-at", type=_parse_time, help="ISO 8601 with a time zone")
+    c.add_argument("--draft", action="store_true", help="create without opening; links work after `publish`")
+    c.add_argument("--csv", help="write the links to this CSV file instead of printing them")
+
+    for name, help_ in (("publish", "open a draft poll"), ("close", "close an open poll"),
+                        ("count", "show the response count")):
+        s = sub.add_parser(name, help=help_)
+        s.add_argument("poll_id", type=uuid.UUID)
+    sub.add_parser("close-expired", help="close every open poll past its closing time")
+    return p
+
+
+def run(argv: list[str], settings: AppSettings) -> int:
+    args = _parser().parse_args(argv)
+    engine = make_engine(settings.database_url)
+    try:
+        with make_sessionmaker(engine)() as session:
+            return _dispatch(args, session, settings)
+    except PollError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
+
+
+def _dispatch(args, session, settings: AppSettings) -> int:
+    cfg = settings.config.app
+    if args.command == "create-poll":
+        owner = get_or_create_organiser(session, args.owner)
+        created = create_poll(session, settings.master_key, cfg, owner_id=owner.id, question=args.question,
+                              sub_questions=args.sub_questions, n_links=args.links,
+                              closes_at=args.closes_at, publish=not args.draft)
+        links = [member_link(cfg.base_url, t) for t in created.tokens]
+        if args.csv:
+            with open(args.csv, "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["link"])
+                w.writerows([link] for link in links)
+        else:
+            print("\n".join(links))
+        state = "draft (run `publish` to open it)" if args.draft else "open"
+        where = f" to {args.csv}" if args.csv else ""
+        print(f"poll {created.poll_id}: {len(links)} links{where}, {state}. "
+              "They can't be shown again.", file=sys.stderr)
+    elif args.command == "publish":
+        publish_poll(session, args.poll_id)
+        print(f"poll {args.poll_id} is open", file=sys.stderr)
+    elif args.command == "close":
+        n = close_poll(session, args.poll_id)
+        print(f"poll {args.poll_id} is closed with {n} responses", file=sys.stderr)
+    elif args.command == "close-expired":
+        closed = close_expired_polls(session)
+        print(f"closed {len(closed)} polls", file=sys.stderr)
+    elif args.command == "count":
+        print(response_count(session, args.poll_id))
+    return 0
+
+
+def main() -> int:
+    try:
+        settings = load_settings()
+    except SettingsError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return run(sys.argv[1:], settings)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -43,7 +43,7 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 
 **Flows:**
 1. **Create.** The organiser enters a question, optional sub-questions, the number of links needed and an optional closing time. The organiser must be signed in (§9). The app then shows the member links (copy, or download as CSV) and adds the poll to "My polls".
-2. **Respond.** A member opens their link, reads the question and a short privacy note, writes a response and submits. The link is then used up. Reopening it shows "already used" and no content.
+2. **Respond.** A member opens their link, reads the question and a short privacy note, writes a response and submits. The link is then used up. Reopening it shows "already used or not valid" and no content.
 3. **Watch.** The organiser's page shows "N responses received" and nothing else.
 4. **Close.** At the closing time, or when the organiser chooses, the poll stops accepting responses.
 5. **Analyse.** The organiser clicks Analyse, and the pipeline runs once in the background. The organiser's page shows its progress, then the report.
@@ -60,12 +60,14 @@ Even the organiser can't learn whether a given person answered; they only see ho
 **Rules, enforced in code and covered by tests:**
 1. **Invites and responses are never linked.**
    - The `invites` and `responses` tables have no foreign key, shared id or shared value between them.
-   - Submitting a response does two things in one transaction: it marks the invite used and inserts the response. Nothing records which invite produced which response.
+   - Submitting a response does two things in one transaction: it **deletes** the invite and inserts the response. Nothing records which invite produced which response.
+   - **Why delete, not mark used (decided 2026-12-09):** Postgres stamps every row with the id of the transaction that wrote it (`xmin`), readable by anyone with SQL access. Marking the invite used in the same transaction as the insert would give both rows the same `xmin`, and one query would join every invite to its response. A deleted invite leaves nothing to join on. The cost: a used link and a mistyped or fake link look the same, so the page says "This link has already been used or isn't valid."
 2. **No timing trail.**
    - Responses have no timestamp, and invites have no "used at" time.
    - Response ids are random UUIDs, not sequence numbers.
    - The pipeline gets responses in shuffled order.
-   - *Residual risk:* someone with direct access to the database files might infer insertion order from physical row order. That is accepted for the MVP and listed in §12.
+   - **Responses are rewritten when the poll closes (decided 2026-12-09).** Each response's `xmin` would otherwise give its exact arrival order to anyone with SQL access. Closing rewrites all of the poll's responses in one transaction, so they share one `xmin` and the order is gone from SQL.
+   - *Residual risk:* someone with direct access to the database files might infer insertion order from physical row order, and while a poll is open, from `xmin`. That is accepted for the MVP and listed in §12.
 3. **Tokens are stored as hashes.**
    - A member link holds a random 128-bit token. The database stores only its SHA-256 hash.
    - The plain token exists only in the link the organiser hands out.
@@ -112,7 +114,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
 | `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only) | Organisers only; members are never stored |
 | `login_tokens` | `token_hash` (unique), `organiser_id`, `expires_at`, `used` (bool) | Magic-link tokens: single use, about 15 minutes |
 | `sessions` | `id_hash`, `organiser_id`, `expires_at` | Signed-in sessions, about 30 days; deleting rows signs out everywhere |
-| `invites` | `poll_id`, `token_hash` (unique), `used` (bool) | No timestamps, no response reference |
+| `invites` | `poll_id`, `token_hash` (unique) | Unused links only: a link's row is deleted when it is used (§3). No timestamps, no response reference |
 | `responses` | `id` (random uuid), `poll_id`, `ciphertext`, `nonce` | No timestamps, no invite reference |
 | `reports` | `poll_id`, `run_index`, `report_json`, `rerun_reason` (nullable), `created_at` | Stores the cleaned report (§7.4) |
 | `share_links` | `poll_id`, `token_hash`, `revoked` (bool) | Report link; can be revoked and replaced |
@@ -131,7 +133,7 @@ draft → open → closed → analysing → analysed
 ```
 
 - **Draft → open:** the organiser publishes the poll, and the member links start working.
-- **Open → closed:** at `closes_at`, or manually. Links stop accepting responses.
+- **Open → closed:** at `closes_at`, or manually. Links stop accepting responses: once `closes_at` has passed, submits are refused even before the status is updated. Closing rewrites the poll's responses in one transaction (§3) and deletes its unused invites.
 - **Closed → analysing:** the organiser clicks Analyse. This needs at least one response; the pipeline handles the size gate itself.
 - **Analyse runs once** (pipeline §6.1).
   - The first report is *the* report.
@@ -296,9 +298,10 @@ The app is built as a thin end-to-end slice, then filled out:
    - the database holds no plaintext;
    - a ciphertext moved to another poll fails to decrypt;
    - tokens are stored only as hashes.
-2. **Poll creation and the response form.** Create a poll and get links, without the dashboard UI yet. Then the form, submit, and "already used". Tests:
+2. **Poll creation and the response form.** Create a poll and get links from the command line (`python -m app.cli create-poll`), without the dashboard UI yet. Then the form, submit, and "already used or not valid". Tests:
    - single use, including two submits at once;
-   - no link between invites and responses: schema check, plus a check that submitting writes nothing correlatable;
+   - no link between invites and responses: schema check, plus a check that submitting writes nothing correlatable (no invite row shares an `xmin` with a response, and responses share one `xmin` after closing);
+   - no token reaches a log line;
    - closed polls reject responses;
    - length limit and CSRF.
 3. **Analyse.** Job, worker, in-memory `PollInput`, cleaned report storage. Tests:
@@ -332,6 +335,12 @@ The app is built as a thin end-to-end slice, then filled out:
 
 - **The LLM provider sees response text.** This is disclosed on the form; there is no way around it while the AI reads responses.
 - **Physical row order** in the database could hint at submission order to someone with database file access (§3.2). Responses carry no timestamps and the pipeline shuffles them, but this ordering isn't removed.
+- **Postgres's own records keep traces for a while.**
+  - While a poll is open, each response's transaction id (`xmin`) shows its arrival order to anyone with SQL access. Closing removes this (§3.2).
+  - A used invite's row is deleted, but the dead row stays in the table file, stamped with the same transaction id as its response, until Postgres's cleanup (vacuum) reclaims the space.
+  - The write-ahead log records the delete and the insert under one transaction id. WAL archives and file-level backups keep that link for as long as they are kept (at most 14 days, §4). Plain `pg_dump` backups don't.
+  - None of this is visible through SQL after vacuum and closing; it needs the database files or file-level backups.
+- **Someone watching the database live** while a member submits sees one invite disappear and one response appear at the same moment. No design avoids this; it needs live database access.
 - **The organiser knows who received which link,** and can see the count change after handing one out. This shows that someone answered, never what they said.
 - **Whoever controls an organiser's inbox can manage their polls,** as with any password reset. They still can't see responses.
 - **Names are caught by AI checks, not guaranteed by code.** With no member list, a name in a response is removed by Call 1's redaction and Call 4's privacy review; code only blocks names that come with a longer copied phrase. If both AI checks missed a lone name, it could reach the report. On the eval set (poll 5's names and unit number) this never happened. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).

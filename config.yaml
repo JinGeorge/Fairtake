@@ -99,3 +99,8 @@ eval:
 # Web app (Fairtake_app.md). Secrets such as FAIRTAKE_MASTER_KEY go in .env, never here.
 app:
   max_response_chars: 1000   # checked on the server when a response is submitted (app spec §10)
+  max_question_chars: 500    # question and each sub-question
+  max_sub_questions: 5
+  max_links_per_poll: 1000   # member links per poll
+  base_url: http://127.0.0.1:8000  # start of the member links printed by `python -m app.cli`
+  rate_limit_per_minute: 30  # requests per client to /r/ routes; counted in memory only, never stored

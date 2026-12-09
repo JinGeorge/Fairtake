@@ -29,6 +29,12 @@ def test_invites_and_responses_are_not_linked(insp):
     assert invite_cols & response_cols == {"poll_id"}
 
 
+def test_invites_have_no_used_flag(insp):
+    # A used invite is deleted: a "used" flag set in the submit transaction
+    # would share its xmin with the response (app spec §3).
+    assert {c["name"] for c in insp.get_columns("invites")} == {"token_hash", "poll_id"}
+
+
 @pytest.mark.parametrize("table", ["invites", "responses"])
 def test_no_timing_columns(table):
     for col in Base.metadata.tables[table].columns:
