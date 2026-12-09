@@ -1,5 +1,6 @@
 # Runs the deterministic test suite on every push to main and every pull request.
-# It never calls an LLM: no API keys or secrets are used here.
+# It never calls an LLM: no API keys or secrets are used here. The app tests run
+# on a throwaway Postgres service container (the password below is not a secret).
 name: tests
 
 on:
@@ -18,6 +19,22 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: fairtake
+          POSTGRES_PASSWORD: fairtake_ci
+          POSTGRES_DB: fairtake_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fairtake -d fairtake_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      FAIRTAKE_TEST_DATABASE_URL: postgresql+psycopg://fairtake:fairtake_ci@localhost:5432/fairtake_test
     steps:
       - uses: actions/checkout@v7
 

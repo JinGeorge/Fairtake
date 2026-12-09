@@ -95,3 +95,7 @@ eval:
   answer_keys_dir: evalset/answer_keys
   overlays_dir: eval/overlays
   results_dir: results
+
+# Web app (Fairtake_app.md). Secrets such as FAIRTAKE_MASTER_KEY go in .env, never here.
+app:
+  max_response_chars: 1000   # checked on the server when a response is submitted (app spec §10)
