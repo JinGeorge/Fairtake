@@ -365,7 +365,8 @@ def test_too_few_responses_makes_no_call():
     poll = load_poll("poll1_pool_hours", CFG)
     tiny = poll.model_copy(update={"responses": poll.responses[:3], "n_responses": 3})
     model = KeyModel("poll1_pool_hours")
-    result = run_pipeline(tiny, CFG, LLMClient(CFG.llm, model, cache_dir=None), base_seed=SEED)
+    gated = settings(min_respondents=5)  # off in config.yaml; the code is still tested
+    result = run_pipeline(tiny, gated, LLMClient(CFG.llm, model, cache_dir=None), base_seed=SEED)
     assert result.report.status == "too_few_responses" and model.calls == []
 
 

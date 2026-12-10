@@ -5,6 +5,7 @@ The LLM is a fake transport: no network, no API key.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import uuid
@@ -223,8 +224,11 @@ def test_common_ground_says_who_shares_it(session, engine, sessions, settings, c
 
 
 def test_too_few_responses_is_honoured(session, engine, sessions, settings, closed_poll):
+    # The gate is off in config.yaml (min_respondents 1); the app must still honour it when it's on.
+    gated = dataclasses.replace(settings, config=CFG.model_copy(
+        update={"pipeline": CFG.pipeline.model_copy(update={"min_respondents": 5})}))
     poll_id = closed_poll(EXTEND[:3])
-    job, status, model = analyse(session, engine, sessions, settings, poll_id)
+    job, status, model = analyse(session, engine, sessions, gated, poll_id)
     assert status == "done" and model.calls == []
     data = reports(session, poll_id)[0].report_json
     assert data["status"] == "too_few_responses" and data["n_received"] == 3

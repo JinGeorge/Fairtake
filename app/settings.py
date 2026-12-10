@@ -5,10 +5,11 @@ tunables come from ``config.yaml`` (section ``app``). Nothing here is ever
 printed or logged: ``AppSettings.__repr__`` hides the master key and the
 database URL, which can hold a password.
 
-Production checks (app spec §4): the app refuses to start in ``prod`` if the
-eval-only LLM cache is on (it would write response text to disk) or if the
-master key is missing or malformed. Dev needs a valid master key too, so there
-is no built-in default key that could leak into a deployment.
+Production checks (app spec §4, §9): the app refuses to start in ``prod`` if
+the eval-only LLM cache is on (it would write response text to disk), if the
+master key is missing or malformed, or if sign-in links would only be printed
+to the console. Dev needs a valid master key too, so there is no built-in
+default key that could leak into a deployment.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ ENV_VAR = "FAIRTAKE_ENV"
 DATABASE_URL_VAR = "FAIRTAKE_DATABASE_URL"
 MASTER_KEY_VAR = "FAIRTAKE_MASTER_KEY"
 MASTER_KEY_BYTES = 32
+SMTP_VARS = {"host": "FAIRTAKE_SMTP_HOST", "port": "FAIRTAKE_SMTP_PORT", "username": "FAIRTAKE_SMTP_USER",
+             "password": "FAIRTAKE_SMTP_PASSWORD", "sender": "FAIRTAKE_SMTP_FROM"}
 
 # Matches docker-compose.yml; local development only.
 DEFAULT_DEV_DATABASE_URL = "postgresql+psycopg://fairtake:fairtake_dev@127.0.0.1:5432/fairtake"
@@ -36,11 +39,22 @@ class SettingsError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class SmtpSettings:
+    """Where sign-in emails are sent from (``email_backend: smtp``). STARTTLS is required."""
+    host: str
+    port: int
+    sender: str
+    username: str | None = field(default=None, repr=False)
+    password: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
 class AppSettings:
     env: Literal["dev", "prod"]
     database_url: str = field(repr=False)
     master_key: bytes = field(repr=False)
     config: Settings = field(repr=False)
+    smtp: SmtpSettings | None = field(default=None, repr=False)
 
     @property
     def max_response_chars(self) -> int:
@@ -60,6 +74,19 @@ def parse_master_key(value: str | None) -> bytes:
     return key
 
 
+def parse_smtp(environ: Mapping[str, str]) -> SmtpSettings:
+    values = {k: (environ.get(v) or "").strip() for k, v in SMTP_VARS.items()}
+    for key in ("host", "sender"):
+        if not values[key]:
+            raise SettingsError(f"{SMTP_VARS[key]} must be set when app.email_backend is smtp")
+    try:
+        port = int(values["port"] or 587)
+    except ValueError:
+        raise SettingsError(f"{SMTP_VARS['port']} must be a number") from None
+    return SmtpSettings(host=values["host"], port=port, sender=values["sender"],
+                        username=values["username"] or None, password=values["password"] or None)
+
+
 def build_settings(environ: Mapping[str, str], config: Settings) -> AppSettings:
     env = environ.get(ENV_VAR, "dev").strip().lower()
     if env not in ("dev", "prod"):
@@ -71,11 +98,16 @@ def build_settings(environ: Mapping[str, str], config: Settings) -> AppSettings:
             raise SettingsError("llm.cache_dir must be null in production (it would store response text on disk)")
         if not database_url:
             raise SettingsError(f"{DATABASE_URL_VAR} must be set in production")
+        if config.app.email_backend == "console":
+            raise SettingsError("app.email_backend must not be console in production "
+                                "(sign-in links would only be printed)")
+    smtp = parse_smtp(environ) if config.app.email_backend == "smtp" else None
     return AppSettings(
         env=env,  # type: ignore[arg-type]
         database_url=database_url or DEFAULT_DEV_DATABASE_URL,
         master_key=master_key,
         config=config,
+        smtp=smtp,
     )
 
 

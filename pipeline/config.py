@@ -143,6 +143,14 @@ class AppConfig(_Settings):
     rate_limit_per_minute: int = Field(default=30, ge=1)
     report_rate_limit_per_minute: int = Field(default=120, ge=1)
     worker_interval_s: float = Field(default=2.0, gt=0)
+    # Organiser sign-in (app spec §9).
+    email_backend: Literal["console", "smtp"] = "console"  # console prints sign-in links; refused in production
+    login_token_minutes: int = Field(default=15, ge=1)
+    session_days: int = Field(default=30, ge=1)
+    signin_rate_limit_per_minute: int = Field(default=10, ge=1)
+    signin_emails_per_hour: int = Field(default=5, ge=1)
+    # Retention (app spec §4).
+    retention_days: int = Field(default=14, ge=1)
 
 
 class Settings(_Settings):

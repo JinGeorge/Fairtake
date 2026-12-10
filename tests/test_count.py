@@ -8,6 +8,7 @@ from schema.report import FinalExclusion, FinalLabel, Stance
 
 CFG = load_config()
 P = CFG.pipeline
+GATED = P.model_copy(update={"min_respondents": 5})  # the size gate is off in config.yaml; its code is still tested
 CLEAR, MARGIN = P.clear_majority_exact, P.plurality_margin_exact
 
 
@@ -67,7 +68,7 @@ def build(groups_of_ids, sub="main"):
 
 
 def run(labels, codebook, *, no_content=(), triage=None, exclusions=None, alt_exclusions=None,
-        extra_kept=(), double_coded=True):
+        extra_kept=(), double_coded=True, settings=P):
     """``triage`` is shorthand for agreed exclusions: {id: reason}."""
     exclusions = dict(exclusions or {})
     exclusions.update({rid: FinalExclusion(reason=r, status="agreed") for rid, r in (triage or {}).items()})
@@ -80,7 +81,7 @@ def run(labels, codebook, *, no_content=(), triage=None, exclusions=None, alt_ex
         alt_exclusions=alt_exclusions,
         codebook=codebook,
         labels=labels,
-        settings=P,
+        settings=settings,
         double_coded=double_coded,
     )
 
@@ -205,7 +206,8 @@ def test_single_pass_has_no_robustness():
 
 def test_size_gate_after_exclusions():
     labels = build({"a": 3, "b": 1})
-    res = run(labels, {"main": book(st("a"), st("b"))}, triage={"x1": "off_topic", "x2": "off_topic"})
+    res = run(labels, {"main": book(st("a"), st("b"))}, triage={"x1": "off_topic", "x2": "off_topic"},
+              settings=GATED)
     assert res.status == "too_few_responses"
     assert res.n_respondents == 4 and res.sub_issues == []
 
@@ -276,7 +278,7 @@ def test_no_position_flip_recomputes_the_denominator():
 def test_robustness_reports_too_few_respondents():
     labels = build({"a": 4, "b": 1})
     labels["r05"] = {"main": FinalLabel(stance="b", status="contested", alt="not_addressed")}
-    sub = run(labels, {"main": book(st("a"), st("b"))}).sub_issues[0]  # alt version: only 4 respondents
+    sub = run(labels, {"main": book(st("a"), st("b"))}, settings=GATED).sub_issues[0]  # alt: only 4 respondents
     assert sub.stance_result.robust is False
 
 

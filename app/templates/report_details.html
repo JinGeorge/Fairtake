@@ -91,5 +91,5 @@
     <p>{{ view.how_made }}</p>
   </section>
 
-  <p class="more"><a href="/report/{{ token }}">Back to the report</a></p>
+  <p class="more"><a href="{{ report_url }}">Back to the report</a>{% if back_url %} · <a href="{{ back_url }}">Back to your poll</a>{% endif %}</p>
 {% endblock %}

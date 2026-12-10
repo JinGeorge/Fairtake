@@ -63,7 +63,8 @@ judge:
 # Pipeline (spec v2.2, §4)
 # ---------------------------------------------------------------------------
 pipeline:
-  min_respondents: 5        # size gate, before and after exclusions
+  min_respondents: 1        # size gate, before and after exclusions. Turned off (1) on 2026-12-10, deferred: an organiser
+                            # can fill dummy links to get past any gate (see STATUS.md). The spec default is 5.
   min_words: 1              # shorter responses are excluded as no_content; 1 keeps one-word votes ("Yes, definitely." is a vote)
   max_stances: 8            # per sub-issue, excluding other / not_addressed
   coding_batch: 200         # responses per coding call
@@ -106,3 +107,11 @@ app:
   rate_limit_per_minute: 30  # requests per client to /r/ routes; counted in memory only, never stored
   report_rate_limit_per_minute: 120  # requests per client to /report/ routes, counted apart from /r/ (members often share one IP)
   worker_interval_s: 2       # how often `python -m app.worker` looks for queued Analyse jobs and expired polls
+  # Organiser sign-in (app spec §9)
+  email_backend: console     # console prints sign-in links to the server console (refused in production); smtp uses FAIRTAKE_SMTP_* from .env
+  login_token_minutes: 15    # how long a sign-in link works (once)
+  session_days: 30           # how long a signed-in session lasts
+  signin_rate_limit_per_minute: 10  # requests per client to /signin routes; counted in memory only
+  signin_emails_per_hour: 5  # sign-in emails per address per hour; counted in memory only
+  # Retention (app spec §4)
+  retention_days: 14         # responses and the data key are shredded this long after the first report (or after closing, if never analysed)

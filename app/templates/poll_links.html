@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Member links{% endblock %}
+{% block content %}
+  <p class="eyebrow">Poll created</p>
+  <h1>{{ question }}</h1>
+  <p class="callout"><strong>Save these {{ links|length }} links now.</strong> They can't be shown again. Give one link to each member; each works once.</p>
+
+  <label for="links">Member links</label>
+  <textarea id="links" class="links" rows="{{ [links|length, 12]|min }}" readonly>{{ links|join('\n') }}</textarea>
+  <p class="help">Select all the text above and copy it into a spreadsheet or message.</p>
+
+  <p class="more"><a href="/polls/{{ poll_id }}">Go to the poll page</a></p>
+{% endblock %}

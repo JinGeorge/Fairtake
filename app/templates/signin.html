@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+  <p class="eyebrow">For organisers</p>
+  <h1>Sign in to Fairtake</h1>
+  <p class="lead">Enter your email address and we'll send you a link to sign in. There's no password. Your first sign-in creates your account.</p>
+
+  <form method="post" action="/signin" class="stack">
+    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+    <label for="email">Email address</label>
+    <input type="email" id="email" name="email" autocomplete="email" required maxlength="320">
+    <button type="submit">Send me a sign-in link</button>
+  </form>
+
+  <p class="help">Fairtake stores organisers' email addresses so they can sign in. It stores nothing that identifies members. To respond to a poll you don't need to sign in: open the link you were given.</p>
+{% endblock %}

@@ -79,6 +79,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
    - **Residual risk:** a logged copy of a link is worthless once used, because tokens are single-use. Only a link that is logged and still unused could be misused, and only by someone with log access who submits before the member does.
 5. **The organiser sees counts only.** No organiser page or endpoint returns response text, labels or response ids. A test checks every organiser route against the stored response text.
 6. **Small polls get no views.** The pipeline's size gate (`too_few_responses`, fewer than 5) must be honoured: the report shows the count only (pipeline §6.3).
+   - **Suspended (decided 2026-12-10, deferred):** `pipeline.min_respondents` is set to 1, so only a poll with no usable responses gets the count-only report. The organiser holds every link and can fill some with answers they know, isolating one member's view from the counts; no gate stops that. The gate code and tests stay, and the app still honours a `too_few_responses` report. See `STATUS.md`, Known gaps.
 
 ---
 

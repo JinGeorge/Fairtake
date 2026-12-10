@@ -50,6 +50,9 @@ def test_form_shows_question_and_privacy_note(client, new_poll):
     assert page.status_code == 200
     assert "Should dogs be allowed?" in page.text and "Off-lead?" in page.text
     assert "deleted no later than 14 days" in page.text and "AI" in page.text
+    # Honest about counts: with no size gate, a small poll's report can make views guessable.
+    assert "In a small poll, that can make someone's view easy to guess" in page.text
+    assert "tell whether you answered" not in page.text
     assert client.cookies.get(csrf.cookie_name(False))
     assert list(client.cookies.keys()) == [csrf.cookie_name(False)]  # the only cookie
 
@@ -78,6 +81,7 @@ def test_submit_then_link_is_used(client, session, new_poll):
     assert sent.status_code == 303 and sent.headers["location"] == "/thanks"
     thanks = client.get("/thanks")
     assert thanks.status_code == 200 and "Open later on weekends" not in thanks.text
+    assert "tell that it was yours" not in thanks.text  # not promised: counts can reveal views in small polls
     again = client.get(f"/r/{token}")
     assert again.status_code == 404 and "already been used or isn" in again.text
     assert "Should the pool" not in again.text  # no content once used

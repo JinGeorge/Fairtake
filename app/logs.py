@@ -1,9 +1,9 @@
 """Logging that never holds a member token or an IP address (app spec §3.4).
 
-Member links and report links carry a token in the path (``/r/<token>``,
-``/report/<token>``). Every handler the app installs gets ``RedactingFilter``,
-which rewrites them to ``/r/[token]`` and ``/report/[token]`` in the message
-and in any traceback. Uvicorn's own access log
+Member links, report links and sign-in links carry a token in the path
+(``/r/<token>``, ``/report/<token>``, ``/signin/<token>``). Every handler the
+app installs gets ``RedactingFilter``, which rewrites them to ``/r/[token]``,
+``/report/[token]`` and ``/signin/[token]`` in the message and in any traceback. Uvicorn's own access log
 is turned off (it logs client IPs); ``access_log_middleware`` logs method,
 redacted path and status only.
 """
@@ -17,14 +17,18 @@ import time
 
 REDACTED = "/r/[token]"
 REPORT_REDACTED = "/report/[token]"
+SIGNIN_REDACTED = "/signin/[token]"
 _TOKEN_PATH = re.compile(r"/r/[^/?#\s\"'<>]+")
 _REPORT_TOKEN_PATH = re.compile(r"/report/[^/?#\s\"'<>]+")
+_SIGNIN_TOKEN_PATH = re.compile(r"/signin/[^/?#\s\"'<>]+")
 
 access_logger = logging.getLogger("app.access")
 
 
 def redact(text: str) -> str:
-    return _REPORT_TOKEN_PATH.sub(REPORT_REDACTED, _TOKEN_PATH.sub(REDACTED, text))
+    text = _TOKEN_PATH.sub(REDACTED, text)
+    text = _REPORT_TOKEN_PATH.sub(REPORT_REDACTED, text)
+    return _SIGNIN_TOKEN_PATH.sub(SIGNIN_REDACTED, text)
 
 
 class RedactingFilter(logging.Filter):

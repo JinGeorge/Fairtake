@@ -1,4 +1,4 @@
-"""Organiser commands until the dashboard exists (app spec §11, step 2).
+"""Organiser commands from the command line (app spec §11). The web pages (``/polls``) do the same.
 
     python -m app.cli create-poll --owner you@example.org --question "..." --links 40
     python -m app.cli publish <poll id>
@@ -8,6 +8,9 @@
     python -m app.cli analyse <poll id> [--rerun-reason "..."]
     python -m app.cli job <poll id>
     python -m app.cli create-share-link <poll id>
+    python -m app.cli revoke-share-links <poll id>
+    python -m app.cli shred <poll id>
+    python -m app.cli shred-expired
 
 ``analyse`` only queues the run; ``python -m app.worker`` runs it.
 
@@ -35,15 +38,13 @@ from app.polls import (
     close_poll,
     create_poll,
     get_or_create_organiser,
+    member_link,
     publish_poll,
     response_count,
 )
 from app.settings import AppSettings, SettingsError, load_settings
-from app.share import create_share_link, report_link
-
-
-def member_link(base_url: str, token: str) -> str:
-    return f"{base_url.rstrip('/')}/r/{token}"
+from app.retention import shred_due, shred_poll
+from app.share import create_share_link, report_link, revoke_share_links
 
 
 def _parse_time(value: str) -> datetime:
@@ -83,6 +84,11 @@ def _parser() -> argparse.ArgumentParser:
     j.add_argument("poll_id", type=uuid.UUID)
     r = sub.add_parser("create-share-link", help="make a report link for a poll and print it")
     r.add_argument("poll_id", type=uuid.UUID)
+    v = sub.add_parser("revoke-share-links", help="stop every report link of a poll")
+    v.add_argument("poll_id", type=uuid.UUID)
+    s = sub.add_parser("shred", help="delete a poll's responses and data key now (needs a report)")
+    s.add_argument("poll_id", type=uuid.UUID)
+    sub.add_parser("shred-expired", help="shred every poll past its retention time")
     return p
 
 
@@ -143,6 +149,15 @@ def _dispatch(args, session, settings: AppSettings) -> int:
     elif args.command == "create-share-link":
         print(report_link(cfg.base_url, create_share_link(session, args.poll_id)))
         print("Anyone with this link can read the report. It can't be shown again.", file=sys.stderr)
+    elif args.command == "revoke-share-links":
+        n = revoke_share_links(session, args.poll_id)
+        print(f"revoked {n} report links", file=sys.stderr)
+    elif args.command == "shred":
+        n = shred_poll(session, args.poll_id, automatic=False)
+        print(f"deleted {n} responses and the data key of poll {args.poll_id}", file=sys.stderr)
+    elif args.command == "shred-expired":
+        shredded = shred_due(session, cfg.retention_days)
+        print(f"shredded {len(shredded)} polls", file=sys.stderr)
     return 0
 
 

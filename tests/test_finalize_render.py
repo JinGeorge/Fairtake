@@ -200,14 +200,16 @@ def test_headline_with_response_rate():
 
 
 def test_too_few_report():
+    gated = P.model_copy(update={"min_respondents": 5})  # off in config.yaml; the code is still tested
     labels = {f"r{i}": {"main": FinalLabel(stance="support", status="agreed")} for i in range(1, 4)}
     count = count_poll(
         n_received=3, no_content_ids=[], kept_ids=list(labels),
-        codebook=camera_codebook(), labels=labels, settings=P,
+        codebook=camera_codebook(), labels=labels, settings=gated,
     )
     report = finalize(
         poll_id="tiny", question=QUESTION, count=count, sub_issues=[SubIssue(id="main", description="d")],
-        codebook=camera_codebook(), written=None, response_texts=[], roster_names=[], n_invited=None, settings=P,
+        codebook=camera_codebook(), written=None, response_texts=[], roster_names=[], n_invited=None,
+        settings=gated,
     )
     assert report.status == "too_few_responses" and report.sub_issues == []
     assert "too few" in report.overall_summary

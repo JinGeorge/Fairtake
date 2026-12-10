@@ -1,7 +1,8 @@
-"""FastAPI app: member response form and report pages (app spec §2, §8, §10, §11 steps 2 and 4).
+"""FastAPI app: member response form, report pages and organiser pages (app spec §2, §8, §9, §10, §11).
 
-Routes are thin: they call ``app.responses`` and render a template. Run with
-``python -m app.serve`` (redacted logging, no access log with IP addresses).
+Routes are thin: they call a service and render a template. The organiser's
+routes live in ``app.organiser_web``. Run with ``python -m app.serve``
+(redacted logging, no access log with IP addresses).
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import csrf
 from app.db import make_engine, make_sessionmaker
+from app.email import Mailer, make_mailer
 from app.logs import access_log_middleware
+from app.organiser_web import add_organiser_routes
 from app.ratelimit import RateLimiter
 from app.report_view import details_view, load_report, simple_view
 from app.responses import LinkState, Outcome, open_link, submit
@@ -49,16 +52,20 @@ ERRORS = {
 }
 
 
-def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = None) -> FastAPI:
+def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = None,
+               mailer: Mailer | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     if sessions is None:
         sessions = make_sessionmaker(make_engine(settings.database_url))
+    if mailer is None:
+        mailer = make_mailer(settings)
     secure = settings.env == "prod"
     max_chars = settings.max_response_chars
     # Separate buckets: readers of a shared report (often many people behind one
     # building's IP) must not use up the limit for member links, or each other's.
     limiter = RateLimiter(settings.config.app.rate_limit_per_minute)
     report_limiter = RateLimiter(settings.config.app.report_rate_limit_per_minute)
+    signin_limiter = RateLimiter(settings.config.app.signin_rate_limit_per_minute)
     templates = Jinja2Templates(directory=HERE / "templates")  # autoescapes .html
     templates.env.globals["static_url"] = static_url
 
@@ -72,6 +79,9 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             allowed = limiter.allow(client)
         elif path.startswith("/report/"):
             allowed = report_limiter.allow(client)
+        elif path == "/signin" or path.startswith("/signin/"):
+            # Counts GETs too: opening /signin/<token> pages is token probing.
+            allowed = signin_limiter.allow(client)
         else:
             allowed = True
         if not allowed:
@@ -115,7 +125,8 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     def index(request: Request):
         return templates.TemplateResponse(request, "message.html", {
             "title": "Fairtake",
-            "body": "Anonymous feedback, fairly summarised. To respond to a poll, open the link you were given."})
+            "body": "Anonymous feedback, fairly summarised. To respond to a poll, open the link you were given.",
+            "link": ("/signin", "Organisers: sign in")})
 
     @app.get("/r/{token}", response_class=HTMLResponse)
     def show_form(request: Request, token: str):
@@ -160,7 +171,8 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         if shared is None:
             return report_unavailable(request)
         view = simple_view(load_report(shared.report_json), shared.question)
-        return templates.TemplateResponse(request, "report.html", {"view": view, "token": token})
+        return templates.TemplateResponse(request, "report.html", {
+            "view": view, "details_url": f"/report/{token}/details"})
 
     @app.get("/report/{token}/details", response_class=HTMLResponse)
     def report_details(request: Request, token: str):
@@ -170,13 +182,17 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             return report_unavailable(request)
         view = details_view(load_report(shared.report_json), shared.question, settings.config.pipeline,
                             shared.rerun_reason)
-        return templates.TemplateResponse(request, "report_details.html", {"view": view, "token": token})
+        return templates.TemplateResponse(request, "report_details.html", {
+            "view": view, "report_url": f"/report/{token}"})
+
+    add_organiser_routes(app, settings=settings, sessions=sessions, templates=templates, mailer=mailer,
+                         secure=secure)
 
     @app.get("/thanks", response_class=HTMLResponse)
     def thanks(request: Request):
         return templates.TemplateResponse(request, "message.html", {
             "title": "Thank you, your response is in",
-            "body": "It is stored encrypted, and nobody, including the organiser, can see it or "
-                    "tell that it was yours. You can close this page."})
+            "body": "It is stored encrypted, and nobody, including the organiser, can read it. "
+                    "You can close this page."})
 
     return app

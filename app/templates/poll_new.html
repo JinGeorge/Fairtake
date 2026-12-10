@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}New poll{% endblock %}
+{% block content %}
+  <p class="eyebrow">New poll</p>
+  <h1>Ask your group a question</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  <form method="post" action="/polls/new" class="stack">
+    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+
+    <label for="question">Question</label>
+    <textarea id="question" name="question" rows="3" required maxlength="{{ max_question }}">{{ values.question }}</textarea>
+
+    <label for="sub_questions">Sub-questions <span class="optional">(optional, one per line, up to {{ max_subs }})</span></label>
+    <textarea id="sub_questions" name="sub_questions" rows="3" aria-describedby="subs-help">{{ values.sub_questions }}</textarea>
+    <p class="help" id="subs-help">Use these when the issue has separate parts, for example fines and time limits. Each part gets its own result.</p>
+
+    <label for="links">Number of member links</label>
+    <input type="number" id="links" name="links" min="1" max="{{ max_links }}" required value="{{ values.links }}" aria-describedby="links-help">
+    <p class="help" id="links-help">One link per member. Each link works once.</p>
+
+    <fieldset>
+      <legend>Closing time <span class="optional">(optional)</span></legend>
+      <div class="row">
+        <input type="datetime-local" id="closes_at" name="closes_at" value="{{ values.closes_at }}" aria-label="Closing date and time">
+        <select id="tz" name="tz" aria-label="Time zone (UTC offset)" data-tz-default>
+          {% for o in offsets %}
+            <option value="{{ o }}" {% if o == (values.tz or '+00:00') %}selected{% endif %}>UTC{{ o }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <p class="help">Leave empty to close the poll yourself.</p>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" name="output" value="page">Create and show links</button>
+      <button type="submit" name="output" value="csv" class="secondary">Create and download links (CSV)</button>
+    </div>
+    <p class="help">The links are shown once, right after creating. Only scrambled versions are stored, so they can't be shown again.</p>
+  </form>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/tz.js') }}" defer></script>{% endblock %}

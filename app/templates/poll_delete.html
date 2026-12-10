@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Delete responses{% endblock %}
+{% block content %}
+  <p class="eyebrow">Delete responses</p>
+  <h1>{{ view.question }}</h1>
+  <p class="lead">This deletes every response to this poll and the key that could decrypt them. The report stays.</p>
+  <ul>
+    <li>It can't be undone.</li>
+    <li>The poll can never be analysed again.</li>
+  </ul>
+  {% if view.can_shred %}
+    <form method="post" action="/polls/{{ view.id }}/delete" class="stack">
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required> I understand the responses will be deleted for good</label>
+      <button type="submit" class="danger">Delete the responses</button>
+    </form>
+  {% else %}
+    <p class="note">The responses can't be deleted early right now.</p>
+  {% endif %}
+  <p class="more"><a href="/polls/{{ view.id }}">Back to the poll</a></p>
+{% endblock %}

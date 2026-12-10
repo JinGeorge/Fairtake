@@ -7,9 +7,21 @@
   <meta name="robots" content="noindex, nofollow">
   <title>{% block title %}Fairtake{% endblock %} · Fairtake</title>
   <link rel="stylesheet" href="{{ static_url('css/site.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body>
-  <header class="brand"><span class="brand-mark" aria-hidden="true"></span>Fairtake</header>
+  <header class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>Fairtake
+    {% if organiser %}
+      <nav class="nav" aria-label="Organiser">
+        <a href="/polls">My polls</a>
+        <form method="post" action="/signout" class="inline">
+          <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+          <button type="submit" class="link">Sign out</button>
+        </form>
+      </nav>
+    {% endif %}
+  </header>
   <main class="card">
     {% block content %}{% endblock %}
   </main>
