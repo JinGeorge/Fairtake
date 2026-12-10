@@ -28,7 +28,7 @@ from app.analyse import request_analyse
 from app.dashboard_view import my_polls, poll_page
 from app.email import Mailer
 from app.models import Organiser, Poll
-from app.polls import PollError, close_poll, create_poll, member_link, publish_poll
+from app.polls import PollError, close_poll, create_poll, member_link, normalise_email, publish_poll
 from app.ratelimit import RateLimiter
 from app.report_view import details_view, load_report, simple_view
 from app.retention import shred_poll
@@ -138,7 +138,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
     def signin_request(request: Request, email: str = Form(""), csrf_token: str = Form("")):
         if not csrf.is_valid(request.cookies, csrf_token, secure):
             return bad_csrf(request)
-        address = auth.normalise_email(email)
+        address = normalise_email(email)
         # The reply is the same whether the address is new, known, malformed or rate-limited.
         if address is not None and email_limiter.allow(address):
             with sessions() as db:

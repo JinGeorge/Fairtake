@@ -192,7 +192,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     def thanks(request: Request):
         return templates.TemplateResponse(request, "message.html", {
             "title": "Thank you, your response is in",
-            "body": "It is stored encrypted, and nobody, including the organiser, can see it or "
-                    "tell that it was yours. You can close this page."})
+            "body": "It is stored encrypted, and nobody, including the organiser, can read it. "
+                    "You can close this page."})
 
     return app

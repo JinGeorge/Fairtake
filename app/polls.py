@@ -11,6 +11,7 @@ Closing a poll does two things for anonymity (app spec §3):
 
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -52,9 +53,23 @@ def _clean_text(value: str, what: str, max_chars: int) -> str:
     return value
 
 
+MAX_EMAIL_CHARS = 320
+# One plain address: no commas, angle brackets, quotes or display names, so a
+# sign-in email can only ever go to the one address that was typed.
+_EMAIL_RE = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+")
+
+
+def normalise_email(value: str) -> str | None:
+    """The address lowercased, or ``None`` if it isn't one plain email address."""
+    email = value.strip().lower()
+    if len(email) > MAX_EMAIL_CHARS or not _EMAIL_RE.fullmatch(email):
+        return None
+    return email
+
+
 def get_or_create_organiser(session: Session, email: str) -> Organiser:
-    email = email.strip().lower()
-    if "@" not in email:
+    email = normalise_email(email)
+    if email is None:
         raise PollError("that is not an email address")
     organiser = session.scalars(select(Organiser).where(Organiser.email == email)).one_or_none()
     if organiser is None:

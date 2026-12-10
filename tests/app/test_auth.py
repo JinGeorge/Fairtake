@@ -72,7 +72,12 @@ def test_sign_in_token_expires(session):
     assert auth.sign_in(session, token, CFG, now=now + timedelta(minutes=1)) is not None
 
 
-@pytest.mark.parametrize("bad", ["", "not-an-email", "a@b", "x" * 320 + "@example.test"])
+@pytest.mark.parametrize("bad", [
+    "", "not-an-email", "a@b", "x" * 320 + "@example.test",
+    # More than one recipient, or a display name: a sign-in email must go to one typed address only.
+    "a@example.test,b@example.test", "a@example.test;b@example.test", "Pat <pat@example.test>",
+    '"pat"@example.test', "pat@example.test\nbcc@example.test", "pat@exa mple.test", "a@@example.test",
+])
 def test_malformed_addresses_get_no_token(session, bad):
     assert auth.request_sign_in(session, bad, CFG) is None
     assert session.scalar(select(func.count()).select_from(Organiser)) == 0
@@ -87,6 +92,18 @@ def test_sessions_are_stored_as_hashes_and_expire(session):
     later = datetime.now(UTC) + timedelta(days=CFG.session_days, minutes=1)
     assert auth.organiser_for(session, sid, now=later) is None
     assert auth.organiser_for(session, "garbage") is None and auth.organiser_for(session, None) is None
+
+
+@pytest.mark.parametrize("good", ["pat@example.test", "Pat.O'Neil+polls@Mail.Example.org", "a-b_c@sub-1.example.co.uk"])
+def test_plain_addresses_are_accepted(session, good):
+    assert auth.request_sign_in(session, good, CFG) is not None
+    assert session.scalars(select(Organiser.email)).one() == good.lower()
+
+
+def test_cli_owner_uses_the_same_check(session):
+    from app.polls import PollError, get_or_create_organiser
+    with pytest.raises(PollError, match="not an email address"):
+        get_or_create_organiser(session, "a@example.test,b@example.test")
 
 
 def test_the_first_sign_in_creates_the_organiser_once(session):
@@ -139,6 +156,15 @@ def test_same_answer_for_known_unknown_and_malformed_addresses(app, outbox):
         answers.append((r.status_code, _strip_csrf(r.text)))
     assert answers[0] == answers[1] == answers[2]
     assert "If that address can sign in" in answers[0][1]
+
+
+def test_no_email_is_sent_to_a_list_of_addresses(app, outbox):
+    known = TestClient(app, follow_redirects=False)
+    expected = _strip_csrf(request_link(known, "pat@example.test").text)
+    c = TestClient(app, follow_redirects=False)
+    r = request_link(c, "victim1@example.test,victim2@example.test")
+    assert (r.status_code, _strip_csrf(r.text)) == (200, expected)  # the same answer
+    assert [to for to, _ in outbox] == ["pat@example.test"]
 
 
 def test_the_link_is_emailed(client, outbox):

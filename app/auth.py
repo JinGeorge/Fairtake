@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -20,14 +19,12 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models import LoginToken, Organiser, OrganiserSession, Poll
-from app.polls import get_or_create_organiser
+from app.polls import get_or_create_organiser, normalise_email
 from app.tokens import hash_token, looks_like_token, new_token
 from pipeline.config import AppConfig
 
 _DEV_COOKIE = "fairtake_session"
 _PROD_COOKIE = "__Host-fairtake_session"
-MAX_EMAIL_CHARS = 320
-_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 def _now() -> datetime:
@@ -36,14 +33,6 @@ def _now() -> datetime:
 
 def cookie_name(secure: bool) -> str:
     return _PROD_COOKIE if secure else _DEV_COOKIE
-
-
-def normalise_email(value: str) -> str | None:
-    """The address lowercased, or ``None`` if it can't be an email address."""
-    email = value.strip().lower()
-    if len(email) > MAX_EMAIL_CHARS or not _EMAIL_RE.fullmatch(email):
-        return None
-    return email
 
 
 def request_sign_in(session: Session, email: str, cfg: AppConfig, now: datetime | None = None) -> str | None:
