@@ -47,8 +47,27 @@ def stance_sentence(kind: str, lead: str | None) -> str:
     return "There is no clear majority."
 
 
-def unsettled_sentence(lead: str, contested: int, kind: str, alt_kinds: list[str]) -> str:
-    base = f'"{lead}" is the largest view, but {contested} {"response was" if contested == 1 else "responses were"} hard to classify'
+VARIANTS_CAUSE = "some smaller views are close variants of it"
+
+
+def unsettled_reason(reasons: list[str] | None) -> str:
+    """Short reason for a result that is not settled, for the result line."""
+    causes = []
+    if not reasons or "labels" in reasons:
+        causes.append("some responses were hard to classify")
+    if reasons and "variants" in reasons:
+        causes.append("some smaller views are close variants of the largest")
+    return " and ".join(causes)
+
+
+def unsettled_sentence(lead: str, contested: int, kind: str, alt_kinds: list[str],
+                       reasons: list[str] | None = None) -> str:
+    causes = []
+    if not reasons or "labels" in reasons:
+        causes.append(f'{contested} {"response was" if contested == 1 else "responses were"} hard to classify')
+    if reasons and "variants" in reasons:
+        causes.append(VARIANTS_CAUSE)
+    base = f'"{lead}" is the largest view, but {" and ".join(causes)}'
     if alt_kinds:
         alts = " or ".join(KIND_PHRASE[k] for k in alt_kinds)
         return f"{base}, and the result lies between {KIND_PHRASE[kind]} and {alts}."

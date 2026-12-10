@@ -150,6 +150,7 @@ def run_pipeline(poll: PollInput, settings: Settings, client: LLMClient,
         other_rate_after=other_after,
         redactions=redaction_counts(spans),
         withheld_from_summary=list(spans_check.withheld),
+        notes=list(design.notes),
     )
     final_args = dict(
         poll_id=poll.poll_id, question=poll.question, count=count, sub_issues=sub_issues, codebook=codebook,

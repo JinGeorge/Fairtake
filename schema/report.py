@@ -32,6 +32,9 @@ LabelStatus = Literal["agreed", "contested", "ambiguous"]
 ReportStatus = Literal["ok", "too_few_responses"]
 # stance: support or oppose one proposal; choice: pick between options (no group-level result).
 QuestionType = Literal["stance", "choice"]
+# Why a stance-level result is not robust: label uncertainty between the two passes
+# (including exclusions and group mismatches), or close variants of a stance (v2.4).
+UnsettledReason = Literal["labels", "variants"]
 
 RESPONSE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 STANCE_ID_PATTERN = r"^[a-z0-9_]{1,40}$"
@@ -82,6 +85,9 @@ class Stance(_Model):
     label: str
     group: GroupType | None = None
     definition: str
+    # The stance this one is a close variant of: the same answer with a detail, condition,
+    # timing or degree added (v2.4). Set by Call 1, checked by ``resolve_variants``.
+    variant_of: str | None = None
 
 
 class SubIssue(_Model):
@@ -132,6 +138,15 @@ def check_codebook(sub_issues: list[SubIssue], codebook: dict[str, list[Stance]]
         for s in stances:
             if s.id in RESERVED_STANCES and s.group is not None:
                 raise ValueError(f"reserved stance {s.id!r} must have group null")
+        by_id = {s.id: s for s in stances}
+        for s in stances:
+            if s.variant_of is None:
+                continue
+            parent = by_id.get(s.variant_of)
+            if s.id in RESERVED_STANCES or parent is None or parent.id in RESERVED_STANCES:
+                raise ValueError(f"{sub_id}.{s.id}: variant_of must name another real stance")
+            if parent.variant_of is not None or parent.id == s.id:
+                raise ValueError(f"{sub_id}.{s.id}: variant_of must name a root stance")
 
 
 class DesignOutput(_Model):
@@ -141,6 +156,7 @@ class DesignOutput(_Model):
     redact_spans: dict[str, list[RedactSpan]] = Field(default_factory=dict)
     sub_issues: list[SubIssue] = Field(min_length=1)
     codebook: dict[str, list[Stance]]
+    notes: list[str] = Field(default_factory=list)  # repairs to Call 1's output (dropped variant links)
 
     @model_validator(mode="after")
     def _check(self) -> DesignOutput:
@@ -245,6 +261,54 @@ class WireCodebookEntry(_Model):
     stances: list[WireStance]
 
 
+class WireDesignStance(WireStance):
+    """A Call 1 stance: may name the stance it is a close variant of (v2.4)."""
+
+    variant_of: str | None = None  # strict mode still lists it as required
+
+
+class WireDesignCodebookEntry(_Model):
+    sub_issue: str
+    stances: list[WireDesignStance]
+
+
+def resolve_variants(stances: list[Stance], question_type: QuestionType) -> tuple[list[Stance], list[str]]:
+    """Check Call 1's ``variant_of`` links and point each one at its root stance (spec §4.2, v2.4).
+
+    A link is dropped when it names no other real stance in the sub-issue, is part of a
+    loop, or (in a ``stance`` sub-issue) links stances of different groups: a
+    ``conditional`` stance is a different answer from a ``for`` one, never a variant.
+    Chains are followed to their root, so every kept link names a stance with no link.
+    Returns the stances and the ids whose link was dropped.
+    """
+    by_id = {s.id: s for s in stances}
+    parent: dict[str, str] = {}
+    dropped: list[str] = []
+    for s in stances:
+        p = s.variant_of
+        if p is None:
+            continue
+        if p == s.id or p not in by_id or (question_type == "stance" and by_id[p].group != s.group):
+            dropped.append(s.id)
+        else:
+            parent[s.id] = p
+
+    def root(sid: str) -> str | None:
+        seen = [sid]
+        while seen[-1] in parent:
+            nxt = parent[seen[-1]]
+            if nxt in seen:
+                return None  # a loop
+            seen.append(nxt)
+        return seen[-1]
+
+    roots = {sid: root(sid) for sid in parent}
+    dropped += [sid for sid, r in roots.items() if r is None]
+    out = [s.model_copy(update={"variant_of": roots.get(s.id)}) if s.variant_of is not None else s
+           for s in stances]
+    return out, dropped
+
+
 def wire_stances(entry_stances: list[WireStance], max_stances: int | None, where: str) -> list[Stance]:
     """Real stances only; checks ids and the stance limit.
 
@@ -269,7 +333,7 @@ class DesignWire(_Model):
     proposed_exclusions: list[WireExclusion]
     redact_spans: list[WireSpan]
     sub_issues: list[SubIssue]
-    codebook: list[WireCodebookEntry]
+    codebook: list[WireDesignCodebookEntry]
 
     @model_validator(mode="after")
     def _check(self, info: ValidationInfo) -> DesignWire:
@@ -283,18 +347,21 @@ class DesignWire(_Model):
         n_sub = ctx.get("n_sub_questions")
         if n_sub and len(self.sub_issues) != n_sub:
             raise ValueError(f"use exactly the {n_sub} given sub-questions as sub-issues")
-        entries: dict[str, WireCodebookEntry] = {}
+        entries: dict[str, WireDesignCodebookEntry] = {}
         for entry in self.codebook:
             if entry.sub_issue in entries:
                 raise ValueError(f"codebook lists sub-issue {entry.sub_issue!r} twice")
             entries[entry.sub_issue] = entry
         codebook = {}
+        notes: list[str] = []
         for sub in self.sub_issues:
             if sub.id not in entries:
                 raise ValueError(f"codebook is missing sub-issue {sub.id!r}")
             real = wire_stances(entries[sub.id].stances, ctx.get("max_stances"), sub.id)
             if not real:
                 raise ValueError(f"sub-issue {sub.id!r} needs at least one stance")
+            real, dropped = resolve_variants(real, sub.question_type)
+            notes += [f"{sub.id}.{sid}.variant_of:dropped" for sid in dropped]
             codebook[sub.id] = real + list(RESERVED_STANCE_DEFS)
         ids = ctx.get("ids")
         proposed: dict[str, str] = {}
@@ -306,7 +373,7 @@ class DesignWire(_Model):
             if (ids is None or s.id in ids) and s.span.strip():
                 spans.setdefault(s.id, []).append(RedactSpan(span=s.span, reason=s.reason))
         return DesignOutput(proposed_exclusions=proposed, redact_spans=spans, sub_issues=self.sub_issues,
-                            codebook=apply_question_types(self.sub_issues, codebook))
+                            codebook=apply_question_types(self.sub_issues, codebook), notes=notes)
 
 
 class CodingWire(_Model):
@@ -453,6 +520,7 @@ class StanceResult(_Model):
     stance_id: str | None = None
     robust: bool | None = None
     alt_kinds: list[Kind] | None = None
+    unsettled_by: list[UnsettledReason] | None = None  # set when robust is false (v2.4)
 
 
 class GroupResult(BaseModel):
@@ -482,6 +550,7 @@ class Theme(_Model):
     kind: ThemeKind
     contested: int | None = None
     group_mismatch: int | None = None  # members whose own group differs from this stance's group
+    variant_of: str | None = None  # the stance this one is a close variant of (v2.4)
     response_ids: list[str] = Field(default_factory=list)
 
 

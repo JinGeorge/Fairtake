@@ -58,8 +58,15 @@ class KeyModel:
     provider = "fake"
 
     def __init__(self, poll_id, *, drop_view=None, disagree=None, bad_evidence_once=None, leak_once=False,
-                 leak_always=False, flag=None, injection=None, choice_with_groups=False):
+                 leak_always=False, flag=None, injection=None, choice_with_groups=False, split=None):
         self.truth = load_truth(poll_id, CFG)
+        # (view, new_id, k, linked): Call 1 splits k members of `view` (first sub-issue) into a
+        # variant stance `new_id`, with variant_of set when `linked`; the passes follow that split.
+        self.split = split
+        self.split_ids = set()
+        if split:
+            first = self.truth.sub_issues[0].labels
+            self.split_ids = set(sorted(rid for rid, v in first.items() if v == split[0])[:split[2]])
         self.drop_view = drop_view  # Call 1 leaves this view out of the codebook
         self.disagree = disagree or {}  # {rid: stance} pass B says instead
         self.bad_evidence_once = bad_evidence_once  # rid whose evidence is wrong on pass A's first call
@@ -78,6 +85,8 @@ class KeyModel:
 
     # Truth helpers
     def view(self, rid, sub):
+        if rid in self.split_ids and sub == self.truth.sub_issues[0].id:
+            return self.split[1]
         return self.truth_sub(sub).labels.get(rid, NOT_ADDRESSED)
 
     def truth_sub(self, sub):
@@ -101,6 +110,11 @@ class KeyModel:
                         "group": ("for" if i == 0 else "against") if wrong else g,
                         "definition": f"Holds the {v.replace('_', ' ')} position"}
                        for i, (v, g) in enumerate(t.groups.items()) if v != self.drop_view]
+            if self.split and t.id == self.truth.sub_issues[0].id:
+                view, new_id, _, linked = self.split
+                stances.append({"id": new_id, "label": new_id.replace("_", " ").title(), "group": t.groups[view],
+                                "definition": "The same answer with a detail added",
+                                "variant_of": view if linked else None})
             codebook.append({"sub_issue": t.id, "stances": stances})
         spans = []
         if self.injection:
@@ -251,6 +265,28 @@ def test_pass_b_disagreeing_on_one_label_makes_poll5_unsettled():
     assert sub.stance_result.robust is False and sub.stance_result.alt_kinds == ["majority"]
     assert sub.contested_count == 1 and rid in sub.contested_ids
     assert result.report.meta.pass_agreement < 1.0
+
+
+def test_linked_variant_split_makes_poll1_unsettled():
+    # extend 28 split into 23 + 5: 23/40 is a narrow majority, both passes agree on it.
+    model = KeyModel("poll1_pool_hours", split=("extend", "extend_trial", 5, True))
+    result, _ = run("poll1_pool_hours", model)
+    report = result.report
+    sub = report.sub_issues[0]
+    assert sub.stance_result.kind == "narrow_majority" and sub.stance_result.stance_id == "extend"
+    assert sub.stance_result.robust is False and sub.stance_result.alt_kinds == ["majority"]
+    assert sub.stance_result.unsettled_by == ["variants"] and sub.contested_count == 0
+    assert next(t for t in sub.themes if t.stance_id == "extend_trial").variant_of == "extend"
+    assert "close variants" in report.overall_summary and "hard to classify" not in report.overall_summary
+    s = score_report(report, CFG)
+    assert s["majority_calls_correct"] < 1.0 and s["wrong_unflagged"] == 0
+
+
+def test_unlinked_variant_split_stays_wrong_and_unflagged():
+    # The limit of the fix: without the link, code cannot tell the split from a real view.
+    model = KeyModel("poll1_pool_hours", split=("extend", "extend_trial", 5, False))
+    sub = run("poll1_pool_hours", model)[0].report.sub_issues[0]
+    assert sub.stance_result.kind == "narrow_majority" and sub.stance_result.robust is True
 
 
 def test_failed_label_is_retried_once():

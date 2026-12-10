@@ -13,6 +13,8 @@ Last updated: 2026-12-10. Update this file at the end of every build step, in th
   4. Report pages: simple and details views, report links (PR #11)
   5. Organiser sign-in and pages: magic-link sign-in (console or SMTP email), sessions, My polls, create poll (links on the page or as CSV), poll page with count only, close, Analyse / re-run, progress, the organiser's own report view, report links (make, stop all), early delete, and automatic shredding at day 14 (run by the worker). Tests walk every route for response text and for cross-organiser access.
 
+- **Pipeline v2.4, Call 1 view splitting** (branch `pipeline/call1-view-splitting`): the app end-to-end check found Call 1 sometimes splits the leading answer into small variants (poll 1: `extend` 23 + 3 + 1 + 1), giving a narrow majority marked robust instead of a clear one. Poll 1 is a `choice` question, so no group links the variants. Call 1 now links each variant to its main stance (`variant_of`, checked in code); the stance-level robustness check also recounts with variants folded in and flags a call that changes; `unsettled_by` (`labels` / `variants`) names the reason in the summary and text render. Counts and themes are unchanged. Spec updated to v2.4 (§4.2, §4.7, §5, §12, §15).
+
 ## Next
 
 - App step 6: end-to-end check of one eval poll through the app.
@@ -39,6 +41,8 @@ Model `gpt-6-luna`, `reasoning_effort: low`, 3 runs per poll. **Dev-set results:
 
 Caveat: polls 1–3 and 5 were last run live before the latest prompt change. A clean run of all 5 polls on the current prompts is still owed.
 
+**v2.4 check (2026-12-10), pipeline only, 2 runs per poll, same model:** macro-F1 0.950, minority recall 1.00, majority calls correct 20 of 20, wrong and unflagged 0, flag rate 0, leakage 0, 5.2 LLM calls per poll (unchanged). Call 1 split poll 1 once (`extend` 25 + `seasonal_extend` 3) and linked the variant; 25 of 40 is already a clear majority, so the call stayed robust, correctly. No link was dropped. The flag itself was not triggered live in these 10 runs; it is shown by tests replaying the 23 + 3 + 1 + 1 codebook. Tokens per poll about 9–13k input, 3–8k output; Call 1 about 2.9k input. No cost figure (`prices` is empty). Too few runs to compare rates with earlier results.
+
 ## Known gaps (deferred)
 
 - No clean, single-config final run of all 5 polls; no naive baseline in the latest eval.
@@ -46,6 +50,8 @@ Caveat: polls 1–3 and 5 were last run live before the latest prompt change. A 
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - Shared misreadings (both passes agree on a wrong label) cannot be flagged.
+- A split of one answer that Call 1 does not link with `variant_of` is still not caught (v2.4).
+- App report wording (`app/report_view.py`) explains every unsettled call as contested labels; it does not yet read `unsettled_by`, so a call flagged only for variants says "the two passes disagreed on 0 responses".
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.
 - **Size gate off (2026-12-10):** `pipeline.min_respondents` is 1 (spec default 5), so small polls get full reports and their counts can show who said what. Reason: the organiser can fill links with known answers to get past any gate, so the gate wasn't a real guarantee. Code and tests are kept; revisit with the anti-stuffing options in `deferrals.md` §8, then set it back to 5.
 
