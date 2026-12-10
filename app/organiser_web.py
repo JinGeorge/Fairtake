@@ -115,7 +115,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
 
     def poll_view(request: Request, db: Session, organiser: Organiser, poll: Poll, *,
                   error: str | None = None, status: int = 200, **extra) -> HTMLResponse:
-        view = poll_page(db, poll, cfg.retention_days)
+        view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
         return page(request, "poll.html", {"organiser": organiser, "view": view, "error": error, **extra}, status)
 
     def back_to(poll_id: uuid.UUID) -> RedirectResponse:
@@ -316,7 +316,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             organiser, poll, early = _owned(db, request, poll_id)
             if early is not None:
                 return early
-            view = poll_page(db, poll, cfg.retention_days)
+            view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
         return page(request, "poll_delete.html", {"organiser": organiser, "view": view})
 
     @app.post("/polls/{poll_id}/delete")

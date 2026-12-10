@@ -74,7 +74,8 @@ def test_default_min_words_drops_only_empty_responses():
 
 
 def test_prepare_size_gate():
-    prepared = prepare(_poll(["yes I agree"] * 4), CFG.pipeline, SCRUB)
+    gated = CFG.pipeline.model_copy(update={"min_respondents": 5})  # off in config.yaml; the code is still tested
+    prepared = prepare(_poll(["yes I agree"] * 4), gated, SCRUB)
     assert prepared.status == "too_few_responses"
     assert prepared.kept_ids == [] and prepared.wrapped == {}
 

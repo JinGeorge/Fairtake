@@ -164,12 +164,12 @@ def test_cli_shred_and_shred_expired(session, db_url, master_key, closed_poll, c
 def test_poll_page_says_when_responses_will_be_and_were_deleted(session, closed_poll):
     first = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
     _add_report(session, closed_poll, created_at=first)
-    view = poll_page(session, session.get(Poll, closed_poll), DAYS)
+    view = poll_page(session, session.get(Poll, closed_poll), DAYS, 5)
     assert view.retention_line.startswith("Responses will be deleted on 15 Dec 2026")
     assert view.can_shred and view.can_rerun
     shred_poll(session, closed_poll, automatic=False)
     session.expire_all()
-    view = poll_page(session, session.get(Poll, closed_poll), DAYS)
+    view = poll_page(session, session.get(Poll, closed_poll), DAYS, 5)
     assert view.retention_line.startswith("Responses deleted on")
     assert view.responses_line == "3 of 3 responses received, since deleted"  # from the stored report
     assert not view.can_shred and not view.can_rerun and not view.can_analyse

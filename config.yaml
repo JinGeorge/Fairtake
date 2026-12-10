@@ -63,7 +63,8 @@ judge:
 # Pipeline (spec v2.2, §4)
 # ---------------------------------------------------------------------------
 pipeline:
-  min_respondents: 5        # size gate, before and after exclusions
+  min_respondents: 1        # size gate, before and after exclusions. Turned off (1) on 2026-12-10, deferred: an organiser
+                            # can fill dummy links to get past any gate (see STATUS.md). The spec default is 5.
   min_words: 1              # shorter responses are excluded as no_content; 1 keeps one-word votes ("Yes, definitely." is a vote)
   max_stances: 8            # per sub-issue, excluding other / not_addressed
   coding_batch: 200         # responses per coding call

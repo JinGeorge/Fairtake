@@ -16,10 +16,12 @@ CSRF_RE = re.compile(r'name="csrf_token" value="([^"]+)"')
 LINKS_RE = re.compile(r'<textarea id="links"[^>]*>([^<]*)</textarea>')
 
 
-def make_settings(db_url, master_key, *, env="dev", **app_overrides) -> AppSettings:
+def make_settings(db_url, master_key, *, env="dev", pipeline: dict | None = None, **app_overrides) -> AppSettings:
     cfg = load_config()
     if app_overrides:
         cfg = cfg.model_copy(update={"app": cfg.app.model_copy(update=app_overrides)})
+    if pipeline:
+        cfg = cfg.model_copy(update={"pipeline": cfg.pipeline.model_copy(update=pipeline)})
     return AppSettings(env=env, database_url=db_url, master_key=master_key, config=cfg)
 
 
@@ -34,9 +36,9 @@ class Outbox(list):
         return link.rsplit("/", 1)[1]
 
 
-def build_app(db_url, master_key, sessions, **app_overrides):
+def build_app(db_url, master_key, sessions, pipeline: dict | None = None, **app_overrides):
     outbox = Outbox()
-    app = create_app(make_settings(db_url, master_key, **app_overrides), sessions, mailer=outbox)
+    app = create_app(make_settings(db_url, master_key, pipeline=pipeline, **app_overrides), sessions, mailer=outbox)
     return app, outbox
 
 

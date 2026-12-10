@@ -11,6 +11,8 @@
 
   <p class="count">{{ view.responses_line }}</p>
   {% if view.closes_line %}<p class="aside">{{ view.closes_line }}</p>{% endif %}
+  {% if view.all_links_used_line %}<p class="callout">{{ view.all_links_used_line }}</p>{% endif %}
+  {% if view.too_few_line %}<p class="note">{{ view.too_few_line }}</p>{% endif %}
 
   {% if view.can_publish %}
     <form method="post" action="/polls/{{ view.id }}/publish" class="stack">

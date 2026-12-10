@@ -235,6 +235,43 @@ def test_poll_page_shows_the_count_only(owner, session):
     assert "2 of 3 responses received" in page and "Close the poll now" in page
 
 
+def test_hint_when_every_link_is_used(owner, session):
+    poll_id, tokens = create_poll_via_form(owner, links=2)
+    respond(TestClient(owner.app), tokens[0], SECRETS[0])
+    assert "Every member link has been used" not in owner.get(f"/polls/{poll_id}").text
+    respond(TestClient(owner.app), tokens[1], SECRETS[1])
+    page = owner.get(f"/polls/{poll_id}").text
+    assert "Every member link has been used" in page and "Close the poll now" in page
+    assert "With fewer than" not in page  # the size gate is off in config.yaml
+    post(owner, f"/polls/{poll_id}/close")
+    page = owner.get(f"/polls/{poll_id}").text
+    assert "Every member link has been used" not in page and "Analyse the responses" in page
+
+
+def test_no_responses_hint_after_closing(owner, session):
+    poll_id, _ = create_poll_via_form(owner, links=2)
+    post(owner, f"/polls/{poll_id}/close")
+    page = owner.get(f"/polls/{poll_id}").text
+    assert "No responses arrived" in page and "Analyse the responses" not in page
+
+
+def test_size_gate_hint_when_the_gate_is_on(db_url, master_key, sessions, session):
+    app, outbox = build_app(db_url, master_key, sessions, pipeline={"min_respondents": 5})
+    owner = sign_in(app, outbox, "gated@example.test")
+    small = _poll_in_state(owner, session, "closed")  # 3 responses, below a gate of 5
+    page = owner.get(f"/polls/{small}").text
+    assert "Only 3 responses. With fewer than 5" in page and "Analyse the responses" in page
+
+    big_id, tokens = create_poll_via_form(owner, links=5)
+    for token in tokens:
+        respond(TestClient(owner.app), token, SECRETS[0])
+    post(owner, f"/polls/{big_id}/close")
+    assert "With fewer than" not in owner.get(f"/polls/{big_id}").text
+
+    _to_analysed(session, small)  # once there is a report, the hint has done its job
+    assert "With fewer than" not in owner.get(f"/polls/{small}").text
+
+
 def test_close_then_analyse_shows_progress(owner, session):
     poll_id = _poll_in_state(owner, session, "closed")
     page = owner.get(f"/polls/{poll_id}").text

@@ -47,5 +47,6 @@ Caveat: polls 1–3 and 5 were last run live before the latest prompt change. A 
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - Shared misreadings (both passes agree on a wrong label) cannot be flagged.
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.
+- **Size gate off (2026-12-10):** `pipeline.min_respondents` is 1 (spec default 5), so small polls get full reports and their counts can show who said what. Reason: the organiser can fill links with known answers to get past any gate, so the gate wasn't a real guarantee. Code and tests are kept; revisit with the anti-stuffing options in `deferrals.md` §8, then set it back to 5.
 
 Detailed notes are kept locally in `deferrals.md` (not tracked).

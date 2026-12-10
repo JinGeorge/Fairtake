@@ -193,7 +193,8 @@ def test_too_few_responses_makes_no_call():
     poll = load_poll("poll1_pool_hours", CFG)
     tiny = poll.model_copy(update={"responses": poll.responses[:3], "n_responses": 3})
     client = client_for([])
-    report, output = single_call.run(tiny, SETTINGS, client, base_seed=1)
+    gated = SETTINGS.model_copy(update={"pipeline": SETTINGS.pipeline.model_copy(update={"min_respondents": 5})})
+    report, output = single_call.run(tiny, gated, client, base_seed=1)  # the gate is off in config.yaml
     assert report.status == "too_few_responses" and output is None
     assert client.transport.calls == []
 

@@ -84,6 +84,25 @@ class PollPage(BaseModel):
     can_revoke_share_links: bool
     can_shred: bool
     retention_line: str | None
+    all_links_used_line: str | None  # open, every link used: nothing more can arrive
+    too_few_line: str | None  # before Analyse, below the pipeline's size gate
+
+
+def all_links_used_line(status: str, n: int, n_invited: int) -> str | None:
+    if status != "open" or n_invited == 0 or n < n_invited:
+        return None
+    return "Every member link has been used, so no more responses can arrive. Close the poll to analyse them."
+
+
+def too_few_line(n: int, min_respondents: int) -> str | None:
+    """The size-gate warning (pipeline §4.1): below it the report shows the count only."""
+    if n >= min_respondents:
+        return None
+    if n == 0:
+        return "No responses arrived, so there's nothing to analyse."
+    noun = "response" if n == 1 else "responses"
+    return (f"Only {n} {noun}. With fewer than {min_respondents}, the counts alone could show who said what, "
+            "so the report will show the number of responses only, with no views.")
 
 
 def my_polls(session: Session, organiser_id: uuid.UUID) -> list[PollRow]:
@@ -97,7 +116,8 @@ def my_polls(session: Session, organiser_id: uuid.UUID) -> list[PollRow]:
                     created_on=format_date(p.created_on)) for p in polls]
 
 
-def poll_page(session: Session, poll: Poll, retention_days: int, now: datetime | None = None) -> PollPage:
+def poll_page(session: Session, poll: Poll, retention_days: int, min_respondents: int,
+              now: datetime | None = None) -> PollPage:
     now = now or datetime.now(UTC)
     n = response_count(session, poll.id)
     runs = session.scalars(select(Report.created_at).where(Report.poll_id == poll.id)
@@ -132,6 +152,10 @@ def poll_page(session: Session, poll: Poll, retention_days: int, now: datetime |
     else:
         retention_line = None
 
+    used_up = all_links_used_line(poll.status, n, poll.n_invited)
+    before_analyse = poll.status in ("closed", "failed") and not shredded and not runs
+    few = too_few_line(n, min_respondents) if (used_up or before_analyse) else None
+
     return PollPage(
         id=poll.id,
         question=poll.question,
@@ -153,4 +177,6 @@ def poll_page(session: Session, poll: Poll, retention_days: int, now: datetime |
         can_revoke_share_links=links > 0,
         can_shred=bool(runs) and not shredded and poll.status != "analysing",
         retention_line=retention_line,
+        all_links_used_line=used_up,
+        too_few_line=few,
     )
