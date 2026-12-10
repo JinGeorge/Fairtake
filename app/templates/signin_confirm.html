@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+  <p class="eyebrow">For organisers</p>
+  <h1>Sign in to Fairtake</h1>
+  <p class="lead">Press the button to finish signing in on this device.</p>
+  <form method="post" action="/signin/{{ token }}" class="stack">
+    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="help">If you didn't ask to sign in, close this page; nothing happens until the button is pressed.</p>
+{% endblock %}

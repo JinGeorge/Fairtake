@@ -106,3 +106,11 @@ app:
   rate_limit_per_minute: 30  # requests per client to /r/ routes; counted in memory only, never stored
   report_rate_limit_per_minute: 120  # requests per client to /report/ routes, counted apart from /r/ (members often share one IP)
   worker_interval_s: 2       # how often `python -m app.worker` looks for queued Analyse jobs and expired polls
+  # Organiser sign-in (app spec §9)
+  email_backend: console     # console prints sign-in links to the server console (refused in production); smtp uses FAIRTAKE_SMTP_* from .env
+  login_token_minutes: 15    # how long a sign-in link works (once)
+  session_days: 30           # how long a signed-in session lasts
+  signin_rate_limit_per_minute: 10  # requests per client to /signin routes; counted in memory only
+  signin_emails_per_hour: 5  # sign-in emails per address per hour; counted in memory only
+  # Retention (app spec §4)
+  retention_days: 14         # responses and the data key are shredded this long after the first report (or after closing, if never analysed)

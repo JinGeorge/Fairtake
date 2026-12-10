@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Poll{% endblock %}
+{% block head %}{% if view.analysing_line %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+  <p class="eyebrow"><span class="tag">{{ view.status_label }}</span></p>
+  <h1>{{ view.question }}</h1>
+  {% if view.sub_questions %}
+    <ul class="subs-list">{% for s in view.sub_questions %}<li>{{ s }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  <p class="count">{{ view.responses_line }}</p>
+  {% if view.closes_line %}<p class="aside">{{ view.closes_line }}</p>{% endif %}
+
+  {% if view.can_publish %}
+    <form method="post" action="/polls/{{ view.id }}/publish" class="stack">
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit">Open the poll</button>
+      <p class="help">Member links start working when the poll is open.</p>
+    </form>
+  {% endif %}
+
+  {% if view.can_close %}
+    <form method="post" action="/polls/{{ view.id }}/close" class="stack">
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit">Close the poll now</button>
+      <p class="help">Closing stops all unused links. It can't be undone.</p>
+    </form>
+  {% endif %}
+
+  {% if view.analysing_line %}
+    <section class="panel" aria-live="polite">
+      <h2>Analysing</h2>
+      <p>{{ view.analysing_line }}</p>
+      <p class="help">This usually takes under a minute. The page refreshes by itself.</p>
+    </section>
+  {% endif %}
+
+  {% if view.failed_line %}<p class="note">{{ view.failed_line }}</p>{% endif %}
+
+  {% if view.can_analyse %}
+    <form method="post" action="/polls/{{ view.id }}/analyse" class="stack">
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit">Analyse the responses</button>
+      <p class="help">The analysis runs once. Its report is the poll's report.</p>
+    </form>
+  {% endif %}
+
+  {% if view.has_report %}
+    <section class="panel">
+      <h2>Report</h2>
+      {% if view.run_line %}<p class="aside">{{ view.run_line }}</p>{% endif %}
+      <p><a href="/polls/{{ view.id }}/report">Read the report</a></p>
+
+      <h3>Share with members</h3>
+      <p>{{ view.share_links_line }}</p>
+      {% if new_share_link %}
+        <p class="callout"><strong>Copy this report link now.</strong> It can't be shown again. Anyone with it can read the report.</p>
+        <input type="text" class="links" value="{{ new_share_link }}" readonly aria-label="New report link">
+      {% endif %}
+      <div class="actions">
+        <form method="post" action="/polls/{{ view.id }}/share">
+          <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+          <button type="submit" class="secondary">Make a report link</button>
+        </form>
+        {% if view.can_revoke_share_links %}
+          <form method="post" action="/polls/{{ view.id }}/share/revoke">
+            <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+            <button type="submit" class="secondary">Stop all report links</button>
+          </form>
+        {% endif %}
+      </div>
+      <p class="help">To replace a link that was passed on too widely, stop all links, then make a new one.</p>
+    </section>
+  {% endif %}
+
+  {% if view.can_rerun %}
+    <details class="panel">
+      <summary>Run the analysis again</summary>
+      <form method="post" action="/polls/{{ view.id }}/analyse" class="stack">
+        <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+        <label for="rerun_reason">Why it needs another run</label>
+        <textarea id="rerun_reason" name="rerun_reason" rows="2" required maxlength="500"></textarea>
+        <p class="help">The reason is recorded, the first report is kept, and the report page will say "analysis run 2".</p>
+        <button type="submit" class="secondary">Run again</button>
+      </form>
+    </details>
+  {% endif %}
+
+  {% if view.retention_line %}<p class="aside">{{ view.retention_line }}</p>{% endif %}
+  {% if view.can_shred %}
+    <p><a href="/polls/{{ view.id }}/delete">Delete the responses now</a></p>
+  {% endif %}
+
+  <p class="more"><a href="/polls">Back to my polls</a></p>
+{% endblock %}

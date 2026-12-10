@@ -13,12 +13,25 @@ NO_CACHE = CFG.model_copy(update={"llm": CFG.llm.model_copy(update={"cache_dir":
 WITH_CACHE = CFG.model_copy(update={"llm": CFG.llm.model_copy(update={"cache_dir": "results/.llm_cache"})})
 KEY = base64.b64encode(os.urandom(32)).decode()
 PG = "postgresql+psycopg://u:p@db/fairtake"
+SMTP_ENV = {"smtp_host": "smtp.example.test", "smtp_from": "Fairtake <signin@example.test>",
+            "smtp_password": "smtp-secret-value"}
+
+
+def with_email(cfg, backend):
+    return cfg.model_copy(update={"app": cfg.app.model_copy(update={"email_backend": backend})})
 
 
 def env(**kw):
     base = {"FAIRTAKE_MASTER_KEY": KEY}
     base.update({f"FAIRTAKE_{k.upper()}": v for k, v in kw.items()})
     return base
+
+
+def prod_env(**kw):
+    return env(env="prod", database_url=PG, **SMTP_ENV, **kw)
+
+
+PROD_CFG = with_email(NO_CACHE, "smtp")
 
 
 def test_dev_defaults():
@@ -29,17 +42,36 @@ def test_dev_defaults():
 
 def test_prod_with_cache_dir_refuses_to_start():
     with pytest.raises(SettingsError, match="cache_dir"):
-        build_settings(env(env="prod", database_url=PG), WITH_CACHE)
+        build_settings(prod_env(), with_email(WITH_CACHE, "smtp"))
 
 
 def test_prod_without_cache_starts():
-    s = build_settings(env(env="prod", database_url=PG), NO_CACHE)
+    s = build_settings(prod_env(), PROD_CFG)
     assert s.env == "prod" and s.database_url == PG
+    assert s.smtp.host == "smtp.example.test" and s.smtp.port == 587
 
 
 def test_prod_needs_a_database_url():
     with pytest.raises(SettingsError, match="DATABASE_URL"):
-        build_settings(env(env="prod"), NO_CACHE)
+        build_settings(env(env="prod", **SMTP_ENV), PROD_CFG)
+
+
+def test_prod_refuses_console_email():
+    with pytest.raises(SettingsError, match="console"):
+        build_settings(prod_env(), with_email(NO_CACHE, "console"))
+
+
+@pytest.mark.parametrize("missing", ["smtp_host", "smtp_from"])
+def test_smtp_needs_host_and_sender(missing):
+    e = prod_env()
+    del e[f"FAIRTAKE_{missing.upper()}"]
+    with pytest.raises(SettingsError, match=missing.upper()):
+        build_settings(e, PROD_CFG)
+
+
+def test_repr_hides_smtp_password():
+    s = build_settings(prod_env(), PROD_CFG)
+    assert "smtp-secret-value" not in repr(s) and "smtp-secret-value" not in repr(s.smtp)
 
 
 @pytest.mark.parametrize("bad", [None, "", "not base64!!", base64.b64encode(os.urandom(16)).decode()])

@@ -45,5 +45,5 @@
     {% if view.not_counted_line %}<p class="aside">{{ view.not_counted_line }}</p>{% endif %}
   {% endif %}
 
-  <p class="more"><a href="/report/{{ token }}/details">See full details and how this was counted</a></p>
+  <p class="more"><a href="{{ details_url }}">See full details and how this was counted</a>{% if back_url %} · <a href="{{ back_url }}">Back to your poll</a>{% endif %}</p>
 {% endblock %}

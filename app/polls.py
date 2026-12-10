@@ -39,6 +39,10 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def member_link(base_url: str, token: str) -> str:
+    return f"{base_url.rstrip('/')}/r/{token}"
+
+
 def _clean_text(value: str, what: str, max_chars: int) -> str:
     value = " ".join(value.split())
     if not value:

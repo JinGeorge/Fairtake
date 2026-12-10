@@ -3,4 +3,5 @@
 {% block content %}
   <h1>{{ title }}</h1>
   <p class="lead">{{ body }}</p>
+  {% if link %}<p class="more"><a href="{{ link[0] }}">{{ link[1] }}</a></p>{% endif %}
 {% endblock %}

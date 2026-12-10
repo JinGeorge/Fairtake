@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}My polls{% endblock %}
+{% block content %}
+  <div class="title-row">
+    <h1>My polls</h1>
+    <a class="button" href="/polls/new">New poll</a>
+  </div>
+  <p class="lead">Signed in as {{ organiser.email }}. You see how many responses each poll has, never what anyone wrote.</p>
+
+  {% if polls %}
+    <ul class="poll-list">
+      {% for p in polls %}
+        <li>
+          <a class="poll-link" href="/polls/{{ p.id }}">{{ p.question }}</a>
+          <span class="poll-meta">
+            <span class="tag">{{ p.status_label }}</span>
+            {{ p.responses_line }} · created {{ p.created_on }}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="note">No polls yet. Create one to get member links you can hand out.</p>
+  {% endif %}
+
+  <form method="post" action="/signout" class="more">
+    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+    <input type="hidden" name="everywhere" value="yes">
+    <button type="submit" class="link">Sign out on every device</button>
+  </form>
+{% endblock %}
