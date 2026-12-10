@@ -13,7 +13,7 @@ Last updated: 2026-12-10. Update this file at the end of every build step, in th
   4. Report pages: simple and details views, report links (PR #11)
   5. Organiser sign-in and pages: magic-link sign-in (console or SMTP email), sessions, My polls, create poll (links on the page or as CSV), poll page with count only, close, Analyse / re-run, progress, the organiser's own report view, report links (make, stop all), early delete, and automatic shredding at day 14 (run by the worker). Tests walk every route for response text and for cross-organiser access.
 
-- **Pipeline v2.4, Call 1 view splitting** (branch `pipeline/call1-view-splitting`): the app end-to-end check found Call 1 sometimes splits the leading answer into small variants (poll 1: `extend` 23 + 3 + 1 + 1), giving a narrow majority marked robust instead of a clear one. Poll 1 is a `choice` question, so no group links the variants. Call 1 now links each variant to its main stance (`variant_of`, checked in code); the stance-level robustness check also recounts with variants folded in and flags a call that changes; `unsettled_by` (`labels` / `variants`) names the reason in the summary and text render. Counts and themes are unchanged. Spec updated to v2.4 (§4.2, §4.7, §5, §12, §15).
+- **Pipeline v2.4, Call 1 view splitting** (branch `pipeline/call1-view-splitting`): the app end-to-end check found Call 1 sometimes splits the leading answer into small variants (poll 1: `extend` 23 + 3 + 1 + 1), giving a narrow majority marked robust instead of a clear one. Poll 1 is a `choice` question, so no group links the variants. Call 1 now links each variant to its main stance (`variant_of`, checked in code); the stance-level robustness check also recounts with variants folded in and flags a call that changes; `unsettled_by` (`labels` / `variants`) names the reason in the summary, the text render and the app's report pages. Counts and themes are unchanged. Spec updated to v2.4 (§4.2, §4.7, §5, §12, §15).
 
 ## Next
 
@@ -51,7 +51,6 @@ Caveat: polls 1–3 and 5 were last run live before the latest prompt change. A 
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - Shared misreadings (both passes agree on a wrong label) cannot be flagged.
 - A split of one answer that Call 1 does not link with `variant_of` is still not caught (v2.4).
-- App report wording (`app/report_view.py`) explains every unsettled call as contested labels; it does not yet read `unsettled_by`, so a call flagged only for variants says "the two passes disagreed on 0 responses".
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.
 - **Size gate off (2026-12-10):** `pipeline.min_respondents` is 1 (spec default 5), so small polls get full reports and their counts can show who said what. Reason: the organiser can fill links with known answers to get past any gate, so the gate wasn't a real guarantee. Code and tests are kept; revisit with the anti-stuffing options in `deferrals.md` §8, then set it back to 5.
 

@@ -256,6 +256,12 @@ def _fold(roots: Mapping[str, str], fixed: Mapping[str, int], units: Sequence[Se
     return folded, f_units, f_keys
 
 
+def _root_of(roots: Mapping[str, str], result: tuple[Kind, str | None]) -> tuple[Kind, str | None]:
+    """A result with its leader named by root stance, so a variant that leads matches its root."""
+    kind, leader = result
+    return kind, (roots.get(leader, leader) if leader is not None else None)
+
+
 def _robustness(
     sub: str,
     groups: Mapping[str, str | None],
@@ -299,7 +305,7 @@ def _robustness(
     folded_r = None
     if roots:
         f_fixed, f_units, f_keys = _fold(roots, fixed_s, units_s, real_stances)
-        folded_r = _enumerate(f_fixed, n_s, f_units, base_stance, f_keys, settings)
+        folded_r = _enumerate(f_fixed, n_s, f_units, _root_of(roots, base_stance), f_keys, settings)
     return stance_r, group_r, folded_r
 
 
@@ -359,7 +365,8 @@ def _folded_differs(roots: Mapping[str, str], real: Mapping[str, int], n: int, s
     folded: dict[str, int] = {}
     for s, c in real.items():
         folded[roots.get(s, s)] = folded.get(roots.get(s, s), 0) + c
-    return majority_kind(folded, n, settings.clear_majority_exact, settings.plurality_margin_exact) != base
+    folded_result = majority_kind(folded, n, settings.clear_majority_exact, settings.plurality_margin_exact)
+    return folded_result != _root_of(roots, base)
 
 
 def _count_sub_issue(

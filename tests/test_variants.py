@@ -11,7 +11,6 @@ from pydantic import ValidationError
 
 from pipeline.config import load_config
 from pipeline.count import count_poll
-from pipeline.render import render_text
 from pipeline.wording import unsettled_reason, unsettled_sentence
 from schema.report import DesignOutput, DesignWire, FinalLabel, Stance, SubIssue, resolve_variants
 
@@ -91,6 +90,22 @@ def test_variants_of_a_minority_can_change_the_leader():
     r = count({"a": 14, "b": 10, "b2": 9, "c": 7}, codebook).stance_result
     assert (r.kind, r.stance_id) == ("plurality", "a")
     assert r.robust is False and r.alt_kinds == [] and r.unsettled_by == ["variants"]  # same kind, other leader
+
+
+def test_variant_that_leads_matches_its_root():
+    # The variant is the largest stance; folding it into its root names the root as leader.
+    # The same answer leads either way, and 14 + 4 of 40 is still a plurality: settled.
+    codebook = {"main": book(st("extend"), st("extend_evening", variant_of="extend"), st("keep"), st("shorten"))}
+    r = count({"extend_evening": 14, "extend": 4, "keep": 8, "shorten": 4, "other": 10}, codebook).stance_result
+    assert (r.kind, r.stance_id) == ("plurality", "extend_evening")
+    assert r.robust is True and r.unsettled_by is None
+
+
+def test_variant_that_leads_is_still_flagged_when_the_kind_changes():
+    codebook = {"main": book(st("extend"), st("extend_evening", variant_of="extend"), st("keep"), st("shorten"))}
+    r = count({"extend_evening": 21, "extend": 4, "keep": 10, "shorten": 5}, codebook).stance_result
+    assert (r.kind, r.stance_id) == ("narrow_majority", "extend_evening")  # 21/40; folded 25/40 is a clear majority
+    assert r.robust is False and r.alt_kinds == ["majority"] and r.unsettled_by == ["variants"]
 
 
 def test_labels_and_variants_both_reported():
@@ -204,4 +219,3 @@ def test_render_text_result_line_uses_the_reason():
     from pipeline import render
     sub = NS(stance_result=NS(kind="narrow_majority", robust=False, unsettled_by=["variants"]))
     assert render._result_line(sub).endswith("(not settled: some smaller views are close variants of the largest)")
-    assert render_text  # imported for the module under test
