@@ -202,6 +202,7 @@ def _sub_issue_report(
                 kind=sub.theme_kinds[s.id],
                 contested=sub.stance_contested[s.id] if sub.contested_count is not None else None,
                 group_mismatch=sub.group_mismatch.get(s.id, 0),
+                variant_of=s.variant_of,
                 response_ids=list(sub.stance_members[s.id]),
             )
         )
@@ -251,7 +252,8 @@ def headline(
         lead_id = result.stance_id or (sub.themes[0].stance_id if sub.themes else None)
         lead = labels[sub.id].get(lead_id) if lead_id else None
         if result.robust is False and lead:
-            parts.append(unsettled_sentence(lead, sub.contested_count or 0, result.kind, list(result.alt_kinds or [])))
+            parts.append(unsettled_sentence(lead, sub.contested_count or 0, result.kind, list(result.alt_kinds or []),
+                                            list(result.unsettled_by or [])))
         else:
             parts.append(stance_sentence(result.kind, lead))
 

@@ -6,7 +6,7 @@ An anonymous feedback tool for groups such as HOAs/strata committees, clubs and 
 
 **Core idea:** LLM summaries under-represent minority views and misstate splits. Fairtake has the LLM only *read and label* responses (stance coding), twice in independent passes; code does all counting, majority calls, ordering and checking, and flags any majority call that could change with the labels the two passes disagree on. An evaluation harness measures this against a strong single-call baseline.
 
-**The pipeline build spec is `Fairtake_pipelinev2.md` (v2.3). It is the source of truth for the pipeline, schema, metrics and layout.** The web app spec is `Fairtake_app.md`. Older drafts (`FAIRTAKE_PIPELINE.md`, `architecture_for_review.md`, `plan_for_review.md`) are historical only; do not build from them.
+**The pipeline build spec is `Fairtake_pipelinev2.md` (v2.4). It is the source of truth for the pipeline, schema, metrics and layout.** The web app spec is `Fairtake_app.md`. Older drafts (`FAIRTAKE_PIPELINE.md`, `architecture_for_review.md`, `plan_for_review.md`) are historical only; do not build from them.
 
 **Current progress is in `STATUS.md`.** Read it first when asked "where are we" or "what's next", instead of re-deriving it from the code. Update it at the end of every build step, in the same commit.
 

@@ -56,6 +56,31 @@ def test_an_unsettled_call_is_never_stated_as_settled():
     assert "no clear majority" in detail.robustness
 
 
+def _variants_only(report):
+    result = report.sub_issues[0].stance_result
+    result.kind, result.alt_kinds, result.unsettled_by = "narrow_majority", ["majority"], ["variants"]
+    report.sub_issues[0].contested_count = 0
+    return report
+
+
+def test_a_call_unsettled_by_variants_names_that_reason():
+    simple = _simple(_variants_only(dues_report())).sub_issues[0].result
+    assert simple == ('"Approve the increase" is the largest view, but some smaller views are close variants of it, '
+                      "so it isn't clear whether this is a clear majority or a narrow one.")
+    detail = _details(_variants_only(dues_report())).sub_issues[0]
+    assert "hard to classify" not in detail.result and "close variants of it" in detail.result
+    assert detail.robustness.startswith("Not settled: some smaller views are close variants of the largest one")
+    assert "disagreed on" not in detail.robustness
+
+
+def test_a_call_unsettled_by_labels_and_variants_names_both():
+    report = dues_report()
+    report.sub_issues[0].stance_result.unsettled_by = ["labels", "variants"]
+    detail = _details(report).sub_issues[0]
+    assert "3 responses were hard to classify and some smaller views are close variants of it" in detail.result
+    assert detail.robustness.startswith("Not settled: the two passes disagreed on 3 responses; and some smaller")
+
+
 def test_narrow_majority_keeps_its_hedge():
     report = dues_report()
     report.sub_issues[0].stance_result.robust = True

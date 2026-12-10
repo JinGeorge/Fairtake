@@ -9,7 +9,7 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from pipeline.wording import KIND_PHRASE
+from pipeline.wording import KIND_PHRASE, unsettled_reason
 from schema.report import Report
 
 
@@ -39,7 +39,7 @@ def _result_line(sub: Any) -> str:
     result = sub.stance_result
     text = f"Result: {KIND_PHRASE[result.kind]}"
     if result.robust is False:
-        text += " (not settled: some responses were hard to classify)"
+        text += f" (not settled: {unsettled_reason(result.unsettled_by)})"
     return text
 
 

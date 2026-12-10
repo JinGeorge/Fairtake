@@ -1,10 +1,12 @@
-# Fairtake: AI pipeline spec (v2.3, stance coding with double coding)
+# Fairtake: AI pipeline spec (v2.4, stance coding with double coding)
 
 This is the build spec for the Fairtake AI pipeline and the source of truth for the pipeline, schema, metrics and layout. It replaces `FAIRTAKE_PIPELINE.md` (v2.1), which is kept for history only.
 
 v2.2 keeps the v2.1 stance-coding design and its counting rules. It adds: double coding with a robustness check on every majority call, a second pass that triggers on a single `other` response, injection text handled like abuse, validated redaction spans, a wider leakage check plus a privacy review call, a minimum respondent count, the response rate, a second denominator for multi-issue polls, and run-once reports. Changes from v2.1 are listed in §13.
 
 v2.3 moves triage into the two coding passes (Call 1 only proposes exclusions; Calls 2a and 2b each vote, and exclusions are reconciled and covered by the robustness check, so the denominator is no longer fixed) and adds a group type to every label, so the group-level call is counted from per-response groups and a mismatch with the stance's group flags a weak codebook. No extra LLM calls. Changes from v2.2 are listed in §14.
+
+v2.4 lets Call 1 mark a stance as a close variant of another (`variant_of`), and the robustness check recounts with variants folded into their main stance, so a result that depends on how finely Call 1 split one answer is flagged instead of silently wrong. No extra LLM calls. Changes from v2.3 are listed in §15.
 
 Where something is marked **configurable**, put it in `config.yaml`.
 
@@ -134,6 +136,7 @@ Prompt requirements:
 - **New in v2.3:** every sub-issue has a `question_type`: `stance` (a view on one proposal: "Do you support this?") or `choice` (pick between options the question names: "monthly, quarterly or yearly?"; there is no for/against even if one option is the current state). Call 1 only names the type; code applies it: every stance in a `choice` sub-issue gets group `null` whatever Call 1 said, every per-response group there becomes `none` after validation (4.4), new Call 1b stances there get `null`, and so `group_result` is `null` (4.6). The coding prompts mark choice sub-issues. The type is reported per sub-issue (`question_type`).
 - **Changed in v2.3:** one stance per *answer* to the question, not per reason or detail. Responses giving the same answer share a stance even when their reasons, details, degree or timing differ; a new stance is made only when the answer itself differs. For a `choice` sub-issue, one stance per option respondents pick plus one for any other answer. v2.2 said "prefer splitting", which split one answer into several stances (poll 1: "extend" into evening / morning / seasonal / conditional variants), so the leading answer looked like a plurality and both passes shared the error, leaving nothing for the robustness check to flag.
 - The codebook must include stances held by only one or two respondents.
+- **New in v2.4:** every stance has a `variant_of` field: the `id` of another stance in the same sub-issue that gives the same answer, where this one only adds a detail, condition, timing or degree (for example "extend, but only in summer" beside "extend"); otherwise `null`. The one-answer rule above still applies; the link is for the splits Call 1 makes anyway (poll 1 under v2.3: `extend` 23 beside `extend_with_safeguards` 3, `seasonal_hours` 1 and `trial_extension` 1). It changes no label and no count; code uses it only in the robustness check (4.7). **Code checks every link:** it must name another real stance in the sub-issue; in a `stance` sub-issue the two stances must have the same group (a `conditional` stance is a different answer from a `for` one, never a variant); chains are followed to their root, so every kept link names a stance with no link of its own; links to itself and loops are dropped. A dropped link is recorded in `meta.notes` (`<sub-issue>.<stance>.variant_of:dropped`) and costs no retry. Call 1b's new stances have no link.
 - Each stance needs a short `label` and a one-line `definition` a different model could apply consistently. Labels and definitions describe the position in general terms and never copy a respondent's wording, because they can appear in the report.
 - `other` and `not_addressed` are always present in every sub-issue.
 - `group` must be one of a fixed set:
@@ -263,6 +266,8 @@ The LLM never decides `kind`. It decides only group types (of each stance, and o
 3. Each response whose possible outcomes differ for this level (in/out, stance, or group) is a **unit**. Recompute the result for **every combination** of unit outcomes, with `n_respondents` **recomputed** for each combination.
 4. The result is `robust` if every combination gives the same `kind` and the same leading stance (or group). Otherwise `robust` is `false` and `alt_kinds` lists the other outcomes that occurred. A combination whose `n_respondents` falls below `MIN_RESPONDENTS` also makes the result not robust.
 5. If the number of combinations exceeds 2^`SENS_MAX_CONTESTED` (**configurable**, default 12), skip the enumeration and set `robust: false`.
+6. **Variants (new in v2.4), stance level only.** If any stance in the sub-issue has a `variant_of` link (4.2), steps 3–5 are repeated once more with every variant counted under its root stance, for every combination of unit outcomes. The stance-level result is `robust` only if both readings give the base `kind` and leading stance in every combination (in the folded reading a leading variant is the same leader as its root); `alt_kinds` lists the other outcomes from both. Counts and themes are not changed: the variants stay separate views in the report, so a wrong link can never hide a minority view, only flag a call. Both passes share the codebook, so without this a split of the leading answer moved the call and agreed labels left nothing to flag (poll 1: 23 of 40 is a narrow majority; with the variants, 28 of 40 is a clear one). The group level is unaffected, since variants share their root's group or have none.
+7. **`unsettled_by` (new in v2.4):** when the stance-level result is not robust, it lists why: `labels` when the label, exclusion and mismatch combinations alone change the result, and `variants` when the folded reading of the final counts gives a different result (or the folded reading alone is not robust). The renderer and headline name the reason, so a call flagged only for variants never says that responses were hard to classify.
 
 A result that is not robust keeps its counts and its `kind`, but the renderer and the headline template must not state the `kind` as settled (4.9).
 
@@ -338,7 +343,7 @@ Implement as Pydantic models in `schema/report.py`. The pipeline, both baselines
     "contested_count": 1,
     "group_flags": [],
     "stance_result": {"kind": "narrow_majority", "stance_id": "support",
-                      "robust": false, "alt_kinds": ["majority"]},
+                      "robust": false, "alt_kinds": ["majority"], "unsettled_by": ["labels"]},
     "group_result": {"kind": "narrow_majority", "group": "for",
                      "robust": false, "alt_kinds": ["majority"],
                      "for": 20, "against": 10, "conditional": 4, "alternative": 0},
@@ -354,6 +359,7 @@ Implement as Pydantic models in `schema/report.py`. The pipeline, both baselines
       "kind": "majority | narrow_majority | plurality | minority",
       "contested": 0,
       "group_mismatch": 0,
+      "variant_of": null,
       "response_ids": ["r02", "r06"]
     }],
     "common_ground": [{"point": "string", "response_ids": ["r02", "r05", "r09"]}],
@@ -370,7 +376,8 @@ Implement as Pydantic models in `schema/report.py`. The pipeline, both baselines
 ```
 
 - `response_ids`, `response_groups` and `meta` are **internal** (for evaluation and audit). The user-facing rendering strips them, except `run_index`, which is shown when it is above 1 (§6).
-- `robust`, `alt_kinds` and `contested_exclusions` are `null` for systems with a single coding pass (both baselines, and the pipeline with `double_coding=false`).
+- `unsettled_by` is `null` when `robust` is not `false`. `variant_of` names the root stance of a close variant (4.2), or is `null`.
+- `robust`, `alt_kinds`, `unsettled_by` and `contested_exclusions` are `null` for systems with a single coding pass (both baselines, and the pipeline with `double_coding=false`).
 - The report never contains evidence quotes or response text.
 
 ---
@@ -561,7 +568,7 @@ Milestone 1 targets (dev, mean of 5 runs):
 ## 12. Known limits and open decisions
 
 **Known limits**
-- **Both passes share one codebook.** If Call 1 defines a stance badly, both passes can agree on a wrong label. Agreement is evidence, not proof. v2.3 narrows this for group types only: a stance mapped to the wrong group shows up as a group mismatch and is flagged, and the group-level call is counted from per-response groups. A stance that merges two positions with the same group is still not caught.
+- **Both passes share one codebook.** If Call 1 defines a stance badly, both passes can agree on a wrong label. Agreement is evidence, not proof. v2.3 narrows this for group types only: a stance mapped to the wrong group shows up as a group mismatch and is flagged, and the group-level call is counted from per-response groups. A stance that merges two positions with the same group is still not caught. v2.4 covers the opposite error, one answer split into several stances, only when Call 1 links the variants it made (`variant_of`); an unlinked split is still not caught.
 - **Exclusions are only as independent as the two passes.** If both passes wrongly exclude (or wrongly keep) the same response, the robustness check does not see it.
 - **Injection detection is itself an LLM judgment.** Escaping, redaction, two passes in different orders and the template headline limit the damage; they do not make it impossible.
 - **Counts can identify people in small or lopsided groups.** "1 of 9 respondents" with a distinctive position, or a unanimous result, reveals views even with no text. The size gate and small-group rule reduce this; they do not remove it. It conflicts directly with "show every view held", and the spec chooses to show the view.
@@ -614,3 +621,11 @@ The v2 → v2.1 change list is in `FAIRTAKE_PIPELINE.md` §12.
 | No metric for per-response group type or exclusion agreement | Per-response group accuracy; `exclusion_agreement`, `call1_exclusion_agreement` | 8.3 |
 | Choice questions were mapped to for/against by every model tested (polls 1 and 3), giving a group-level result that should not exist; one answer was split into several stances by reason or detail, so both passes shared the codebook error | `question_type` per sub-issue (Call 1 names it, code nulls the groups and forces per-response `none`); one stance per answer, not per reason | 4.2, 4.3, 4.4, 4.6 |
 | `alternative` ("a different approach instead") took rejections that suggested what to do instead out of `against`, turning poll 2's close split into a robust plurality for both the pipeline and the baseline | `alternative` only for a different scheme for the same goal that does not reject the proposal; a no plus a suggestion is `against` | 4.2, 4.3 |
+
+---
+
+## 15. Changes from v2.3
+
+| Problem in v2.3 | Fix in v2.4 | Section |
+|---|---|---|
+| Call 1 still sometimes split the leading answer into small variants despite the one-answer rule (poll 1, app end-to-end check: `extend` 23 + 3 + 1 + 1 of 40). Both passes shared the codebook and agreed, so the narrow majority was reported as robust although the answer had 28 of 40, a clear majority. Poll 1 is a `choice` question, so no group links the variants and a group-based check cannot see it | Call 1 links each variant to its main stance (`variant_of`), checked in code; the stance-level robustness check also recounts with variants folded into their root, and `unsettled_by` names the reason. Counts and themes are unchanged | 4.2, 4.7, 5 |

@@ -217,6 +217,16 @@ def _lead_label(sub: SubIssueReport) -> str | None:
     return next((t.label for t in sub.themes if t.stance_id == lead_id), None)
 
 
+def _reasons(sub: SubIssueReport) -> tuple[bool, bool]:
+    """(labels, variants): why an unsettled call is unsettled. Reports from before v2.4 carry no
+    reason, and then the cause was always labels."""
+    by = sub.stance_result.unsettled_by
+    return (not by or "labels" in by), bool(by and "variants" in by)
+
+
+VARIANTS_CAUSE = "some smaller views are close variants of it"
+
+
 def plain_result(sub: SubIssueReport) -> str:
     """The one-sentence result for the simple view. A call that isn't settled is never stated as settled."""
     result = sub.stance_result
@@ -232,8 +242,12 @@ def plain_result(sub: SubIssueReport) -> str:
             doubt = "whether this is a clear majority or a narrow one"
         else:
             doubt = "whether it is clearly ahead of the others"
-        if sub.contested_count:
-            return f'"{lead}" is the largest view, but {hard} hard to classify, so it isn\'t clear {doubt}.'
+        labels, variants = _reasons(sub)
+        causes = [f"{hard} hard to classify"] if labels and sub.contested_count else []
+        if variants:
+            causes.append(VARIANTS_CAUSE)
+        if causes:
+            return f'"{lead}" is the largest view, but {" and ".join(causes)}, so it isn\'t clear {doubt}.'
         return f'"{lead}" is the largest view, but it isn\'t clear {doubt}.'
     return stance_sentence(result.kind, lead)
 
@@ -246,7 +260,9 @@ def detailed_result(sub: SubIssueReport) -> str:
     if result.robust is False and lead:
         hard = _plural(sub.contested_count or 0, "response was", "responses were")
         outcomes = _join_or([OUTCOME_NAME[k] for k in dict.fromkeys([result.kind, *(result.alt_kinds or [])])])
-        return (f'"{lead}" is the largest view, but {hard} hard to classify. '
+        labels, variants = _reasons(sub)
+        causes = ([f"{hard} hard to classify"] if labels else []) + ([VARIANTS_CAUSE] if variants else [])
+        return (f'"{lead}" is the largest view, but {" and ".join(causes)}. '
                 f"Depending on how they are counted, the result is {outcomes}.")
     return stance_sentence(result.kind, lead)
 
@@ -264,7 +280,16 @@ def _robustness(sub: SubIssueReport) -> str:
                 "whichever way they are counted.")
     alts = " or ".join(KIND_PHRASE[k] for k in (result.alt_kinds or []))
     tail = f" Depending on how they are counted, it could also be {alts}." if alts else ""
-    return f"Not settled: the two passes disagreed on {labels}, and that could change the result.{tail}"
+    by_labels, by_variants = _reasons(sub)
+    causes = []
+    if by_labels:
+        causes.append(f"the two passes disagreed on {labels}")
+    if by_variants:
+        causes.append("some smaller views are close variants of the largest one, and counting them together "
+                      "gives a different result")
+    if by_labels and not by_variants:
+        return f"Not settled: {causes[0]}, and that could change the result.{tail}"
+    return f"Not settled: {'; and '.join(causes)}.{tail}"
 
 
 def _who_shares(point: Any, labels: dict[str, str]) -> str | None:

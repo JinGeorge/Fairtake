@@ -172,10 +172,10 @@ def _enumerate(
     ``fixed_n`` how many of them are counted. Each unit lists its possible
     outcomes: a key (stance or group) to count, ``""`` for counted under a key
     that is not compared (for example ``other``), or ``None`` for not counted.
-    The denominator is recomputed for each combination.
+    The denominator is recomputed for each combination. With no units the
+    single combination is still computed, so a reading whose fixed counts give
+    a different result from ``base`` (the variants reading) is not robust.
     """
-    if not units:
-        return _Robustness(True, [])
     if prod(len(u) for u in units) > 2 ** settings.sens_max_contested:
         return _Robustness(False, [])
     clear, margin = settings.clear_majority_exact, settings.plurality_margin_exact
@@ -239,6 +239,29 @@ def _group_outcomes(version: Version, sub: str, groups: Mapping[str, str | None]
     return out
 
 
+def _variant_roots(stances: Sequence[Stance]) -> dict[str, str]:
+    """Real stance -> the stance it is a close variant of; only stances with a link (v2.4)."""
+    return {s.id: s.variant_of for s in stances
+            if s.variant_of is not None and s.id not in RESERVED_STANCES}
+
+
+def _fold(roots: Mapping[str, str], fixed: Mapping[str, int], units: Sequence[Sequence[str | None]],
+          keys: Sequence[str]) -> tuple[dict[str, int], list[list[str | None]], list[str]]:
+    """The same counts and units with every variant counted under its root stance."""
+    folded: dict[str, int] = {}
+    for k, c in fixed.items():
+        folded[roots.get(k, k)] = folded.get(roots.get(k, k), 0) + c
+    f_units = [sorted({roots.get(o, o) if o else o for o in u}, key=str) for u in units]
+    f_keys = list(dict.fromkeys(roots.get(k, k) for k in keys))
+    return folded, f_units, f_keys
+
+
+def _root_of(roots: Mapping[str, str], result: tuple[Kind, str | None]) -> tuple[Kind, str | None]:
+    """A result with its leader named by root stance, so a variant that leads matches its root."""
+    kind, leader = result
+    return kind, (roots.get(leader, leader) if leader is not None else None)
+
+
 def _robustness(
     sub: str,
     groups: Mapping[str, str | None],
@@ -247,7 +270,14 @@ def _robustness(
     base_group: tuple[Kind, str | None],
     real_stances: Sequence[str],
     settings: PipelineSettings,
-) -> tuple[_Robustness, _Robustness]:
+    roots: Mapping[str, str] | None = None,
+) -> tuple[_Robustness, _Robustness, _Robustness | None]:
+    """Stance-level, group-level and (with variant links) folded stance-level robustness.
+
+    The folded reading recounts every combination with each variant under its
+    root stance (spec §4.7, v2.4): Call 1 may split one answer into a main
+    stance and close variants, and both passes then share that split.
+    """
     fixed_s: dict[str, int] = {}
     fixed_g: dict[str, int] = {}
     n_s = n_g = 0
@@ -272,7 +302,11 @@ def _robustness(
             fixed[only] = fixed.get(only, 0) + 1
     stance_r = _enumerate(fixed_s, n_s, units_s, base_stance, real_stances, settings)
     group_r = _enumerate(fixed_g, n_g, units_g, base_group, ("for", "against"), settings)
-    return stance_r, group_r
+    folded_r = None
+    if roots:
+        f_fixed, f_units, f_keys = _fold(roots, fixed_s, units_s, real_stances)
+        folded_r = _enumerate(f_fixed, n_s, f_units, _root_of(roots, base_stance), f_keys, settings)
+    return stance_r, group_r, folded_r
 
 
 # ---------------------------------------------------------------------------
@@ -325,6 +359,16 @@ def _check_inputs(
     return coded
 
 
+def _folded_differs(roots: Mapping[str, str], real: Mapping[str, int], n: int, settings: PipelineSettings,
+                    base: tuple[Kind, str | None]) -> bool:
+    """Whether the final counts, with each variant under its root, give a different result."""
+    folded: dict[str, int] = {}
+    for s, c in real.items():
+        folded[roots.get(s, s)] = folded.get(roots.get(s, s), 0) + c
+    folded_result = majority_kind(folded, n, settings.clear_majority_exact, settings.plurality_margin_exact)
+    return folded_result != _root_of(roots, base)
+
+
 def _count_sub_issue(
     sub: str,
     stances: Sequence[Stance],
@@ -365,11 +409,21 @@ def _count_sub_issue(
     sides = {"for": totals["for"], "against": totals["against"]}
     group_kind, group_leader = majority_kind(sides, n, clear, margin)
 
+    unsettled_by: list[str] | None = None
     if double_coded:
-        stance_r, group_r = _robustness(
-            sub, groups, versions, (stance_kind, leader), (group_kind, group_leader), list(real), settings
+        roots = _variant_roots(stances)
+        stance_r, group_r, folded_r = _robustness(
+            sub, groups, versions, (stance_kind, leader), (group_kind, group_leader), list(real), settings, roots
         )
-        stance_robust, stance_alts = stance_r.robust, stance_r.alt_kinds
+        stance_robust = stance_r.robust and (folded_r is None or folded_r.robust)
+        stance_alts = _sorted_kinds(set(stance_r.alt_kinds) | set(folded_r.alt_kinds if folded_r else []))
+        if not stance_robust:
+            unsettled_by = []
+            if not stance_r.robust:
+                unsettled_by.append("labels")
+            if folded_r is not None and (stance_r.robust or _folded_differs(roots, real, n, settings,
+                                                                             (stance_kind, leader))):
+                unsettled_by.append("variants")
         group_robust, group_alts = group_r.robust, group_r.alt_kinds
         contested_count: int | None = sum(contested.values())
     else:
@@ -395,7 +449,8 @@ def _count_sub_issue(
         other_count=counts[OTHER],
         contested_count=contested_count,
         stance_result=StanceResult(
-            kind=stance_kind, stance_id=leader, robust=stance_robust, alt_kinds=stance_alts
+            kind=stance_kind, stance_id=leader, robust=stance_robust, alt_kinds=stance_alts,
+            unsettled_by=unsettled_by,
         ),
         group_result=(
             GroupResult(
