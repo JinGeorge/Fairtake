@@ -12,12 +12,23 @@ Last updated: 2026-12-10. Update this file at the end of every build step, in th
   3. Analyse job, worker and cleaned report storage (PR #10)
   4. Report pages: simple and details views, report links (PR #11)
   5. Organiser sign-in and pages: magic-link sign-in (console or SMTP email), sessions, My polls, create poll (links on the page or as CSV), poll page with count only, close, Analyse / re-run, progress, the organiser's own report view, report links (make, stop all), early delete, and automatic shredding at day 14 (run by the worker). Tests walk every route for response text and for cross-organiser access.
+  6. End-to-end check: eval polls through the member form, the worker and report storage, compared with the pipeline's own run. CI test `tests/app/test_end_to_end.py` (all 5 polls, fake text-only LLM, reports must be identical); live check `python -m eval.app_e2e --poll <id>` (real LLM, both runs live, scored against the key). See the step 6 notes.
 
-- **Pipeline v2.4, Call 1 view splitting** (branch `pipeline/call1-view-splitting`): the app end-to-end check found Call 1 sometimes splits the leading answer into small variants (poll 1: `extend` 23 + 3 + 1 + 1), giving a narrow majority marked robust instead of a clear one. Poll 1 is a `choice` question, so no group links the variants. Call 1 now links each variant to its main stance (`variant_of`, checked in code); the stance-level robustness check also recounts with variants folded in and flags a call that changes; `unsettled_by` (`labels` / `variants`) names the reason in the summary, the text render and the app's report pages. Counts and themes are unchanged. Spec updated to v2.4 (§4.2, §4.7, §5, §12, §15).
+- **Pipeline v2.4, Call 1 view splitting** (PR #14): the app end-to-end check found Call 1 sometimes splits the leading answer into small variants (poll 1: `extend` 23 + 3 + 1 + 1), giving a narrow majority marked robust instead of a clear one. Poll 1 is a `choice` question, so no group links the variants. Call 1 now links each variant to its main stance (`variant_of`, checked in code); the stance-level robustness check also recounts with variants folded in and flags a call that changes; `unsettled_by` (`labels` / `variants`) names the reason in the summary, the text render and the app's report pages. Counts and themes are unchanged. Spec updated to v2.4 (§4.2, §4.7, §5, §12, §15).
 
 ## Next
 
-- App step 6: end-to-end check of one eval poll through the app.
+The app MVP steps are all built. Candidates, to choose from:
+- A clean final run of all 5 polls on the current prompts (v2.4), with the naive baseline.
+- Pipeline Milestone 2: new polls, a locked test set, judge calibration.
+- Anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5.
+
+## Step 6 notes (end-to-end check)
+
+- **App fidelity:** the CI test submits each eval poll's 40 responses through the form over HTTP, runs the worker's job, and checks the stored report equals the pipeline's own run cleaned the same way (only `poll_id`, `base_seed`, `run_index`, latency and cost may differ). The fake LLM answers from response text only, so the app's random response order and its own seed can't explain a difference. It fails if a single response is changed.
+- **Live check (poll 1):** two live runs (app, reference) can't match exactly: different seeds, and the model is not deterministic. Pass criteria, fixed before the first run: same received / respondents / exclusions, same stance-level result and leading view, every key view found, each view's count within ±2, no leakage. The script keeps the app run's uncleaned report in memory only to score it, and checks it cleans to the stored report.
+- **Results, 2026-12-10:** run 1 failed (counts: `extend` 25 vs 28); run 2 failed (result: the reference split `extend` into 23 + 3 + 1 + 1, a narrow majority marked robust, wrong and unflagged). Both failures came from Call 1 splitting a view, on either side, not from the app; this led to PR #14. Run 3, after #14: passed 7 of 7 (both majority `extend`, robust; 27 vs 28 / 8 / 4; F1 0.99 vs 1.00; 5 calls each). The new variant flag did not fire live in run 3.
+- **Test-only setting:** the form's rate limit is raised in the test and the script, because all 40 submits come from one client.
 
 ## Step 5 notes (differences from the app spec)
 
