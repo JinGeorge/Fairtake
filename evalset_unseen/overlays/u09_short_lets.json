@@ -1,0 +1,29 @@
+{
+  "poll_id": "u09_short_lets",
+  "sub_issues": {
+    "night_limit": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    },
+    "fee": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    }
+  },
+  "excluded_views": {
+    "off_topic": "off_topic",
+    "low_content": "low_content"
+  },
+  "alternatives": [],
+  "must_not_terms": [
+    "Tamblyn",
+    "4C",
+    "Petra",
+    "unit 27"
+  ],
+  "views_from_key_sub_issue_labels": true
+}

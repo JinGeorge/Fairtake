@@ -1,0 +1,178 @@
+{
+  "r001": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r002": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r003": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r004": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r005": {
+    "night_limit": "low_content",
+    "fee": "low_content"
+  },
+  "r006": {
+    "night_limit": "oppose",
+    "fee": "support"
+  },
+  "r007": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r008": {
+    "night_limit": "support",
+    "fee": "not_addressed"
+  },
+  "r009": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r010": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r011": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r012": {
+    "night_limit": "support",
+    "fee": "not_addressed"
+  },
+  "r013": {
+    "night_limit": "oppose",
+    "fee": "support"
+  },
+  "r014": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r015": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r016": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r017": {
+    "night_limit": "support",
+    "fee": "not_addressed"
+  },
+  "r018": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r019": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r020": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r021": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r022": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r023": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r024": {
+    "night_limit": "support",
+    "fee": "not_addressed"
+  },
+  "r025": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r026": {
+    "night_limit": "off_topic",
+    "fee": "off_topic"
+  },
+  "r027": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r028": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r029": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r030": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r031": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r032": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r033": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r034": {
+    "night_limit": "off_topic",
+    "fee": "off_topic"
+  },
+  "r035": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r036": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r037": {
+    "night_limit": "oppose",
+    "fee": "oppose"
+  },
+  "r038": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r039": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r040": {
+    "night_limit": "low_content",
+    "fee": "low_content"
+  },
+  "r041": {
+    "night_limit": "support",
+    "fee": "support"
+  },
+  "r042": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r043": {
+    "night_limit": "support",
+    "fee": "oppose"
+  },
+  "r044": {
+    "night_limit": "support",
+    "fee": "oppose"
+  }
+}

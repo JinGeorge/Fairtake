@@ -1,0 +1,17 @@
+{
+  "poll_id": "u12_surplus",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "playground": null,
+        "solar": null,
+        "savings": null,
+        "outdoor_gym": null,
+        "refund": null
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

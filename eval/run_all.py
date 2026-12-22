@@ -34,6 +34,7 @@ from typing import Any
 
 from baseline import double_call, single_call, single_call_naive
 from pipeline import run as pipeline_run
+from eval.build_unseen import check_lock, unseen_settings
 from eval.score import score_report
 from pipeline.config import REPO_ROOT, Settings, load_config
 from pipeline.llm import LLMClient, LLMError
@@ -211,6 +212,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--systems", default=DEFAULT_SYSTEMS, help="comma-separated: " + ", ".join(SYSTEMS))
     parser.add_argument("--runs", type=int, default=settings.eval.n_runs)
     parser.add_argument("--polls", default="", help="comma-separated poll ids (default: all dev polls)")
+    parser.add_argument("--unseen", action="store_true", help="use the locked unseen polls (spec §8.6) instead of dev")
     parser.add_argument("--out", default="", help="output folder (default: results/<timestamp>)")
     parser.add_argument("--workers", type=int, default=settings.eval.workers, help="runs at the same time")
     parser.add_argument("--fresh-cache", action="store_true", help="start from an empty LLM cache in the output folder")
@@ -218,6 +220,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.workers < 1:
         parser.error("--workers must be at least 1")
 
+    if args.unseen:
+        check_lock()
+        settings = unseen_settings(settings=settings)
     systems = [s for s in args.systems.split(",") if s]
     unknown = set(systems) - set(SYSTEMS)
     if unknown:

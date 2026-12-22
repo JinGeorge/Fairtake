@@ -24,8 +24,8 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 **The pipeline is frozen** (prompts, rules, thresholds) until the Milestone 2 decision. The five dev polls are now a regression check, not a score to improve, so poll 4 fines stays as recorded.
 
-1. Write the 12 test polls with a different model family, have two separate fresh sessions label every response, then commit and lock them (spec §8.1).
-2. Run once: `python -m eval.run_all --systems pipeline,strong,double --fresh-cache` on the locked polls (about 260 LLM calls), then `python -m eval.decide <scores.json>`. Publish the result either way.
+1. **Done 2026-12-22:** 12 unseen polls (695 responses) written, labelled blind by two separate sessions and locked in `evalset_unseen/`. Both labellers matched the key on all 739 labels. All three were Claude and no person checked them; say so with any result.
+2. Run once: `python -m eval.run_all --unseen --systems pipeline,strong,double --fresh-cache` (about 260 LLM calls), then `python -m eval.decide <scores.json>`. Publish the result either way.
 3. If the rule picks a single or double call, plan the app switch separately.
 
 Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.

@@ -1,0 +1,15 @@
+{
+  "poll_id": "u08_tennis_coach",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "conditional": "conditional"
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

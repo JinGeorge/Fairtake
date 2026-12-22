@@ -435,7 +435,7 @@ The app is out of scope for this spec, but the pipeline's guarantees depend on f
   Poll 5 sits one label away from the 0.60 threshold, so it is the main Milestone 1 test of the robustness flag.
 
 - **Milestone 1** uses all 5 polls as the **dev set**. Because prompts are tuned on them, Milestone 1 results are reported as dev results, not as a held-out score.
-- **Milestone 2** tests the frozen pipeline once on 12 new polls and decides whether to keep it (8.6). It replaces the earlier plan of 10 more dev polls and 5 test polls: more dev polls would mean more tuning on polls we wrote ourselves. About 750 responses, on topics not used in the dev set:
+- **Milestone 2** tests the frozen pipeline once on 12 new polls and decides whether to keep it (8.6). It replaces the earlier plan of 10 more dev polls and 5 test polls: more dev polls would mean more tuning on polls we wrote ourselves. 695 responses (`evalset_unseen/plan.json`), on topics not used in the dev set:
 
 | Type | Polls |
 |---|---|
@@ -453,7 +453,9 @@ The app is out of scope for this spec, but the pipeline's guarantees depend on f
     - all three differ: the response is rewritten and labelled again before locking.
 
     How often each labeller agrees with the key is reported. **Limit:** no person checks the labels, so a misreading that the writer and labellers share would go unnoticed. Published results must say so.
-  - **Locking:** polls, keys and overlays go in a new folder and are committed before any system runs on them. After that nothing in them changes. The loader and scorer rules above apply to this folder too. `evalset/` stays untouched.
+
+    **Outcome (2026-12-22):** both labellers agreed with the key on all 739 labels (695 responses, one poll with two parts), so no reading was added. The writer and both labellers were the same model, `claude-opus-5-6`, in separate sessions; the session logs show that none of them opened Fairtake's files, and that the labellers did not open the answers. Full agreement means the key is clean, and also that the responses are clearer than real ones may be. A labeller is given the list of views; a system has to work the views out itself, so the test is harder than this agreement suggests.
+  - **Locking:** polls, keys and overlays go in `evalset_unseen/` (`LOCK.json` holds their digests, checked by a test and before every run) and are committed before any system runs on them. After that nothing in them changes. The loader and scorer rules above apply to this folder too. `evalset/` stays untouched.
 
 ### 8.2 Stance matching (`eval/match.py`)
 

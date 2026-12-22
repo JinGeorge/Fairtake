@@ -1,0 +1,647 @@
+{
+  "poll_id": "u11_long_shifts",
+  "question": "The depot is considering four ten-hour shifts a week in place of five eight-hour shifts, for the same pay. What do you think?",
+  "n_responses": 160,
+  "responses": [
+    {
+      "id": "r001",
+      "text": "Who covers when somebody's off sick? One person missing on a ten is a much bigger hole. We're short enough already."
+    },
+    {
+      "id": "r002",
+      "text": "Would want the overtime rate guaranteed in writing before I'd say yes to anything"
+    },
+    {
+      "id": "r003",
+      "text": "tens are fine, you're there anyway, might aswell crack on"
+    },
+    {
+      "id": "r004",
+      "text": "Been on 4x10 at a cold store before this. Best shift pattern I ever worked, I slept better and I saw more of my family. Would love it here."
+    },
+    {
+      "id": "r005",
+      "text": "I need to know how bank holidays are going to work. Get that written down and I'm happy to go along with it."
+    },
+    {
+      "id": "r006",
+      "text": "Hate the idea"
+    },
+    {
+      "id": "r007",
+      "text": "Keep it at five eights."
+    },
+    {
+      "id": "r008",
+      "text": "Count me as a supporter."
+    },
+    {
+      "id": "r009",
+      "text": "Yep"
+    },
+    {
+      "id": "r010",
+      "text": "Bus stops running at half six. How am I meant to get home?"
+    },
+    {
+      "id": "r011",
+      "text": "The late runs always go past the eight hours as it is and we get funny looks for claiming the overtime. At least this would match the job we actually do."
+    },
+    {
+      "id": "r012",
+      "text": "Don't agree with this one."
+    },
+    {
+      "id": "r013",
+      "text": "Give me the four days. Nobody ever lay on their deathbed wishing they'd come to the depot more often."
+    },
+    {
+      "id": "r014",
+      "text": "Put me on it tomorrow if you can"
+    },
+    {
+      "id": "r015",
+      "text": "Can't come soon enough for me, I'm burnt out on the five days. By Friday I'm making mistakes on the paperwork that I'd never make on a Monday."
+    },
+    {
+      "id": "r016",
+      "text": "In favor"
+    },
+    {
+      "id": "r017",
+      "text": "The world won't end if we're here till six. I'm voting for the free day."
+    },
+    {
+      "id": "r018",
+      "text": "I don't sleep well and I need the wind-down time in the evening. Going home, straight to bed and back again would finish me off"
+    },
+    {
+      "id": "r019",
+      "text": "Accidents happen when people are tired. The last two hours would be the dangerous ones and I don't want to be the one under the forklift."
+    },
+    {
+      "id": "r020",
+      "text": "Would help me massively with childcare, nursery is £62 a day"
+    },
+    {
+      "id": "r021",
+      "text": "It'll start as four tens and end up as five tens, you watch."
+    },
+    {
+      "id": "r022",
+      "text": "go on then"
+    },
+    {
+      "id": "r023",
+      "text": "Yes, I'd like this. I look after my dad and a weekday free would mean I could take him to the hospital without using up my holiday."
+    },
+    {
+      "id": "r024",
+      "text": "Great shout from management for once!!"
+    },
+    {
+      "id": "r025",
+      "text": "Not sure how my back will feel by hour nine, but I'd put up with that for a Friday off every week."
+    },
+    {
+      "id": "r026",
+      "text": "Longer days, shorter week, happy Yusuf."
+    },
+    {
+      "id": "r027",
+      "text": "No thanks. Ten hours on concrete floors is too much at my age."
+    },
+    {
+      "id": "r028",
+      "text": "I'm for it, my wife's for it, the dog's for it"
+    },
+    {
+      "id": "r029",
+      "text": "Suppose I could live with it if the finish time was no later than five. So a seven o'clock start. Otherwise my lift goes without me."
+    },
+    {
+      "id": "r030",
+      "text": "Makes a lot of sense for drivers. An eight-hour shift isn't long enough for the northern route and you end up rushing the last drops."
+    },
+    {
+      "id": "r031",
+      "text": "My little one's in bed by seven. I'd go four days a week without seeing her awake, and no day off makes up for that."
+    },
+    {
+      "id": "r032",
+      "text": "Could we keep eight-hour shifts but do six on, three off? My cousin's place does it that way, and you get a proper rest without the long days. He was dubious at first because his days off move round the week, but he says you soon stop noticing. The place never shuts either, which I'd have thought the managers would like."
+    },
+    {
+      "id": "r033",
+      "text": "Sign me up"
+    },
+    {
+      "id": "r034",
+      "text": "I go to evening prayers and I'd miss them four nights out of seven. I'd prefer to stay as we are."
+    },
+    {
+      "id": "r035",
+      "text": "I'd be eating my tea at nine at night. Not interested."
+    },
+    {
+      "id": "r036",
+      "text": "It's a yes, I've already told my mother-in-law I'm busy on the day off."
+    },
+    {
+      "id": "r037",
+      "text": "I tried it at another place and lasted three months. By the end of each shift I was like a zombie and I snapped at everyone at home."
+    },
+    {
+      "id": "r038",
+      "text": "Do it. More time at the allotment, less time looking at pallets"
+    },
+    {
+      "id": "r039",
+      "text": "My ex has the kids Thursday to Sunday and I've got them the rest. A shorter week would mean I actually get a day to do the washing and see the dentist."
+    },
+    {
+      "id": "r040",
+      "text": "Fixed day off = yes. Rotating = no."
+    },
+    {
+      "id": "r041",
+      "text": "I'm a single parent. After-school club shuts at 5.45 and they charge by the minute after that."
+    },
+    {
+      "id": "r042",
+      "text": "Best idea we've heard since they fixed the canteen toaster."
+    },
+    {
+      "id": "r043",
+      "text": "I'd rather have five shorter days. It keeps me in a rhythm."
+    },
+    {
+      "id": "r044",
+      "text": "Please do this."
+    },
+    {
+      "id": "r045",
+      "text": "I'd prefer four nines and a short Friday morning. That gives everybody the afternoon and no one's dead on their feet."
+    },
+    {
+      "id": "r046",
+      "text": "Nah ta"
+    },
+    {
+      "id": "r047",
+      "text": "My partner works weekends, so we basically communicate by fridge magnet. If I had a day in the week we could have lunch like normal people."
+    },
+    {
+      "id": "r048",
+      "text": "I've got diabetes and I manage it with a routine that took me years to get right. Ten-hour days would throw all of that out."
+    },
+    {
+      "id": "r049",
+      "text": "Would mess up my second job in the evenings, I can't afford to lose it. no"
+    },
+    {
+      "id": "r050",
+      "text": "Not in the winter. April to October I'd be all for it"
+    },
+    {
+      "id": "r051",
+      "text": "its a no from me"
+    },
+    {
+      "id": "r052",
+      "text": "love it"
+    },
+    {
+      "id": "r053",
+      "text": "Four on three off is how my brother's firm does it and he never shuts up about how good it is. I want to see for myself."
+    },
+    {
+      "id": "r054",
+      "text": "Mm, I think so, yes. I'm not one to jump at change but this one sounds like it's in our favour."
+    },
+    {
+      "id": "r055",
+      "text": "An extra day off sounds lovely until you realise you'll spend it asleep."
+    },
+    {
+      "id": "r056",
+      "text": "As a night worker I spend my first day off just turning back into a human being. With three I'd have two left over to enjoy. So I'm very much for it."
+    },
+    {
+      "id": "r057",
+      "text": "Cutting out one day's bus fares, two buses each way, adds up over a year. Yes from me"
+    },
+    {
+      "id": "r058",
+      "text": "Sort out the heating in Bay 3 and I'll do your ten hours. Not before."
+    },
+    {
+      "id": "r059",
+      "text": "I understand why the young ones like it, and good luck to them. I'm 59 with two bad knees and I'd have to vote against it."
+    },
+    {
+      "id": "r060",
+      "text": "I'd miss my evening darts, but the rest of the deal is too good to say no to."
+    },
+    {
+      "id": "r061",
+      "text": "Old habits perhaps, but I've done Monday to Friday here for 22 years and I want to finish my time doing the same."
+    },
+    {
+      "id": "r062",
+      "text": "I think it's a decent offer and we should take it before somebody upstairs thinks better of it."
+    },
+    {
+      "id": "r063",
+      "text": "Agree with the proposal."
+    },
+    {
+      "id": "r064",
+      "text": "don't fancy it"
+    },
+    {
+      "id": "r065",
+      "text": "Support it 100%, my missus is expecting in March and an extra day at home would be a godsend"
+    },
+    {
+      "id": "r066",
+      "text": "I get migraines and they're set off by the early alarm. One fewer alarm a week is enough for me to back this."
+    },
+    {
+      "id": "r067",
+      "text": "We lose the best part of an hour every day to handover and getting the trucks warmed up. Doing that four times rather than five is simple common sense."
+    },
+    {
+      "id": "r068",
+      "text": "Not for me, I like my evenings."
+    },
+    {
+      "id": "r069",
+      "text": "I need to be able to get to the bank, the council and the garage when they're open, and I never can. This would sort that out."
+    },
+    {
+      "id": "r070",
+      "text": "It's the same forty hours however you slice it, and I prefer it in bigger slices."
+    },
+    {
+      "id": "r071",
+      "text": "I'd accept it if holiday gets worked out in hours so nobody loses any. At the moment HR can't tell me whether a day's leave would count as eight or ten, and until they can I'm not agreeing.\n\nIt sounds like nitpicking. It isn't, we had the same muddle when they changed the Christmas rota and three of us ended up a day short with nobody willing to own up to it."
+    },
+    {
+      "id": "r072",
+      "text": "Yes. Three days off a week, are you kidding?"
+    },
+    {
+      "id": "r073",
+      "text": "Whoever came up with this deserves a pint"
+    },
+    {
+      "id": "r074",
+      "text": "sorry but no way"
+    },
+    {
+      "id": "r075",
+      "text": "Three days to rest my shoulder instead of two. The physio would be delighted and so would I."
+    },
+    {
+      "id": "r076",
+      "text": "Only if the weekend's shared out fairly, cos I bet it's the agency lot and new starters who end up with every Saturday"
+    },
+    {
+      "id": "r077",
+      "text": "Management get fewer handovers, we get sore feet. I know which side of that bargain I'm on."
+    },
+    {
+      "id": "r078",
+      "text": "Good idea"
+    },
+    {
+      "id": "r079",
+      "text": "My answer is yes, on the condition that anyone who finds it too much can go back to five days without a fuss being made."
+    },
+    {
+      "id": "r080",
+      "text": "no"
+    },
+    {
+      "id": "r081",
+      "text": "OK for the warehouse, but I'd only agree if drivers are capped at eight hours behind the wheel."
+    },
+    {
+      "id": "r082",
+      "text": "Same money, fewer mornings scraping the windscreen. Where's the catch?"
+    },
+    {
+      "id": "r083",
+      "text": "I like it. Long weekends without begging for annual leave."
+    },
+    {
+      "id": "r084",
+      "text": "I'd have more time for my little girl. That's all I need to say about it."
+    },
+    {
+      "id": "r085",
+      "text": "Support. I could finally do the college course I've been putting off, it only runs on Mondays."
+    },
+    {
+      "id": "r086",
+      "text": "It'd be good to get two solid hours on the big jobs at the end of the day when it's gone quiet. In the workshop we're forever packing up half way through a gearbox."
+    },
+    {
+      "id": "r087",
+      "text": "Everything I've read says injuries go up on long shifts. I'm the first aider for our side and I'd rather not test it."
+    },
+    {
+      "id": "r088",
+      "text": "Fine by me"
+    },
+    {
+      "id": "r089",
+      "text": "You'll get the same work done in ten hours as in eight, people will just go slower. Daft."
+    },
+    {
+      "id": "r090",
+      "text": "I run the under-11s on Tuesday and Thursday evenings and I'd have to give it up. I'd be sorry to, there's no one else to do it. It's not only the training. It's the kits, the lifts, ringing round the parents. I get that nobody at the depot owes me my hobby, and I can see some folk need the time off. But the kids play in the evening, and on this pattern I'd still be here stacking when they kick off."
+    },
+    {
+      "id": "r091",
+      "text": "Has the union seen the risk assessment? I'm willing to support this but I want that done and published before we start."
+    },
+    {
+      "id": "r092",
+      "text": "It's a thumbs up from the loading bay."
+    },
+    {
+      "id": "r093",
+      "text": "yes if its the same pay which it says it is so yes"
+    },
+    {
+      "id": "r094",
+      "text": "When I had cancer treatment two years ago I had to use sick days for every appointment, and I felt guilty about each one. With a free day in the week I'd have hardly missed a shift. I'd be glad to see this come in for whoever's next."
+    },
+    {
+      "id": "r095",
+      "text": "Hard on the feet, good for the soul. I'm for."
+    },
+    {
+      "id": "r096",
+      "text": "Absolutely not, winter's coming and we'd be starting in the dark and going home in the dark"
+    },
+    {
+      "id": "r097",
+      "text": "why wouldnt you"
+    },
+    {
+      "id": "r098",
+      "text": "The days off look tempting, I'll give you that. Then I think about hour ten in the middle of July in that tin shed, and I'm out."
+    },
+    {
+      "id": "r099",
+      "text": "There'll be moaning whichever way you go. I'd vote for the four days and I think most of the moaners would come round by the second month."
+    },
+    {
+      "id": "r100",
+      "text": "I'd bite your hand off for this."
+    },
+    {
+      "id": "r101",
+      "text": "Decent."
+    },
+    {
+      "id": "r102",
+      "text": "I'm all for having my Mondays back."
+    },
+    {
+      "id": "r103",
+      "text": "A good move. Might help us recruit too, we've had that vacancy on the forklifts since the summer."
+    },
+    {
+      "id": "r104",
+      "text": "yes from me"
+    },
+    {
+      "id": "r105",
+      "text": "yeah i'd go for that no problem"
+    },
+    {
+      "id": "r106",
+      "text": "Yes as long as its voluntary. dont force the ones who cant do it"
+    },
+    {
+      "id": "r107",
+      "text": "What about a nine-day fortnight? You'd get every other Friday off and the days would only be a bit longer."
+    },
+    {
+      "id": "r108",
+      "text": "We should look at two weeks of earlies followed by two weeks of lates instead. It's the constant swapping about that tires people, more than the length of the day."
+    },
+    {
+      "id": "r109",
+      "text": "try it in one section first, if nobody keels over then fine, roll it out"
+    },
+    {
+      "id": "r110",
+      "text": "My shift is mostly sitting on the gate, so ten hours or eight hours makes little odds. The spare day is what counts."
+    },
+    {
+      "id": "r111",
+      "text": "👍👍"
+    },
+    {
+      "id": "r112",
+      "text": "absolutley yes"
+    },
+    {
+      "id": "r113",
+      "text": "I'd go for it provided parents can start later. I can't get to the depot for 6."
+    },
+    {
+      "id": "r114",
+      "text": "I've got a small plastering business on the side. An extra weekday for that would be worth more to me than a pay rise, though don't let that put you off a pay rise."
+    },
+    {
+      "id": "r115",
+      "text": "Suits me. I live alone, I cook once for four days, and then I'm off up the hills."
+    },
+    {
+      "id": "r116",
+      "text": "I can see it being tough in the first few weeks, then you'd get used to it like you do with anything. I'd say go ahead."
+    },
+    {
+      "id": "r117",
+      "text": "Long shifts are how my dad's back went."
+    },
+    {
+      "id": "r118",
+      "text": "I'm pregnant and struggling with eight, so please no."
+    },
+    {
+      "id": "r119",
+      "text": "I've read through the notice twice looking for something to dislike. The start time's a bit early. Apart from that I'm all for it."
+    },
+    {
+      "id": "r120",
+      "text": "I'd be able to visit my son in Leeds properly rather than dashing up and back."
+    },
+    {
+      "id": "r121",
+      "text": "Depends. Are the days off going to be together? If it's three in a row I'm in, if they're scattered about I'm not."
+    },
+    {
+      "id": "r122",
+      "text": "against. my breaks are short enough already"
+    },
+    {
+      "id": "r123",
+      "text": "On balance no. I weighed up the petrol I'd save against how wrecked I'd be, and the petrol lost."
+    },
+    {
+      "id": "r124",
+      "text": "You'd get fewer people pulling a sickie on a Friday, I can tell you that for nothing."
+    },
+    {
+      "id": "r125",
+      "text": "One less day of driving in from Aldermere, that's about 25 quid a week in diesel."
+    },
+    {
+      "id": "r126",
+      "text": "Happy to give up two hours in the evening. I only watch rubbish in them."
+    },
+    {
+      "id": "r127",
+      "text": "Thumbs down."
+    },
+    {
+      "id": "r128",
+      "text": "Yes and the sooner the better."
+    },
+    {
+      "id": "r129",
+      "text": "Run it for three months, then ask us again. I'd agree to that."
+    },
+    {
+      "id": "r130",
+      "text": "Only with a proper second break. Half an hour in ten hours isn't on."
+    },
+    {
+      "id": "r131",
+      "text": "Eight hours lifting is enough for anybody. Whoever thought of this should come down and do ten."
+    },
+    {
+      "id": "r132",
+      "text": "Fishing on a Wednesday with nobody else on the bank. Sold."
+    },
+    {
+      "id": "r133",
+      "text": "Trial it, with an end date that's actually an end date. We were told the one-way system was a trial and that was four years ago. Do it properly and you can have my support."
+    },
+    {
+      "id": "r134",
+      "text": "I'm 23 and I'd do 4 twelves if you let me"
+    },
+    {
+      "id": "r135",
+      "text": "I pick my kids up at 4. Can't do that if I'm here till 6, simple as that."
+    },
+    {
+      "id": "r136",
+      "text": "I'd take it. Nobody I know who's gone onto four days has asked to go back."
+    },
+    {
+      "id": "r137",
+      "text": "Less commuting, less packed lunches, less of Barry's singing. Three wins."
+    },
+    {
+      "id": "r138",
+      "text": "I did wonder about the older lads managing it. I'm one of the older lads, 61 in May, and I've decided I'd rather have the extra day to recover.\n\nWhat does me in at the moment isn't how long I'm here, it's getting up again the next morning. Two days off and I've just about stopped aching when it's time to come back. With three I might even be some use to my wife in the garden."
+    },
+    {
+      "id": "r139",
+      "text": "sounds alright"
+    },
+    {
+      "id": "r140",
+      "text": "Two extra hours in the freezer section? With my circulation? You must be joking."
+    },
+    {
+      "id": "r141",
+      "text": "I voted for this when it came round in 2019 and I'd do so again."
+    },
+    {
+      "id": "r142",
+      "text": "Four long days suits me better than five middling ones. I'm knackered after eight hours anyway, two more won't kill me."
+    },
+    {
+      "id": "r143",
+      "text": "Bad for drivers. You're supposed to be alert, and I'm not after nine hours, nobody is."
+    },
+    {
+      "id": "r144",
+      "text": "Yes please and thank you"
+    },
+    {
+      "id": "r145",
+      "text": "It'd let us keep the depot open later for collections without hiring anyone. Customers get something and so do we."
+    },
+    {
+      "id": "r146",
+      "text": "Please don't change it, it works"
+    },
+    {
+      "id": "r147",
+      "text": "Same pay for a harder day. I wasn't born yesterday."
+    },
+    {
+      "id": "r148",
+      "text": "all day long mate"
+    },
+    {
+      "id": "r149",
+      "text": "We'd never all be in on the same day. The crew I'm in gets on because we see each other every day, and I'd hate to lose it."
+    },
+    {
+      "id": "r150",
+      "text": "What happens to overtime? At the moment anything past eight hours is time and a half, and I rely on that. Strikes me we'd be giving it away. Against."
+    },
+    {
+      "id": "r151",
+      "text": "We should've done it when the Kelby depot did."
+    },
+    {
+      "id": "r152",
+      "text": "Happy to back it once we've hired the two people we're short of. Doing longer shifts with the current numbers would break us."
+    },
+    {
+      "id": "r153",
+      "text": "My only day off that isn't full of kids' football would be the new one. Yes yes yes"
+    },
+    {
+      "id": "r154",
+      "text": "Nope, leave well alone"
+    },
+    {
+      "id": "r155",
+      "text": "Not in favour."
+    },
+    {
+      "id": "r156",
+      "text": "I'd have to pay a dog walker, he can't be left that long"
+    },
+    {
+      "id": "r157",
+      "text": "Yeah I'm in favour. Traffic at 6am is nothing and by the later finish the rush has gone as well."
+    },
+    {
+      "id": "r158",
+      "text": "On paper I should be against, being the union's awkward squad. But I've asked round my section and people want it, and as it happens so do I."
+    },
+    {
+      "id": "r159",
+      "text": "If I get to choose which day I'm off, yes. If I'm given a random Wednesday, no."
+    },
+    {
+      "id": "r160",
+      "text": "I'm on board, and I suspect the office will save on heating too."
+    }
+  ]
+}
