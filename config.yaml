@@ -17,8 +17,7 @@ llm:
   temperature: null             # gpt-6-luna allows only the default (1); 0 is rejected
   top_p: null                   # null = omit (gpt-6-luna rejects top_p)
   max_output_tokens: 16000      # reasoning tokens count towards this
-  max_output_tokens_by_call:    # lower caps per call, so a runaway answer fails fast instead of after minutes
-    call1_design: 8000          # ~1,000 tokens incl. reasoning at effort low on poll 4; raise it for higher effort
+  max_output_tokens_by_call: {} # optional lower caps, {call: tokens}, so a runaway answer fails fast instead of after minutes
   max_tokens_param: max_completion_tokens  # max_completion_tokens (OpenAI; gpt-6-luna rejects max_tokens) | max_tokens (OpenRouter, NIM and most others)
   structured_output: json_schema # json_schema (OpenAI strict; OpenRouter and NIM accept it) | guided_json (self-hosted vLLM) | prompt
   strict_schema: true           # used by json_schema only
@@ -26,19 +25,15 @@ llm:
     reasoning_effort: low       # gpt-6-luna: none | low | medium | high | xhigh
   prices: {}                    # optional, USD per million tokens: {model: {input: 0.0, output: 0.0}}
   models:                       # one model per call; change any line on its own
-    call1_design: gpt-6-luna    # spec default tier: strong
-    call1b_other: gpt-6-luna    # strong
-    call2a_code: gpt-6-luna     # cheaper
-    call2b_code: gpt-6-luna     # cheaper; a different model here is the pass_b_model ablation
-    call3_write: gpt-6-luna     # strong
-    call4_privacy: gpt-6-luna   # cheaper
-    single_group: gpt-6-luna    # the grouping call of mode: single, and the strong baseline
+    call3_write: gpt-6-luna     # writes the summaries and common ground
+    call4_privacy: gpt-6-luna   # reviews the finished text
+    single_group: gpt-6-luna    # the grouping call of the app's analysis, and the strong baseline
     baseline: gpt-6-luna        # the naive baseline
   # temperature and extra_body apply to every call: a non-reasoning model in any slot
   # (gpt-4o-mini, gpt-4.1) would need temperature 0 and no reasoning_effort.
   # Previous setups, to switch back:
   # - OpenAI gpt-4o-mini / gpt-4.1 (to 2026-12-09): timeout_s 120, temperature 0, extra_body {},
-  #   call1_design cap 4000, call1_design gpt-4.1, every other model gpt-4o-mini.
+  #   every model gpt-4o-mini.
   # - Kimi on OpenRouter: api_key_env OPENROUTER_API_KEY, base_url https://openrouter.ai/api/v1,
   #   timeout_s 300, temperature null, max_output_tokens 16384, max_tokens_param max_tokens,
   #   every model moonshotai/kimi-k3.1-pro, prices {moonshotai/kimi-k3.1-pro: {input: 1.90, output: 9.50}}
@@ -61,27 +56,18 @@ judge:
   model: gpt-6-luna    # same model as `llm` for now; switch to another family before judge results count
 
 # ---------------------------------------------------------------------------
-# Pipeline (spec v2.2, §4)
+# Pipeline (spec §4 and §16)
 # ---------------------------------------------------------------------------
 pipeline:
-  mode: single              # what the app runs. single = one grouping call, then calls 3 and 4 (spec §16);
-                            # full = the two-pass pipeline, which also checks how settled each result is
   min_respondents: 1        # size gate, before and after exclusions. Turned off (1) on 2026-12-10, deferred: an organiser
                             # can fill dummy links to get past any gate (see STATUS.md). The spec default is 5.
   min_words: 1              # shorter responses are excluded as no_content; 1 keeps one-word votes ("Yes, definitely." is a vote)
   max_stances: 8            # per sub-issue, excluding other / not_addressed
-  coding_batch: 200         # responses per coding call
-  other_recode_min: 1       # `other` responses that trigger the second pass
   clear_majority: 0.60      # top share >= this -> majority
   plurality_margin: 0.10    # top - second >= this -> plurality
   min_group: 3              # smaller stances get the definition, not a summary
   leak_ngram: 5             # word overlap that counts as a quote
-  sens_max_contested: 12    # robustness check skips enumeration above 2^this combinations
-  group_mismatch_min: 2     # mismatched members that flag a stance's group type
   shuffle: true
-  double_coding: true
-  validation_retry: true
-  other_second_pass: true
   privacy_review: true
 
 # Deterministic scrubbing in Prepare (§4.1)

@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from pipeline.config import REPO_ROOT
 from pipeline.loader import ForbiddenPathError, list_poll_ids, load_poll, resolve_poll_path
-from schema.report import DesignOutput, GroupResult, PollInput, Stance, SubIssue
+from schema.report import GroupResult, PollInput
 
 KEYS_DIR = REPO_ROOT / "evalset" / "answer_keys"
 
@@ -60,23 +60,3 @@ def test_group_result_serialises_for_as_keyword():
     dumped = g.model_dump()
     assert dumped["for"] == 30 and "for_" not in dumped
     assert GroupResult.model_validate(dumped).for_ == 30
-
-
-def _stance(sid, group=None):
-    return Stance(id=sid, label=sid, group=group, definition=sid)
-
-
-def test_codebook_needs_reserved_stances():
-    with pytest.raises(ValidationError):
-        DesignOutput(
-            sub_issues=[SubIssue(id="main", description="d")],
-            codebook={"main": [_stance("support", "for"), _stance("other")]},
-        )
-
-
-def test_reserved_stance_cannot_have_a_group():
-    with pytest.raises(ValidationError):
-        DesignOutput(
-            sub_issues=[SubIssue(id="main", description="d")],
-            codebook={"main": [_stance("support", "for"), _stance("other", "for"), _stance("not_addressed")]},
-        )

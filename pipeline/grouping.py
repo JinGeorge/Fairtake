@@ -1,9 +1,9 @@
 """Group every response with one LLM call, then count in code (spec §7, §16).
 
-Step 1 of the app's ``single`` mode and the whole of the strong baseline, so
-the app runs exactly what the unseen-poll test measured. The naive baseline
-shares the helpers. The input is prepared as for the full pipeline (scrubbed,
-escaped, wrapped, in seeded shuffled order).
+The first LLM call of the app's analysis and the whole of the strong baseline,
+so the app runs exactly what the unseen-poll test measured. The naive baseline
+shares the helpers. The input is scrubbed, escaped, wrapped and in seeded
+shuffled order.
 
 LLM output is repaired in code where it breaks the "every response exactly
 once" rule; each repair is recorded in ``meta.notes`` by response id or
@@ -29,13 +29,12 @@ from schema.report import (
     RESERVED_STANCES,
     BaselineExclusion,
     BaselineSubIssue,
-    FinalExclusion,
-    FinalLabel,
     Meta,
     PollInput,
     Stance,
     StrongBaselineOutput,
     SubIssue,
+    TriageReason,
 )
 
 CALL = "single_group"
@@ -71,7 +70,7 @@ def clean_id(raw: str, used: set[str], fallback: str) -> str:
 class Placement:
     """Where each kept response landed, after repairs."""
 
-    exclusions: dict[str, FinalExclusion]
+    exclusions: dict[str, TriageReason]
     sub_issues: list[SubIssue]
     theme_ids: dict[str, list[str]]  # sub-issue id -> clean theme ids, in model order
     raw_theme_ids: dict[str, dict[str, str]]  # sub-issue id -> model theme id -> clean id
@@ -84,14 +83,14 @@ def place(prepared: PreparedPoll, exclusions_out: Sequence[BaselineExclusion],
     kept = set(prepared.kept_ids)
     notes: list[str] = []
 
-    exclusions: dict[str, FinalExclusion] = {}
+    exclusions: dict[str, TriageReason] = {}
     for ex in exclusions_out:
         if ex.id not in kept:
             notes.append(f"exclusions: unknown id {ex.id}")
         elif ex.id in exclusions:
             notes.append(f"exclusions: duplicate id {ex.id}")
         else:
-            exclusions[ex.id] = FinalExclusion(reason=ex.reason, status="agreed")
+            exclusions[ex.id] = ex.reason
     coded = [rid for rid in prepared.kept_ids if rid not in exclusions]
 
     used_subs: set[str] = set()
@@ -183,17 +182,14 @@ class Grouped:
 
 def group_and_count(poll: PollInput, prepared: PreparedPoll, settings: Settings, client: LLMClient, usage: Usage,
                     seed: int) -> Grouped:
-    """The one grouping call, its repairs, and the counts and majority calls. One pass, so ``robust`` is null."""
+    """The one grouping call, its repairs, and the counts and majority calls. Read once, so ``robust`` is null."""
     user = user_message(prepared, poll.sub_questions, seed, settings.pipeline.shuffle)
     context = {"n_sub_questions": len(poll.sub_questions) if poll.sub_questions else None}
     out = client.call_json(CALL, system_prompt(settings), user, StrongBaselineOutput, usage, seed=seed, context=context)
     placement = place(prepared, out.exclusions, out.sub_issues)
     codebook = codebook_for(out.sub_issues, placement)
     coded = [rid for rid in prepared.kept_ids if rid not in placement.exclusions]
-    labels = {
-        rid: {sid: FinalLabel(stance=placement.placed[sid][rid], status="agreed") for sid in codebook}
-        for rid in coded
-    }
+    labels = {rid: {sid: placement.placed[sid][rid] for sid in codebook} for rid in coded}
     count = count_poll(
         n_received=prepared.n_received,
         no_content_ids=prepared.no_content_ids,
@@ -202,6 +198,5 @@ def group_and_count(poll: PollInput, prepared: PreparedPoll, settings: Settings,
         codebook=codebook,
         labels=labels,
         settings=settings.pipeline,
-        double_coded=False,
     )
     return Grouped(out, placement, codebook, count)

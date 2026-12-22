@@ -19,15 +19,11 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from pipeline.config import PipelineSettings
 from pipeline.count import CountResult, SubIssueCount
 from pipeline.prepare import SCRUB_TOKENS
-from pipeline.validate import REMOVED
 from pipeline.wording import (
-    contested_exclusions_sentence,
     GROUP_FALLBACK,
-    GROUP_FLAG_SENTENCE,
     group_sentence,
     respondents,
     stance_sentence,
-    unsettled_sentence,
 )
 from schema.report import (
     NOT_ADDRESSED,
@@ -45,6 +41,7 @@ from schema.report import (
 )
 
 _TOKEN = re.compile(r"[a-z0-9]+")
+REMOVED = "[removed]"  # what the two-pass pipeline put in place of redacted text; never allowed in a report
 _FORBIDDEN_MARKERS = tuple(t.lower() for t in (*SCRUB_TOKENS, REMOVED))
 _MIN_NAME_PART = 3
 
@@ -200,9 +197,7 @@ def _sub_issue_report(
                 of_addressed=sub.addressed,
                 x_of_y=f"{count} of {n} {respondents(n)}",
                 kind=sub.theme_kinds[s.id],
-                contested=sub.stance_contested[s.id] if sub.contested_count is not None else None,
-                group_mismatch=sub.group_mismatch.get(s.id, 0),
-                variant_of=s.variant_of,
+                group_mismatch=0,  # a response has no group of its own, only its view's
                 response_ids=list(sub.stance_members[s.id]),
             )
         )
@@ -216,15 +211,12 @@ def _sub_issue_report(
         not_addressed=sub.not_addressed,
         addressed=sub.addressed,
         other_count=sub.other_count,
-        contested_count=sub.contested_count,
-        group_flags=list(sub.group_flags),
         stance_result=sub.stance_result,
         group_result=sub.group_result,
         themes=themes,
         common_ground=_common_ground(points, sub, groups, gate, settings.min_group),
         other_ids=list(sub.stance_members[OTHER]),
         not_addressed_ids=list(sub.stance_members[NOT_ADDRESSED]),
-        contested_ids=list(sub.contested_ids),
         response_groups=dict(sub.response_groups),
     )
     return report, labels
@@ -236,7 +228,6 @@ def headline(
     excluded: Excluded,
     subs: Sequence[SubIssueReport],
     labels: Mapping[str, Mapping[str, str]],
-    contested_exclusions: int | None = None,
 ) -> str:
     """The overall summary, built from counts and checked labels only."""
     n = n_respondents
@@ -251,11 +242,7 @@ def headline(
         result = sub.stance_result
         lead_id = result.stance_id or (sub.themes[0].stance_id if sub.themes else None)
         lead = labels[sub.id].get(lead_id) if lead_id else None
-        if result.robust is False and lead:
-            parts.append(unsettled_sentence(lead, sub.contested_count or 0, result.kind, list(result.alt_kinds or []),
-                                            list(result.unsettled_by or [])))
-        else:
-            parts.append(stance_sentence(result.kind, lead))
+        parts.append(stance_sentence(result.kind, lead))
 
         g = sub.group_result
         if g is not None:
@@ -265,8 +252,6 @@ def headline(
             if g.alternative:
                 counts += f", {g.alternative} proposing a different approach"
             parts.append(f"In total: {counts}. {group_sentence(g.kind, g.group, g.robust)}")
-            if sub.group_flags:
-                parts.append(GROUP_FLAG_SENTENCE)
         if sub.other_count:
             parts.append(f"{sub.other_count} {respondents(sub.other_count)} gave a view that fits none of the groups above.")
         if sub.not_addressed:
@@ -276,8 +261,6 @@ def headline(
             f"{excluded.total} {'response was' if excluded.total == 1 else 'responses were'} not counted "
             "(empty, off-topic or without a position)."
         )
-    if contested_exclusions:
-        parts.append(contested_exclusions_sentence(contested_exclusions))
     return " ".join(parts)
 
 
@@ -354,12 +337,8 @@ def finalize(
         n_received=count.n_received,
         n_respondents=count.n_respondents,
         excluded=count.excluded,
-        contested_exclusions=count.contested_exclusions,
-        ambiguous_count=count.ambiguous_count,
         sub_issues=reports,
-        overall_summary=headline(
-            count.n_respondents, n_invited, count.excluded, reports, labels, count.contested_exclusions
-        ),
+        overall_summary=headline(count.n_respondents, n_invited, count.excluded, reports, labels),
         meta=meta,
     )
 

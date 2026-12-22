@@ -4,9 +4,9 @@ Portfolio project. Repo: https://github.com/JinGeorge/Fairtake
 
 An anonymous feedback tool for groups such as HOAs/strata committees, clubs and workplaces. Members submit free-text views on an issue through single-use links. Only the AI ever sees individual responses; the admin sees only a response count. When the poll closes, an AI pipeline produces a fair report: every view held, with exact "X of Y respondents" counts, a correct majority / no-majority call, and common ground.
 
-**Core idea:** LLM summaries under-represent minority views and misstate splits. Fairtake has the LLM only *read and label* responses (stance coding), twice in independent passes; code does all counting, majority calls, ordering and checking, and flags any majority call that could change with the labels the two passes disagree on. An evaluation harness measures this against a strong single-call baseline.
+**Core idea:** LLM summaries under-represent minority views and misstate splits. Fairtake has the LLM only *read and label* responses (stance coding); code does all counting, majority calls, ordering and checking. An evaluation harness measures this against a strong single-call baseline.
 
-**The pipeline build spec is `Fairtake_pipelinev2.md` (v2.4). It is the source of truth for the pipeline, schema, metrics and layout.** The web app spec is `Fairtake_app.md`. Older drafts (`FAIRTAKE_PIPELINE.md`, `architecture_for_review.md`, `plan_for_review.md`) are historical only; do not build from them.
+**The pipeline build spec is `Fairtake_pipelinev2.md` (v2.5). It is the source of truth for the pipeline, schema, metrics and layout.** The web app spec is `Fairtake_app.md`. Older drafts (`FAIRTAKE_PIPELINE.md`, `architecture_for_review.md`, `plan_for_review.md`) are historical only; do not build from them.
 
 **Current progress is in `STATUS.md`.** Read it first when asked "where are we" or "what's next", instead of re-deriving it from the code. Update it at the end of every build step, in the same commit.
 
@@ -16,7 +16,7 @@ An anonymous feedback tool for groups such as HOAs/strata committees, clubs and 
 3. Shareable report page
 4. Invite/anonymity service: single-use tokens, never linked to responses
 5. Encrypted response storage (Postgres)
-6. AI pipeline: prepare/scrub → design codebook → code responses (two passes) → validate → reconcile → second pass on `other` → count + majority rules + robustness check → write summaries → finalize checks → privacy review → report JSON
+6. AI pipeline: prepare/scrub → group responses by view (one call) → count + majority rules → write summaries → finalize checks → privacy review → report JSON
 7. Evaluation harness
 
 ## Build order

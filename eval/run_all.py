@@ -2,14 +2,14 @@
 
 Usage::
 
-    python -m eval.run_all --fresh-cache          # the results table: pipeline and strong
+    python -m eval.run_all --fresh-cache          # the app's analysis and the strong baseline
     python -m eval.run_all --systems strong --runs 1 --polls poll5_security_cameras
 
 Writes ``results/<timestamp>/``:
 
 - ``<system>/<poll>_run<k>.json``: every report
 - ``<system>/<poll>_run<k>.output.json``: the parsed LLM output behind it (the
-  pipeline's stage trace), synthetic eval data only; never do this with real responses
+  app analysis's trace), synthetic eval data only; never do this with real responses
 - ``scores.json``: per-poll, per-run scores, plus any errors
 - ``summary.md``: mean ± sd per system over polls and runs, then per poll
 - ``run_info.json``: commit, models and settings behind the results
@@ -33,7 +33,6 @@ from statistics import mean, stdev
 from typing import Any
 
 from baseline import double_call, single_call, single_call_naive
-from pipeline import run as pipeline_run
 from pipeline import single as single_mode
 from eval.build_unseen import check_lock, unseen_settings
 from eval.score import score_report
@@ -46,17 +45,15 @@ from schema.report import PollInput, Report
 
 SystemFn = Callable[[PollInput, Settings, LLMClient, int], tuple[Report, Any]]
 SYSTEMS: dict[str, SystemFn] = {
-    "pipeline": pipeline_run.run,
+    "single": single_mode.run,  # what the app runs: the strong baseline's grouping, then calls 3 and 4
     "strong": single_call.run,
     "naive": single_call_naive.run,
     "double": double_call.run,
-    "single": single_mode.run,  # what the app runs: the strong baseline's grouping, then calls 3 and 4
 }
-PIPELINE_CALLS = ("call1_design", "call1b_other", "call2a_code", "call2b_code", "call3_write", "call4_privacy")
-MODEL_SLOTS = {"pipeline": PIPELINE_CALLS, "strong": ("single_group",), "naive": ("baseline",),
-               "double": ("single_group",), "single": ("single_group", "call3_write", "call4_privacy")}
-DEFAULT_SYSTEMS = "pipeline,strong"  # the naive baseline runs only when asked for (spec §7)
-RUN_SEED_STEP = 10  # pass A, pass B and Call 1 use base, base+1, base+2; runs must not overlap
+MODEL_SLOTS = {"single": ("single_group", "call3_write", "call4_privacy"), "strong": ("single_group",),
+               "naive": ("baseline",), "double": ("single_group",)}
+DEFAULT_SYSTEMS = "single,strong"  # the naive baseline runs only when asked for (spec §7)
+RUN_SEED_STEP = 10  # one run uses base, base+5 and base+6 (single), or base and base+5 (double); runs must not overlap
 
 SUMMARY_METRICS = [
     ("stance_macro_f1", "macro-F1"),
@@ -67,10 +64,6 @@ SUMMARY_METRICS = [
     ("majority_calls_acceptable", "calls acceptable"),
     ("wrong_unflagged", "wrong & unflagged"),
     ("flag_rate", "flag rate"),
-    ("accuracy_agreed", "accuracy, agreed labels"),
-    ("accuracy_contested", "accuracy, contested labels"),
-    ("pass_agreement", "pass agreement"),
-    ("exclusion_agreement", "exclusion agreement"),
     ("group_type_accuracy", "group type acc."),
     ("response_group_accuracy", "response group acc."),
     ("exclusion_precision", "excl. precision"),

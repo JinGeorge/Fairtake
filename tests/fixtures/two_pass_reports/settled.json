@@ -1,0 +1,257 @@
+{
+ "stored": {
+  "poll_id": "poll3_pet_policy",
+  "question": "We are updating the by-laws on pets. Should pets be allowed freely, allowed with restrictions, or banned? Tell us what you think.",
+  "status": "ok",
+  "n_invited": null,
+  "n_received": 40,
+  "n_respondents": 40,
+  "excluded": {
+   "no_content": 0,
+   "off_topic": 0,
+   "low_content": 0,
+   "no_position": 0
+  },
+  "contested_exclusions": 0,
+  "ambiguous_count": 0,
+  "sub_issues": [
+   {
+    "id": "main",
+    "description": "Whether pets should be allowed freely, allowed with restrictions, or banned.",
+    "question_type": "choice",
+    "not_addressed": 0,
+    "addressed": 40,
+    "other_count": 0,
+    "contested_count": 2,
+    "group_flags": [],
+    "stance_result": {
+     "kind": "majority",
+     "stance_id": "allow_freely",
+     "robust": true,
+     "alt_kinds": [],
+     "unsettled_by": null
+    },
+    "group_result": null,
+    "themes": [
+     {
+      "stance_id": "allow_freely",
+      "label": "Allow freely",
+      "group": null,
+      "summary": "Members say pets are part of home and family life, and can support companionship, wellbeing, community, and housing appeal. Some also argue that responsible owners should not be penalized for others’ conduct, and that existing rules can address problems such as barking.",
+      "count": 28,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "28 of 40 respondents",
+      "kind": "majority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "allow_with_restrictions",
+      "label": "Allow with restrictions",
+      "group": null,
+      "summary": "Members support pets being permitted while proposing measures such as registration, limits on numbers or size, supervision in shared areas, and responsibility for damage or mess. Some point to nuisance concerns, including persistent barking, as a reason for rules or case-by-case responses.",
+      "count": 10,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "10 of 40 respondents",
+      "kind": "minority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "ban_pets",
+      "label": "Ban pets",
+      "group": null,
+      "summary": "Supports prohibiting pets in the building.",
+      "count": 2,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "2 of 40 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     }
+    ],
+    "common_ground": [
+     {
+      "point": "Pets should be allowed in the building, though respondents differ on whether additional restrictions are needed.",
+      "n_respondents": 4,
+      "groups": [],
+      "stance_ids": [
+       "allow_freely",
+       "allow_with_restrictions"
+      ]
+     },
+     {
+      "point": "Barking and other nuisance issues in shared living need to be addressed.",
+      "n_respondents": 4,
+      "groups": [],
+      "stance_ids": [
+       "allow_freely",
+       "allow_with_restrictions"
+      ]
+     }
+    ]
+   }
+  ],
+  "overall_summary": "Allow freely: 28 of 40; Allow with restrictions: 10 of 40; Ban pets: 2 of 40. A clear majority favours \"Allow freely\".",
+  "meta": {
+   "run_index": 1,
+   "mode": null,
+   "llm_calls": 5,
+   "models": {
+    "call1_design": "gpt-6-luna",
+    "call2a_code": "gpt-6-luna",
+    "call2b_code": "gpt-6-luna",
+    "call3_write": "gpt-6-luna",
+    "call4_privacy": "gpt-6-luna"
+   },
+   "base_seed": 4724688515105835820,
+   "cost_usd": null,
+   "latency_s": 25.762,
+   "pass_agreement": 0.95,
+   "group_agreement": 1.0,
+   "exclusion_agreement": 1.0,
+   "call1_exclusion_agreement": 1.0,
+   "other_rate_before": 0.0,
+   "other_rate_after": 0.0,
+   "redactions": {
+    "abuse": 0,
+    "identifying": 0,
+    "injection": 0
+   },
+   "leak_replacements": [],
+   "privacy_replacements": []
+  }
+ },
+ "simple": {
+  "question": "We are updating the by-laws on pets. Should pets be allowed freely, allowed with restrictions, or banned? Tell us what you think.",
+  "respondents_line": "40 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": null,
+    "result": "A clear majority favours \"Allow freely\".",
+    "bars": [
+     {
+      "label": "Allow freely",
+      "x_of_y": "28 of 40 respondents",
+      "percent": 70,
+      "reason": "Members say pets are part of home and family life, and can support companionship, wellbeing, community, and housing appeal."
+     },
+     {
+      "label": "Allow with restrictions",
+      "x_of_y": "10 of 40 respondents",
+      "percent": 25,
+      "reason": "Members support pets being permitted while proposing measures such as registration, limits on numbers or size, supervision in shared areas, and responsibility for damage or mess."
+     },
+     {
+      "label": "Ban pets",
+      "x_of_y": "2 of 40 respondents",
+      "percent": 5,
+      "reason": "Supports prohibiting pets in the building."
+     }
+    ],
+    "other_line": null,
+    "not_addressed_line": null,
+    "shared": [
+     {
+      "point": "Pets should be allowed in the building, though respondents differ on whether additional restrictions are needed.",
+      "who": "4 respondents holding different views: Allow freely; Allow with restrictions"
+     },
+     {
+      "point": "Barking and other nuisance issues in shared living need to be addressed.",
+      "who": "4 respondents holding different views: Allow freely; Allow with restrictions"
+     }
+    ]
+   }
+  ],
+  "not_counted_line": null,
+  "certainty_line": null,
+  "run_line": null
+ },
+ "details": {
+  "question": "We are updating the by-laws on pets. Should pets be allowed freely, allowed with restrictions, or banned? Tell us what you think.",
+  "respondents_line": "40 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": "Whether pets should be allowed freely, allowed with restrictions, or banned.",
+    "addressed_line": "40 of 40 respondents addressed this.",
+    "result": "A clear majority favours \"Allow freely\".",
+    "result_kind": "a clear majority",
+    "robustness": "Settled: the two passes disagreed on 2 responses, and the result is the same whichever way they are counted.",
+    "show_contested": true,
+    "rows": [
+     {
+      "label": "Allow freely",
+      "side": "",
+      "count": 28,
+      "of_total": "28 of 40 (70%)",
+      "of_addressed": null,
+      "kind": "majority",
+      "contested": 1
+     },
+     {
+      "label": "Allow with restrictions",
+      "side": "",
+      "count": 10,
+      "of_total": "10 of 40 (25%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 1
+     },
+     {
+      "label": "Ban pets",
+      "side": "",
+      "count": 2,
+      "of_total": "2 of 40 (5%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 0
+     }
+    ],
+    "sides": null,
+    "other_line": null
+   }
+  ],
+  "excluded": [],
+  "excluded_total": 0,
+  "contested_exclusions_line": null,
+  "redactions": [],
+  "leak_replacements": 0,
+  "privacy_replacements": 0,
+  "terms": [
+   {
+    "term": "Clear majority",
+    "meaning": "one view is held by at least 60% of respondents"
+   },
+   {
+    "term": "Narrow majority",
+    "meaning": "one view is held by more than 50% but less than 60%"
+   },
+   {
+    "term": "Largest view",
+    "meaning": "no majority, but one view leads the next by at least 10 points"
+   },
+   {
+    "term": "No clear majority",
+    "meaning": "none of the above"
+   },
+   {
+    "term": "Of all respondents / of those who addressed it",
+    "meaning": "the first counts everyone who gave a usable response; the second only those who said something about this part of the question"
+   }
+  ],
+  "how_made": "An AI read each response and labelled which view it holds, twice, in two independent passes. Code, not the AI, did all the counting, the majority calls and the check on labels the two passes disagreed on. Nobody, including the organiser, saw individual responses.",
+  "run_line": null,
+  "rerun_reason": null
+ },
+ "text": "Report: poll3_pet_policy\n\nAllow freely: 28 of 40; Allow with restrictions: 10 of 40; Ban pets: 2 of 40. A clear majority favours \"Allow freely\".\n\nWhether pets should be allowed freely, allowed with restrictions, or banned.\nResult: a clear majority\n- Allow freely: 28 of 40 respondents\n  Members say pets are part of home and family life, and can support companionship, wellbeing, community, and housing appeal. Some also argue that responsible owners should not be penalized for others’ conduct, and that existing rules can address problems such as barking.\n- Allow with restrictions: 10 of 40 respondents\n  Members support pets being permitted while proposing measures such as registration, limits on numbers or size, supervision in shared areas, and responsibility for damage or mess. Some point to nuisance concerns, including persistent barking, as a reason for rules or case-by-case responses.\n- Ban pets: 2 of 40 respondents\n  Supports prohibiting pets in the building.\nCommon ground:\n- Pets should be allowed in the building, though respondents differ on whether additional restrictions are needed.\n- Barking and other nuisance issues in shared living need to be addressed.\n"
+}

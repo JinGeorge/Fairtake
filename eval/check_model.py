@@ -11,7 +11,7 @@ Checks, in order (each stops the script if it fails):
 1. the model exists for this API key;
 2. a tiny structured call through ``LLMClient.call_json`` (strict JSON schema, seed,
    the configured max-tokens parameter);
-3. with ``--poll``: the pipeline's real Call 1 (design) on that eval poll, to see a
+3. with ``--poll``: the app's real grouping call on that eval poll, to see a
    realistic call's tokens and latency against the output cap.
 Prints no respondent text and no API key.
 """
@@ -24,14 +24,14 @@ import time
 
 from pydantic import BaseModel
 
-from pipeline import call1_design
 from pipeline.config import load_config
+from pipeline.grouping import group_and_count
 from pipeline.llm import LLMClient, LLMError, Usage, api_key
 from pipeline.loader import load_poll
 from pipeline.prepare import prepare
 
 DEFAULT_MODEL = "gpt-6-luna"
-SLOT = "call1_design"  # the model slot the checks run under; every slot gets the same model here
+SLOT = "single_group"  # the model slot the checks run under; every slot gets the same model here
 
 
 class Legs(BaseModel):
@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reasoning-effort", default="", help="sent as reasoning_effort if given (none, low, medium, high)")
     parser.add_argument("--max-output-tokens", type=int, default=8000, help="output cap for these calls (default 8000)")
     parser.add_argument("--timeout", type=float, default=300, help="seconds per request (default 300)")
-    parser.add_argument("--poll", default="", help="also run the pipeline's Call 1 on this eval poll")
+    parser.add_argument("--poll", default="", help="also run the grouping call on this eval poll")
     args = parser.parse_args(argv)
 
     settings, llm = _settings(args)
@@ -109,26 +109,24 @@ def main(argv: list[str] | None = None) -> int:
     if out.legs != 4:
         print(f"WARN tiny structured call answered {out.legs} legs; expected 4")
 
-    # 3. Optional: the pipeline's real Call 1 on an eval poll.
+    # 3. Optional: the app's real grouping call on an eval poll.
     if args.poll:
         poll = load_poll(args.poll, settings)
         prepared = prepare(poll, settings.pipeline, settings.scrub)
         if prepared.status != "ok":
-            print(f"FAIL Call 1: poll {args.poll} did not pass prepare ({prepared.status})")
+            print(f"FAIL grouping call: poll {args.poll} did not pass prepare ({prepared.status})")
             return 1
         start = time.perf_counter()
         try:
-            design = call1_design.run(client, usage, settings.model_copy(update={"llm": llm}),
-                                      question=poll.question, sub_questions=poll.sub_questions,
-                                      order=list(prepared.kept_ids), texts=prepared.scrubbed, seed=123)
+            grouped = group_and_count(poll, prepared, settings.model_copy(update={"llm": llm}), client, usage, seed=123)
         except LLMError as err:
             cause = err.__cause__
             detail = f" ({getattr(cause, 'message', cause)})" if cause else ""
-            print(f"FAIL Call 1 on {args.poll}: {err}{detail}")
+            print(f"FAIL grouping call on {args.poll}: {err}{detail}")
             return 1
-        _report(f"Call 1 on {args.poll}", usage, time.perf_counter() - start)
-        for sub in design.sub_issues:
-            stances = [s.id for s in design.codebook[sub.id]]
+        _report(f"grouping call on {args.poll}", usage, time.perf_counter() - start)
+        for sub in grouped.placement.sub_issues:
+            stances = [s.id for s in grouped.codebook[sub.id]]
             print(f"     sub-issue {sub.id} ({sub.question_type}): {len(stances)} stances: {', '.join(stances)}")
 
     print("All checks passed.")

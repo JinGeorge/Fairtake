@@ -8,9 +8,9 @@ Members submit free-text views on an issue through single-use links. Only the AI
 
 LLM summaries tend to under-represent minority views and misstate close splits. In Fairtake the LLM only **reads and labels**: it proposes a codebook of stances, then sorts every response into one of them. **Code does the rest**: it counts, applies fixed majority rules, orders the views, and blocks quoted text from reaching the report. A final AI review looks for identifying details.
 
-The first version read every response in two independent passes and flagged results the passes disagreed on. On 12 unseen polls that extra work was not shown to be needed, so by a rule fixed in advance the app switched to one reading. The two-pass pipeline is still in the code (`pipeline.mode: full` in `config.yaml`).
+The first version read every response in two independent passes and flagged results the passes disagreed on. On 12 unseen polls that extra work was not shown to be needed, so by a rule fixed in advance the app switched to one reading. A second check on polls by another writer agreed, and the two-pass pipeline was removed. Reports it made still display.
 
-An evaluation harness compares the versions with the same counting code. The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.4). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
+An evaluation harness compares the versions with the same counting code. The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.5). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
 
 ## Components
 

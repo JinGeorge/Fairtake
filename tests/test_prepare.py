@@ -2,7 +2,7 @@ import pytest
 
 from pipeline.config import load_config
 from pipeline.prepare import escape, prepare, scrub, word_count, wrap
-from pipeline.seeds import base_seed_for, call_seeds, shuffled
+from pipeline.seeds import base_seed_for, shuffled
 from schema.report import PollInput
 
 CFG = load_config()
@@ -91,11 +91,10 @@ def test_seed_is_stable_and_orders_differ():
     seed = base_seed_for("poll5_security_cameras")
     assert seed == base_seed_for("poll5_security_cameras")
     assert seed != base_seed_for("poll4_parking_rules")
-    seeds = call_seeds(seed)
     ids = [f"r{i:02d}" for i in range(1, 41)]
-    a, b = shuffled(ids, seeds["pass_a"]), shuffled(ids, seeds["pass_b"])
+    a, b = shuffled(ids, seed), shuffled(ids, seed + 1)
     assert sorted(a) == ids and a != b
-    assert a == shuffled(ids, seeds["pass_a"])
+    assert a == shuffled(ids, seed)
 
 
 @pytest.mark.parametrize("poll_id", ["poll5_security_cameras"])

@@ -1,60 +1,94 @@
-"""The app's default analysis (spec §16): group with one call, write, review.
+"""The analysis the app runs (spec §16): group with one call, write, review.
 
 1. ``pipeline.grouping``: one LLM call groups the responses, exactly as in the
    unseen-poll test; code counts and makes the majority calls.
-2. Call 3 writes the summaries and the common ground.
+2. Call 3 writes the summaries and the common ground, with one regeneration if
+   anything leaks.
 3. Call 4 reviews the finished text for identifying details.
 
 Three calls, or four when leaked wording has to be rewritten. Each response is
 read once, so there is no check on how settled a result is: ``robust`` is null.
-``run_analysis`` picks this or the full pipeline from ``pipeline.mode``.
 
-As for the full pipeline, the trace is for synthetic eval data only.
+The returned trace holds each call's parsed output. It is for error analysis on
+synthetic eval data only and must never be persisted for real polls.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
+from pipeline import call3_write, call4_privacy
 from pipeline.config import Settings
-from pipeline.finalize import too_few_report
+from pipeline.finalize import LeakChecker, find_leaks, finalize, too_few_report, user_visible_strings
 from pipeline.grouping import group_and_count, response_texts
 from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import prepare
-from pipeline.run import PipelineResult, run_pipeline, write_and_review
-from pipeline.seeds import base_seed_for, call_seeds
-from schema.report import Excluded, Meta, PollInput
+from pipeline.seeds import base_seed_for
+from schema.report import Excluded, Meta, PollInput, Report
+
+# Added to the base seed, and unchanged since the unseen-poll tests, so their cached answers can be replayed.
+WRITE_SEED_OFFSET = 5
+PRIVACY_SEED_OFFSET = 6
 
 
-def run_single(poll: PollInput, settings: Settings, client: LLMClient,
-               base_seed: int | None = None) -> PipelineResult:
-    seed = base_seed if base_seed is not None else base_seed_for(poll.poll_id)
-    meta = Meta(mode="single", base_seed=seed)
-    prepared = prepare(poll, settings.pipeline, settings.scrub)
-    if prepared.status != "ok":
-        return PipelineResult(too_few_report(poll.poll_id, prepared.n_received, prepared.n_received, Excluded(),
-                                             poll.n_invited, meta, question=poll.question))
-    usage = Usage()
-    g = group_and_count(poll, prepared, settings, client, usage, call_seeds(seed)["pass_a"])
-    trace: dict[str, Any] = {"group": g.output.model_dump(mode="json")}
-    meta.notes = list(g.placement.notes)
-    final_args = dict(
-        poll_id=poll.poll_id, question=poll.question, count=g.count, sub_issues=g.placement.sub_issues,
-        codebook=g.codebook, response_texts=response_texts(prepared), roster_names=prepared.roster_names,
-        n_invited=poll.n_invited, settings=settings.pipeline, meta=meta,
-    )
-    report = write_and_review(client, usage, trace, final_args, texts=prepared.scrubbed, withheld=(), seed=seed)
-    return PipelineResult(report, trace)
+@dataclass
+class PipelineResult:
+    report: Report
+    trace: dict[str, Any] = field(default_factory=dict)
 
 
 def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
                  base_seed: int | None = None) -> PipelineResult:
-    """What the app runs, chosen by ``pipeline.mode``."""
-    run = run_single if settings.pipeline.mode == "single" else run_pipeline
-    return run(poll, settings, client, base_seed)
+    p = settings.pipeline
+    seed = base_seed if base_seed is not None else base_seed_for(poll.poll_id)
+    meta = Meta(mode="single", base_seed=seed)
+    prepared = prepare(poll, p, settings.scrub)
+    if prepared.status != "ok":
+        return PipelineResult(too_few_report(poll.poll_id, prepared.n_received, prepared.n_received, Excluded(),
+                                             poll.n_invited, meta, question=poll.question))
+    usage = Usage()
+    g = group_and_count(poll, prepared, settings, client, usage, seed)
+    trace: dict[str, Any] = {"group": g.output.model_dump(mode="json")}
+    meta.notes = list(g.placement.notes)
+    all_texts = response_texts(prepared)
+    final_args = dict(
+        poll_id=poll.poll_id, question=poll.question, count=g.count, sub_issues=g.placement.sub_issues,
+        codebook=g.codebook, response_texts=all_texts, roster_names=prepared.roster_names,
+        n_invited=poll.n_invited, settings=p, meta=meta,
+    )
+
+    if g.count.status != "ok":
+        report = finalize(written=None, **final_args)
+    else:
+        # Call 3: write, with one regeneration if anything leaks
+        write_args = dict(question=poll.question, sub_issues=g.placement.sub_issues, codebook=g.codebook,
+                          count=g.count, texts=prepared.scrubbed, seed=seed + WRITE_SEED_OFFSET)
+        written = call3_write.run(client, usage, **write_args)
+        leaks = find_leaks(written, LeakChecker(all_texts, poll.question, prepared.roster_names, p.leak_ngram))
+        if leaks:
+            trace["write_first"] = written.model_dump(mode="json")
+            written = call3_write.run(client, usage, offending=leaks, **write_args)
+        trace["write"] = written.model_dump(mode="json")
+        report = finalize(written=written, **final_args)
+
+        # Call 4: privacy review of the report text only
+        if p.privacy_review:
+            flagged = call4_privacy.run(client, usage, strings=user_visible_strings(report),
+                                        seed=seed + PRIVACY_SEED_OFFSET)
+            trace["privacy_flagged"] = flagged
+            if flagged:
+                report = finalize(written=written, privacy_flagged=flagged, **final_args)
+
+    report.meta.llm_calls = usage.n_calls
+    report.meta.models = usage.models
+    report.meta.cost_usd = usage.cost_usd
+    report.meta.latency_s = usage.latency_s
+    trace["calls"] = [c.__dict__ for c in usage.calls]
+    return PipelineResult(report, trace)
 
 
 def run(poll: PollInput, settings: Settings, client: LLMClient, base_seed: int | None = None):
     """Same shape as the baselines' ``run``, for ``eval.run_all --systems single``."""
-    result = run_single(poll, settings, client, base_seed)
+    result = run_analysis(poll, settings, client, base_seed)
     return result.report, result.trace

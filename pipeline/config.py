@@ -37,10 +37,6 @@ class ProviderSettings(_Settings):
 
 
 class CallModels(_Settings):
-    call1_design: str
-    call1b_other: str
-    call2a_code: str
-    call2b_code: str
     call3_write: str
     call4_privacy: str
     single_group: str
@@ -88,22 +84,14 @@ class JudgeSettings(ProviderSettings):
 
 
 class PipelineSettings(_Settings):
-    mode: Literal["single", "full"] = "single"
     min_respondents: int = Field(ge=1)
     min_words: int = Field(ge=0)
     max_stances: int = Field(ge=1)
-    coding_batch: int = Field(ge=1)
-    other_recode_min: int = Field(ge=1)
     clear_majority: float = Field(gt=0.5, le=1.0)
     plurality_margin: float = Field(ge=0.0, lt=1.0)
     min_group: int = Field(ge=1)
     leak_ngram: int = Field(ge=3)
-    sens_max_contested: int = Field(ge=0, le=20)
-    group_mismatch_min: int = Field(ge=1)
     shuffle: bool
-    double_coding: bool
-    validation_retry: bool
-    other_second_pass: bool
     privacy_review: bool
 
     @property

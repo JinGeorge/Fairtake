@@ -209,3 +209,10 @@ def test_a_two_pass_report_keeps_its_wording():
 
 def test_a_small_poll_has_no_certainty_line():
     assert _simple(_read_once(too_few_report())).certainty_line is None
+
+
+def test_group_flags_on_an_old_report_are_still_explained():
+    report = pet_report()
+    assert _details(report).sub_issues[0].sides.flag_sentence is None
+    report.sub_issues[0].group_flags = ["allow"]
+    assert "did not fit the for/against grouping" in _details(report).sub_issues[0].sides.flag_sentence

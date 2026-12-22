@@ -76,25 +76,6 @@ class FakeModel:
     def _stance(text):
         return "extend" if any(w in text.lower() for w in ("extend", "longer", "until ten")) else "keep"
 
-    def _DesignWire(self, kw):
-        return {
-            "proposed_exclusions": [], "redact_spans": [],
-            "sub_issues": [{"id": "hours", "description": "pool hours", "question_type": "stance"}],
-            "codebook": [{"sub_issue": "hours", "stances": [
-                {"id": "extend", "label": "Extend the hours", "group": "for", "definition": "Wants longer hours"},
-                {"id": "keep", "label": "Keep the hours", "group": "against", "definition": "Wants no change"},
-            ]}],
-        }
-
-    def _CodingWire(self, kw):
-        labels = []
-        for rid, text in RESPONSE.findall(kw["user"]):
-            stance = self._stance(text)
-            labels.append({"id": rid, "sub_issue": "hours", "stance": stance,
-                           "group": "for" if stance == "extend" else "against",
-                           "evidence": " ".join(text.split()[:3])})
-        return {"exclusions": [], "labels": labels}
-
     def _StrongBaselineOutput(self, kw):
         members = {"extend": [], "keep": []}
         for rid, text in RESPONSE.findall(kw["user"]):
