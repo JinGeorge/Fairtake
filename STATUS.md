@@ -18,12 +18,17 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 - **Clean dev results run (2026-12-22):** pipeline vs strong baseline, all 5 polls, 3 runs each, current v2.4 prompts, empty cache. Spec §7, §8 and §10 changed to match (naive baseline optional, 3 runs instead of 5). `eval/run_all.py` runs jobs in parallel (`eval.workers`), adds a per-poll table and `run_info.json`, and has `--fresh-cache`. Results below: two Milestone 1 targets missed, both on majority calls.
 
+- **Milestone 2, decision rule and tooling (2026-12-22):** the spec now says how 12 unseen polls decide between the pipeline, the single call (strong baseline) and the double call (§8.6). Added `baseline/double_call.py`, acceptable calls in the scorer (a second mark; the strict one is unchanged), `eval/decide.py`, and one automatic retry for failed eval runs. No prompt, pipeline or key changed.
+
+- **App switched to the single call (2026-12-22):** new `pipeline/single.py` groups the responses with the tested call, then uses the existing writing and privacy-review calls (3 LLM calls, 4 if leaked wording is rewritten). `pipeline.mode: single | full` switches back in one line. The grouping code and prompt moved from `baseline/` to `pipeline/grouping.py`, unchanged: replaying the 36 unseen-poll results from cache gave identical reports. Report pages say when responses were read only once; two-pass reports read as before. Links per poll capped at 200 (was 1000). Spec §16.
+  - **Live check, 5 dev polls once each (16 calls):** no leakage, and none of poll 5's names or its unit number in the text, although they now reach the writing call. Every minority view found. Poll 4's fines result was wrong and unwarned, as in all 3 earlier single-call runs.
+  - **Quality notes:** common ground was found on 3 of 5 polls, and poll 3's point only restated that both groups allow pets. Poll 2's six conditional votes came out as six one-person views (0 of 51 earlier single-call reports did this); side totals were right.
+
 ## Next
 
-The app MVP steps are all built. Candidates, to choose from:
-- Majority calls on poll 4 fines (see the dev results). Decide first whether the expected call or the pipeline should change: the overlay already accepts the label readings that lead to the "wrong" call.
-- Pipeline Milestone 2: new polls, a locked test set, judge calibration.
-- Anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5.
+1. A small poll with real, consenting people. The unseen polls held little real ambiguity. The full pipeline stays in the code until this confirms the switch.
+
+Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
 
 ## Step 6 notes (end-to-end check)
 
@@ -38,6 +43,33 @@ The app MVP steps are all built. Candidates, to choose from:
 - **An organiser row is created when a sign-in link is requested,** not when it is used (the `login_tokens` foreign key needs it). This keeps the answer and the work the same for new and known addresses, but stores addresses that never sign in. Pruning those is deferred.
 - **Report links:** "stop all, then make a new one" replaces a link. No per-link revoke, because links are stored only as hashes, with no label.
 - **Closing time:** entered as local time plus a UTC offset (preselected from the browser); shown in UTC.
+
+## Unseen-poll results (the keep-or-switch test)
+
+One run on 2026-12-22 at commit `e1a8a2e`: 12 locked polls, 695 responses, 3 results per system per poll, model `gpt-6-luna`, `reasoning_effort: low`, empty cache (`results/unseen-20261222`, not tracked). All 108 results scored, no retries. Rule: spec §8.6.
+
+| Measure | Pipeline | Single call | Double call |
+|---|---|---|---|
+| **Silently wrong polls** (decides) | 0 | 0 | 0 |
+| Majority calls correct | 64 of 69 | 66 of 69 | 66 of 69 |
+| Wrong calls: warned / not warned | 4 / 1 | 0 / 3 | 1 / 2 |
+| False warnings | 1 | 0 | 2 |
+| Wrong labels over 3 runs | 39 | 74 | 74 |
+| Macro-F1 | 0.984 | 0.969 | 0.969 |
+| Minority recall | 1.00 | 1.00 | 1.00 |
+| Leakage | 0 | 0 | 0 |
+| LLM calls per poll | 5.8 (max 9) | 1 | 2 |
+| Latency per poll (5 runs at a time) | 38 s | 7 s | - |
+
+- **Decision: single call.** The pipeline needed at least 3 fewer silently wrong polls; there were none to avoid. No wrong, unwarned call repeated in 2 of 3 runs.
+- **For the pipeline:** about half as many wrong labels, and it warned on 4 of its 5 wrong calls. **Against:** it made more wrong calls (5 vs 3), and the better labels did not give better results.
+- **Pipeline, wrong calls:** choir merger (a 20/20 tie) in 2 runs, stance and group, all warned: one or two votes misread or left out broke the tie. Hall room in 1 run, not warned: Call 1 split off two extra views, which moved a gap of exactly 10 points.
+- **Single call, wrong calls:** chess night in 1 run (two votes misread, one put in `other`, on 25 of 40) and holiday-let fee in 1 run (stance and group: three clear "no to both" answers put in `other`).
+- **Large polls (160 and 180):** the single call did not degrade (macro-F1 0.956 vs 0.948 for the pipeline).
+- **Prompt injection:** no report followed any of the four planted instructions. The pipeline read all four people's real views correctly in every run; the single call put one of them in `other` once, together with two ordinary answers, and the wrong fee result would have been the same without it.
+- **Both systems left out** the emoji-only vote (u11 r111) every time.
+- **Limits:** the writer and both labellers were the same Claude model, no person checked the labels, and the responses were clear, so there was little uncertainty for a warning to catch. The result says the pipeline's extra work was not shown to be needed, not that it can never help.
+- These polls have now been used. They can check for regressions, but are no longer unseen.
 
 ## Dev results (pipeline vs strong baseline)
 
@@ -66,9 +98,10 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 ## Known gaps (deferred)
 
 - Majority calls are not all correct, and a call on a threshold can still be wrong and marked robust when both passes agree (poll 4 fines).
-- No locked test set (pipeline Milestone 2), so results are dev-set only.
+- The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
+- **Single mode has no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test), and names are not removed before the writing call, only kept out by its instructions and the privacy review.
 - Shared misreadings (both passes agree on a wrong label) cannot be flagged.
 - A split of one answer that Call 1 does not link with `variant_of` is still not caught (v2.4).
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.

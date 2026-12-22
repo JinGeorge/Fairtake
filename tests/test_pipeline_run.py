@@ -423,7 +423,7 @@ def test_call_failure_raises():
 
 
 @pytest.mark.parametrize("prompt", ["pipeline/prompts/call1_design.md", "pipeline/prompts/call2_code.md",
-                                    "pipeline/prompts/call1b_other.md", "baseline/prompts/strong_system.md"])
+                                    "pipeline/prompts/call1b_other.md", "pipeline/prompts/single_group.md"])
 def test_every_group_definition_says_safeguards_stay_for(prompt):
     from pipeline.config import REPO_ROOT
 

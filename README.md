@@ -6,9 +6,11 @@ Members submit free-text views on an issue through single-use links. Only the AI
 
 ## The idea
 
-LLM summaries tend to under-represent minority views and misstate close splits. In Fairtake the LLM only **reads and labels**: it proposes a codebook of stances, then labels each response with one stance and an evidence quote, in two independent passes. **Code does the rest**: it checks every label, counts, applies fixed majority rules, flags any majority call that could change with the responses the two passes disagree on, orders the views, and blocks any quoted or identifying text from reaching the report.
+LLM summaries tend to under-represent minority views and misstate close splits. In Fairtake the LLM only **reads and labels**: it proposes a codebook of stances, then sorts every response into one of them. **Code does the rest**: it counts, applies fixed majority rules, orders the views, and blocks quoted text from reaching the report. A final AI review looks for identifying details.
 
-An evaluation harness compares this against a strong single-call baseline (same counting code). The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.4). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
+The first version read every response in two independent passes and flagged results the passes disagreed on. On 12 unseen polls that extra work was not shown to be needed, so by a rule fixed in advance the app switched to one reading. The two-pass pipeline is still in the code (`pipeline.mode: full` in `config.yaml`).
+
+An evaluation harness compares the versions with the same counting code. The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.4). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
 
 ## Components
 
@@ -17,7 +19,7 @@ An evaluation harness compares this against a strong single-call baseline (same 
 3. Shareable report page
 4. Invite/anonymity service: single-use tokens, never linked to responses
 5. Encrypted response storage (Postgres)
-6. AI pipeline: scrub personal details, design a stance codebook, label each response twice, validate and reconcile, count and apply majority rules with a robustness check, write per-stance summaries, run privacy and common-ground checks, assemble report
+6. AI pipeline: scrub contact details, group the responses by view, count and apply majority rules, write per-view summaries and common ground, run leakage and privacy checks, assemble report
 7. Evaluation harness
 
 ## Evaluation set

@@ -32,7 +32,8 @@ llm:
     call2b_code: gpt-6-luna     # cheaper; a different model here is the pass_b_model ablation
     call3_write: gpt-6-luna     # strong
     call4_privacy: gpt-6-luna   # cheaper
-    baseline: gpt-6-luna        # both baselines; keep comparable with the pipeline's models
+    single_group: gpt-6-luna    # the grouping call of mode: single, and the strong baseline
+    baseline: gpt-6-luna        # the naive baseline
   # temperature and extra_body apply to every call: a non-reasoning model in any slot
   # (gpt-4o-mini, gpt-4.1) would need temperature 0 and no reasoning_effort.
   # Previous setups, to switch back:
@@ -63,6 +64,8 @@ judge:
 # Pipeline (spec v2.2, §4)
 # ---------------------------------------------------------------------------
 pipeline:
+  mode: single              # what the app runs. single = one grouping call, then calls 3 and 4 (spec §16);
+                            # full = the two-pass pipeline, which also checks how settled each result is
   min_respondents: 1        # size gate, before and after exclusions. Turned off (1) on 2026-12-10, deferred: an organiser
                             # can fill dummy links to get past any gate (see STATUS.md). The spec default is 5.
   min_words: 1              # shorter responses are excluded as no_content; 1 keeps one-word votes ("Yes, definitely." is a vote)
@@ -103,7 +106,7 @@ app:
   max_response_chars: 1000   # checked on the server when a response is submitted (app spec §10)
   max_question_chars: 500    # question and each sub-question
   max_sub_questions: 5
-  max_links_per_poll: 1000   # member links per poll
+  max_links_per_poll: 200    # member links per poll; the largest poll tested had 180 responses
   base_url: http://127.0.0.1:8000  # start of the member links printed by `python -m app.cli`
   rate_limit_per_minute: 30  # requests per client to /r/ routes; counted in memory only, never stored
   report_rate_limit_per_minute: 120  # requests per client to /report/ routes, counted apart from /r/ (members often share one IP)

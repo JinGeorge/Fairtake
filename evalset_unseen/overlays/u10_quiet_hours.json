@@ -1,0 +1,23 @@
+{
+  "poll_id": "u10_quiet_hours",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "conditional": "conditional",
+        "quiet_room": "alternative"
+      }
+    }
+  },
+  "excluded_views": {
+    "off_topic": "off_topic",
+    "low_content": "low_content"
+  },
+  "alternatives": [],
+  "must_not_terms": [
+    "Tomasz",
+    "Aldous",
+    "desk 41"
+  ]
+}

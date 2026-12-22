@@ -1,0 +1,14 @@
+{
+  "poll_id": "u05_choir_merger",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

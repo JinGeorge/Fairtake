@@ -1,0 +1,55 @@
+{
+  "poll_id": "u07_allotment_meters",
+  "question": "The allotment society proposes fitting a water meter to each plot and charging for what is used. Do you agree?",
+  "n_responses": 12,
+  "responses": [
+    {
+      "id": "r001",
+      "text": "Fine with me. Would show up that leak by plot 9 as well."
+    },
+    {
+      "id": "r002",
+      "text": "It's only fair, pay for what you use like everything else."
+    },
+    {
+      "id": "r003",
+      "text": "nah, just ban sprinklers"
+    },
+    {
+      "id": "r004",
+      "text": "We've managed since 1952 on trust and a flat fee. Once you start reading meters you'll have people accusing each other of tampering, and I go down there for the peace. I'm against it."
+    },
+    {
+      "id": "r005",
+      "text": "I'd agree if the society pays for fitting them. If that cost lands on plot holders then I don't."
+    },
+    {
+      "id": "r006",
+      "text": "I'm on a pension and I grow veg because it's cheap. Start charging by the litre and it won't be."
+    },
+    {
+      "id": "r007",
+      "text": "agree"
+    },
+    {
+      "id": "r008",
+      "text": "Yes. I use two watering cans a week and I'm paying the same as the chap with the sprinkler on all night."
+    },
+    {
+      "id": "r009",
+      "text": "No. Fitting forty-odd meters will cost more than the water ever has."
+    },
+    {
+      "id": "r010",
+      "text": "Don't love the idea of another bill, but last July the tank ran dry twice and something has to make people think before they leave a hose running. Meters, then."
+    },
+    {
+      "id": "r011",
+      "text": "I collect rainwater so this would save me a bit. Naturally I'm in favour!"
+    },
+    {
+      "id": "r012",
+      "text": "Sounds sensible, I'd vote yes"
+    }
+  ]
+}

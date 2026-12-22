@@ -3,35 +3,22 @@
 The model sees every prepared response at once and must place every response
 id in a theme, in ``not_addressed`` or in an exclusion. Counts, ``kind`` and
 ``x_of_y`` then come from ``count_poll`` and ``finalize``, exactly as for the
-pipeline, so this isolates what the pipeline adds beyond "code counts". It has
-one coding pass, so ``robust`` is null, and no privacy review call.
+pipeline. It has one coding pass, so ``robust`` is null, and no privacy review
+call. The call itself is ``pipeline.grouping``, which the app's ``single`` mode
+also uses.
 """
 
 from __future__ import annotations
 
-from baseline.common import (
-    codebook_for,
-    load_prompt,
-    place,
-    response_texts,
-    run_meta,
-    summaries_for,
-    user_message,
-)
 from pipeline.config import Settings
-from pipeline.count import count_poll
 from pipeline.finalize import finalize, too_few_report
+from pipeline.grouping import group_and_count, response_texts, run_meta, summaries_for
 from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import prepare
 from pipeline.seeds import base_seed_for, call_seeds
-from schema.report import Excluded, FinalLabel, Meta, PollInput, Report, StrongBaselineOutput, WriteOutput
+from schema.report import Excluded, Meta, PollInput, Report, StrongBaselineOutput, WriteOutput
 
 SYSTEM = "strong"
-
-
-def system_prompt(settings: Settings) -> str:
-    return load_prompt("strong_system", max_stances=settings.pipeline.max_stances,
-                       extra_rules="- Do not count responses or say which view is the majority; only group them.")
 
 
 def run(poll: PollInput, settings: Settings, client: LLMClient,
@@ -44,38 +31,18 @@ def run(poll: PollInput, settings: Settings, client: LLMClient,
                               poll.n_invited, Meta(base_seed=seed), question=poll.question), None
 
     usage = Usage()
-    user = user_message(prepared, poll.sub_questions, call_seeds(seed)["pass_a"], settings.pipeline.shuffle)
-    out = client.call_json("baseline", system_prompt(settings), user, StrongBaselineOutput, usage,
-                           seed=call_seeds(seed)["pass_a"])
-
-    placement = place(prepared, out.exclusions, out.sub_issues)
-    codebook = codebook_for(out.sub_issues, placement)
-    coded = [rid for rid in prepared.kept_ids if rid not in placement.exclusions]
-    labels = {
-        rid: {sid: FinalLabel(stance=placement.placed[sid][rid], status="agreed") for sid in codebook}
-        for rid in coded
-    }
-    count = count_poll(
-        n_received=prepared.n_received,
-        no_content_ids=prepared.no_content_ids,
-        kept_ids=prepared.kept_ids,
-        exclusions=placement.exclusions,
-        codebook=codebook,
-        labels=labels,
-        settings=settings.pipeline,
-        double_coded=False,
-    )
+    g = group_and_count(poll, prepared, settings, client, usage, call_seeds(seed)["pass_a"])
     report = finalize(
         poll_id=poll.poll_id,
         question=poll.question,
-        count=count,
-        sub_issues=placement.sub_issues,
-        codebook=codebook,
-        written=WriteOutput(summaries=summaries_for(out.sub_issues, placement)),
+        count=g.count,
+        sub_issues=g.placement.sub_issues,
+        codebook=g.codebook,
+        written=WriteOutput(summaries=summaries_for(g.output.sub_issues, g.placement)),
         response_texts=response_texts(prepared),
         roster_names=prepared.roster_names,
         n_invited=poll.n_invited,
         settings=settings.pipeline,
-        meta=run_meta(usage, seed, placement.notes),
+        meta=run_meta(usage, seed, g.placement.notes),
     )
-    return report, out
+    return report, g.output

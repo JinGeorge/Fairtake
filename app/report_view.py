@@ -73,6 +73,13 @@ HOW_MADE = (
     "Code, not the AI, did all the counting, the majority calls and the check on labels the two passes "
     "disagreed on. Nobody, including the organiser, saw individual responses."
 )
+HOW_MADE_SINGLE = (
+    "An AI read the responses once and sorted them into the views people hold. Code, not the AI, did all the "
+    "counting and the majority calls. An AI then wrote the summaries, and the finished text was checked for "
+    "identifying details. Nobody, including the organiser, saw individual responses."
+)
+READ_ONCE = ("An AI read each response once, and its sorting wasn't double-checked. If the numbers are close, "
+             "a few responses read differently could change the result.")
 TOO_FEW = "That is too few to report views without risking identifying anyone, so only the count is shown."
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
@@ -130,6 +137,7 @@ class SimpleReportView(BaseModel):
     too_few_line: str | None
     sub_issues: list[SimpleSubIssue]
     not_counted_line: str | None
+    certainty_line: str | None = None  # shown when nothing checked how settled the results are
     run_line: str | None
 
 
@@ -158,6 +166,7 @@ class DetailSubIssue(BaseModel):
     result: str  # the stance-level call, with its hedge
     result_kind: str
     robustness: str
+    show_contested: bool  # false when each response was read once: there is nothing to show
     rows: list[DetailRow]
     sides: SideCounts | None
     other_line: str | None
@@ -271,7 +280,7 @@ def _robustness(sub: SubIssueReport) -> str:
     result = sub.stance_result
     contested = sub.contested_count
     if result.robust is None or contested is None:
-        return "Not checked: each response was labelled once."
+        return f"Not checked. {READ_ONCE}"
     labels = _plural(contested, "response", "responses")
     if result.robust:
         if not contested:
@@ -290,6 +299,11 @@ def _robustness(sub: SubIssueReport) -> str:
     if by_labels and not by_variants:
         return f"Not settled: {causes[0]}, and that could change the result.{tail}"
     return f"Not settled: {'; and '.join(causes)}.{tail}"
+
+
+def _certainty_line(report: Report) -> str | None:
+    unchecked = any(s.themes and s.stance_result.robust is None for s in report.sub_issues)
+    return READ_ONCE if unchecked else None
 
 
 def _who_shares(point: Any, labels: dict[str, str]) -> str | None:
@@ -347,6 +361,7 @@ def simple_view(report: Report, question: str) -> SimpleReportView:
                    f"{'wasn' if total == 1 else 'weren'}'t counted (empty, off-topic or no clear view).") if total else None
     return SimpleReportView(question=question, respondents_line=_respondents_line(report), too_few=False,
                             too_few_line=None, sub_issues=subs, not_counted_line=not_counted,
+                            certainty_line=_certainty_line(report),
                             run_line=_run_line(report))
 
 
@@ -386,7 +401,7 @@ def _detail_sub(sub: SubIssueReport, n: int) -> DetailSubIssue:
         addressed += f"; {sub.not_addressed} didn't"
     return DetailSubIssue(heading=sub.description, addressed_line=addressed + ".", result=detailed_result(sub),
                           result_kind=KIND_PHRASE[sub.stance_result.kind], robustness=_robustness(sub),
-                          rows=rows, sides=sides, other_line=_other_line(sub))
+                          show_contested=sub.contested_count is not None, rows=rows, sides=sides, other_line=_other_line(sub))
 
 
 def details_view(report: Report, question: str, settings: PipelineSettings,
@@ -413,7 +428,7 @@ def details_view(report: Report, question: str, settings: PipelineSettings,
         leak_replacements=len(report.meta.leak_replacements) if ok else 0,
         privacy_replacements=len(report.meta.privacy_replacements) if ok else 0,
         terms=_terms(settings),
-        how_made=HOW_MADE,
+        how_made=HOW_MADE_SINGLE if report.meta.mode == "single" else HOW_MADE,
         run_line=_run_line(report),
         rerun_reason=rerun_reason if report.meta.run_index > 1 else None,
     )

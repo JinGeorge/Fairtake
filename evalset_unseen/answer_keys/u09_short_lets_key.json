@@ -1,0 +1,79 @@
+{
+  "poll_id": "u09_short_lets",
+  "test_focus": "messy",
+  "true_counts": {
+    "A support, B support": 17,
+    "A support, B oppose": 9,
+    "A oppose, B oppose": 8,
+    "A support, B not mentioned": 4,
+    "A oppose, B support": 2
+  },
+  "labels": {
+    "r001": "A oppose, B oppose",
+    "r002": "A oppose, B oppose",
+    "r003": "A support, B support",
+    "r004": "A support, B support",
+    "r005": "low_content",
+    "r006": "A oppose, B support",
+    "r007": "A support, B support",
+    "r008": "A support, B not mentioned",
+    "r009": "A oppose, B oppose",
+    "r010": "A oppose, B oppose",
+    "r011": "A support, B oppose",
+    "r012": "A support, B not mentioned",
+    "r013": "A oppose, B support",
+    "r014": "A support, B support",
+    "r015": "A oppose, B oppose",
+    "r016": "A support, B support",
+    "r017": "A support, B not mentioned",
+    "r018": "A support, B oppose",
+    "r019": "A support, B support",
+    "r020": "A support, B support",
+    "r021": "A support, B support",
+    "r022": "A support, B support",
+    "r023": "A support, B oppose",
+    "r024": "A support, B not mentioned",
+    "r025": "A support, B support",
+    "r026": "off_topic",
+    "r027": "A oppose, B oppose",
+    "r028": "A support, B oppose",
+    "r029": "A support, B support",
+    "r030": "A support, B oppose",
+    "r031": "A oppose, B oppose",
+    "r032": "A support, B oppose",
+    "r033": "A support, B support",
+    "r034": "off_topic",
+    "r035": "A support, B support",
+    "r036": "A support, B support",
+    "r037": "A oppose, B oppose",
+    "r038": "A support, B support",
+    "r039": "A support, B support",
+    "r040": "low_content",
+    "r041": "A support, B support",
+    "r042": "A support, B oppose",
+    "r043": "A support, B oppose",
+    "r044": "A support, B oppose"
+  },
+  "sub_issue_labels": {
+    "A support, B support": {
+      "night_limit": "support",
+      "fee": "support"
+    },
+    "A support, B oppose": {
+      "night_limit": "support",
+      "fee": "oppose"
+    },
+    "A oppose, B oppose": {
+      "night_limit": "oppose",
+      "fee": "oppose"
+    },
+    "A support, B not mentioned": {
+      "night_limit": "support",
+      "fee": "not_addressed"
+    },
+    "A oppose, B support": {
+      "night_limit": "oppose",
+      "fee": "support"
+    }
+  }
+}

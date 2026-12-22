@@ -1,0 +1,15 @@
+{
+  "poll_id": "u01_community_garden",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "conditional": "conditional"
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

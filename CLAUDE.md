@@ -42,6 +42,10 @@ To begin a step, use the `start-next-step` skill (`.claude/skills/start-next-ste
 | poll4_parking_rules | both 14 / limit-not-fines 16 / neither 6 / permit 4 | Two sub-issues scored separately |
 | poll5_security_cameras | support 20 / oppose 10 / entrances-only 4 + 6 noise | PII, abuse, off-topic, low-content |
 
+### Unseen test set (`evalset_unseen/`, locked, never modify)
+- 12 polls for the one keep-or-switch run (pipeline spec §8.6). The same access rules as `evalset/` apply: the pipeline sees only `polls/`; `answer_keys/`, `overlays/`, `labels/` and `plan.json` are scorer only.
+- The pipeline (prompts, rules, thresholds) stays frozen until that decision, and is never tuned on these polls.
+
 ## Conventions
 - Python for the pipeline and evals; virtualenv in `.venv` (Python 3.14).
 - Report output is structured JSON (Pydantic, `schema/report.py`) first, rendered to text/HTML second.

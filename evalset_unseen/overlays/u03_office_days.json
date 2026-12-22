@@ -1,0 +1,15 @@
+{
+  "poll_id": "u03_office_days",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "team_choice": "alternative"
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

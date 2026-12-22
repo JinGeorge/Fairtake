@@ -1,0 +1,16 @@
+{
+  "poll_id": "u11_long_shifts",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "conditional": "conditional",
+        "other_pattern": "alternative"
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

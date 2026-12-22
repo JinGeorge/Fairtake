@@ -8,7 +8,8 @@ the same way.
 The LLM is a fake whose answers depend only on each response's text, never on
 its id or position. The app numbers responses in random database order and
 seeds the shuffle from its own poll id, so with this fake any difference
-between the two reports comes from the app, not from the order. The live
+between the two reports comes from the app, not from the order. Both analysis
+modes (``pipeline.mode``) are checked. The live
 version of this check, with a real LLM, is ``python -m eval.app_e2e``.
 
 Only ``evalset/polls/`` is read (through ``pipeline.loader``); the answer keys
@@ -33,7 +34,7 @@ from app.settings import AppSettings
 from pipeline.config import load_config
 from pipeline.llm import Completion, LLMClient
 from pipeline.loader import list_poll_ids, load_poll
-from pipeline.run import run_pipeline
+from pipeline.single import run_analysis
 from tests.app.test_analyse import run_queued
 
 CFG = load_config()
@@ -103,6 +104,19 @@ class TextOnlyModel:
                            "evidence": " ".join(text.split()[:3])})
         return {"exclusions": exclusions, "labels": labels}
 
+    def _StrongBaselineOutput(self, kw):
+        exclusions, members = [], {sid: [] for sid, _ in STANCES}
+        for rid, text in RESPONSE.findall(kw["user"]):
+            if len(text.split()) < 3:
+                exclusions.append({"id": rid, "reason": "low_content"})
+            else:
+                members[self._stance(text, False)].append(rid)
+        return {"exclusions": exclusions, "sub_issues": [{
+            "id": "main", "description": "the proposal", "question_type": "stance", "not_addressed_ids": [],
+            "themes": [{"id": sid, "label": f"Stance {sid}", "group": group, "definition": f"Members who say {sid}",
+                        "summary": "Unused draft.", "response_ids": members[sid]} for sid, group in STANCES],
+        }]}
+
     def _WriteWire(self, kw):
         summaries, sub = [], None
         for line in kw["user"].splitlines():
@@ -139,12 +153,14 @@ def _submit_through_form(client: TestClient, token: str, text: str) -> None:
     assert sent.status_code in (200, 303), sent.status_code
 
 
+@pytest.mark.parametrize("mode", ["single", "full"])
 @pytest.mark.parametrize("poll_name", list_poll_ids())
-def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, db_url, session, engine, sessions,
+def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, mode, db_url, session, engine, sessions,
                                                         master_key, owner):
     eval_poll = load_poll(poll_name)
     # Real members submit from their own devices; here all 40 come from one test client.
-    web_cfg = CFG.model_copy(update={"app": CFG.app.model_copy(update={"rate_limit_per_minute": 1000})})
+    cfg = CFG.model_copy(update={"pipeline": CFG.pipeline.model_copy(update={"mode": mode})})
+    web_cfg = cfg.model_copy(update={"app": CFG.app.model_copy(update={"rate_limit_per_minute": 1000})})
     settings = AppSettings(env="dev", database_url=db_url, master_key=master_key, config=web_cfg)
     n = len(eval_poll.responses)
 
@@ -168,8 +184,12 @@ def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, db_url, sessi
 
     # The pipeline's own run on the same poll, with the same invite count, cleaned the same way.
     reference_input = eval_poll.model_copy(update={"n_invited": poll.n_invited})
-    reference = run_pipeline(reference_input, CFG, _client()).report
+    reference = run_analysis(reference_input, cfg, _client()).report
 
     assert reference.status == "ok"
-    assert reference.sub_issues[0].contested_count, "the fake should leave some labels contested"
+    assert stored.report_json["meta"]["mode"] == mode
+    if mode == "full":
+        assert reference.sub_issues[0].contested_count, "the fake should leave some labels contested"
+    else:
+        assert reference.sub_issues[0].contested_count is None and reference.meta.llm_calls == 3
     assert _comparable(stored.report_json) == _comparable(clean_report(reference, run_index=1))

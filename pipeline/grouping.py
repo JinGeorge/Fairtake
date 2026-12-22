@@ -1,8 +1,9 @@
-"""Shared helpers for the single-call baselines (spec §7).
+"""Group every response with one LLM call, then count in code (spec §7, §16).
 
-The baselines see the same prepared input as the pipeline (scrubbed, escaped,
-wrapped, in seeded shuffled order) and are scored by the same scorer. They
-never read answer keys.
+Step 1 of the app's ``single`` mode and the whole of the strong baseline, so
+the app runs exactly what the unseen-poll test measured. The naive baseline
+shares the helpers. The input is prepared as for the full pipeline (scrubbed,
+escaped, wrapped, in seeded shuffled order).
 
 LLM output is repaired in code where it breaks the "every response exactly
 once" rule; each repair is recorded in ``meta.notes`` by response id or
@@ -14,11 +15,12 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
-from string import Template
 
-from pipeline.llm import Usage
+from pipeline.config import Settings
+from pipeline.count import CountResult, count_poll
+from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import PreparedPoll
+from pipeline.prompting import load_prompt
 from pipeline.seeds import shuffled
 from schema.report import (
     NOT_ADDRESSED,
@@ -28,19 +30,17 @@ from schema.report import (
     BaselineExclusion,
     BaselineSubIssue,
     FinalExclusion,
+    FinalLabel,
     Meta,
+    PollInput,
     Stance,
+    StrongBaselineOutput,
     SubIssue,
 )
 
-PROMPTS = Path(__file__).resolve().parent / "prompts"
+CALL = "single_group"
 _ID_CHARS = re.compile(r"[^a-z0-9_]+")
 _MAX_ID = 40
-
-
-def load_prompt(name: str, **values: object) -> str:
-    text = (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
-    return Template(text).substitute(**{k: str(v) for k, v in values.items()})
 
 
 def user_message(prepared: PreparedPoll, sub_questions: Sequence[str] | None, seed: int, shuffle: bool) -> str:
@@ -166,3 +166,42 @@ def run_meta(usage: Usage, base_seed: int, notes: Sequence[str] = ()) -> Meta:
 def response_texts(prepared: PreparedPoll) -> list[str]:
     """Raw and scrubbed texts, for the leakage check."""
     return list(prepared.raw.values()) + list(prepared.scrubbed.values())
+
+
+def system_prompt(settings: Settings) -> str:
+    return load_prompt(CALL, max_stances=settings.pipeline.max_stances,
+                       extra_rules="- Do not count responses or say which view is the majority; only group them.")
+
+
+@dataclass
+class Grouped:
+    output: StrongBaselineOutput
+    placement: Placement
+    codebook: dict[str, list[Stance]]
+    count: CountResult
+
+
+def group_and_count(poll: PollInput, prepared: PreparedPoll, settings: Settings, client: LLMClient, usage: Usage,
+                    seed: int) -> Grouped:
+    """The one grouping call, its repairs, and the counts and majority calls. One pass, so ``robust`` is null."""
+    user = user_message(prepared, poll.sub_questions, seed, settings.pipeline.shuffle)
+    context = {"n_sub_questions": len(poll.sub_questions) if poll.sub_questions else None}
+    out = client.call_json(CALL, system_prompt(settings), user, StrongBaselineOutput, usage, seed=seed, context=context)
+    placement = place(prepared, out.exclusions, out.sub_issues)
+    codebook = codebook_for(out.sub_issues, placement)
+    coded = [rid for rid in prepared.kept_ids if rid not in placement.exclusions]
+    labels = {
+        rid: {sid: FinalLabel(stance=placement.placed[sid][rid], status="agreed") for sid in codebook}
+        for rid in coded
+    }
+    count = count_poll(
+        n_received=prepared.n_received,
+        no_content_ids=prepared.no_content_ids,
+        kept_ids=prepared.kept_ids,
+        exclusions=placement.exclusions,
+        codebook=codebook,
+        labels=labels,
+        settings=settings.pipeline,
+        double_coded=False,
+    )
+    return Grouped(out, placement, codebook, count)

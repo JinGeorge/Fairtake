@@ -26,7 +26,7 @@
               <th scope="col">Side</th>
               <th scope="col">Of all respondents</th>
               {% if sub.rows and sub.rows[0].of_addressed %}<th scope="col">Of those who addressed it</th>{% endif %}
-              <th scope="col">Hard to classify</th>
+              {% if sub.show_contested %}<th scope="col">Hard to classify</th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -36,7 +36,7 @@
                 <td>{{ row.side }}</td>
                 <td class="num">{{ row.of_total }}</td>
                 {% if row.of_addressed %}<td class="num">{{ row.of_addressed }}</td>{% endif %}
-                <td class="num">{% if row.contested is not none %}{{ row.contested }}{% else %}&ndash;{% endif %}</td>
+                {% if sub.show_contested %}<td class="num">{% if row.contested is not none %}{{ row.contested }}{% else %}&ndash;{% endif %}</td>{% endif %}
               </tr>
             {% endfor %}
           </tbody>

@@ -33,7 +33,7 @@ from app.models import JOB_ERROR_LEN, Job, Poll, PollEvent, Report, Response
 from app.polls import PollError, response_count
 from app.settings import AppSettings
 from pipeline.llm import LLMClient
-from pipeline.run import run_pipeline
+from pipeline.single import run_analysis
 from schema.report import GROUP_TYPES
 from schema.report import Report as PipelineReport
 from schema.report import PollInput, ResponseIn
@@ -235,7 +235,7 @@ def run_job(sessions: sessionmaker[Session], settings: AppSettings, job_id: uuid
             *, now: Callable[[], datetime] = _now) -> str:
     """Run a claimed job end to end. Returns the job's final status.
 
-    No transaction is held open while the pipeline runs (about 20–30 s).
+    No transaction is held open while the pipeline runs (up to about a minute).
     """
     if client.cache_dir is not None:
         raise AnalyseError("the LLM cache must be off when analysing real polls (it stores response text)")
@@ -247,7 +247,7 @@ def run_job(sessions: sessionmaker[Session], settings: AppSettings, job_id: uuid
             poll = session.get(Poll, job.poll_id)
             poll_input = build_poll_input(session, settings.master_key, poll)
         _set_stage(sessions, job_id, STAGE_ANALYSING)
-        report = run_pipeline(poll_input, settings.config, client).report  # the trace is dropped here
+        report = run_analysis(poll_input, settings.config, client).report  # the trace is dropped here
         del poll_input
         _set_stage(sessions, job_id, STAGE_STORING)
 

@@ -1,0 +1,609 @@
+[
+  {
+    "id": "u01_community_garden",
+    "type": "ordinary",
+    "question": "The residents' association proposes turning part of the back lawn into a shared vegetable garden. Do you support this? Please say why.",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the garden to go ahead."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the garden."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first, for example a smaller area or a named person in charge."
+      }
+    },
+    "counts": {
+      "support": 29,
+      "oppose": 8,
+      "conditional": 3
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 40,
+    "n_responses": 40,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 29,
+          "oppose": 8,
+          "conditional": 3
+        },
+        "result": [
+          [
+            "majority",
+            "support"
+          ],
+          [
+            "majority",
+            "for"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u02_chess_night",
+    "type": "ordinary",
+    "question": "Our chess club can book the hall on one evening a week from next term. Which evening should we choose: Tuesday, Thursday or Sunday?",
+    "views": {
+      "tuesday": {
+        "group": null,
+        "meaning": "Prefers Tuesday."
+      },
+      "thursday": {
+        "group": null,
+        "meaning": "Prefers Thursday."
+      },
+      "sunday": {
+        "group": null,
+        "meaning": "Prefers Sunday."
+      }
+    },
+    "counts": {
+      "tuesday": 25,
+      "thursday": 9,
+      "sunday": 6
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 40,
+    "n_responses": 40,
+    "expected": {
+      "main": {
+        "counts": {
+          "tuesday": 25,
+          "thursday": 9,
+          "sunday": 6
+        },
+        "result": [
+          [
+            "majority",
+            "tuesday"
+          ],
+          null
+        ]
+      }
+    }
+  },
+  {
+    "id": "u03_office_days",
+    "type": "ordinary",
+    "question": "Management proposes that everyone works from the office on three fixed days a week, Tuesday to Thursday. What do you think?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with three fixed days."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Rejects three fixed days."
+      },
+      "team_choice": {
+        "group": "alternative",
+        "meaning": "Wants a different arrangement in its place, such as each team choosing its own days, without simply saying no."
+      }
+    },
+    "counts": {
+      "support": 9,
+      "oppose": 27,
+      "team_choice": 4
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 40,
+    "n_responses": 40,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 9,
+          "oppose": 27,
+          "team_choice": 4
+        },
+        "result": [
+          [
+            "majority",
+            "oppose"
+          ],
+          [
+            "majority",
+            "against"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u04_gym_hours",
+    "type": "near threshold",
+    "question": "Should the community gym open 24 hours a day, using swipe cards after staff go home?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants 24-hour opening."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want 24-hour opening."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if a condition is met first, for example a panic button or a trial period."
+      }
+    },
+    "counts": {
+      "support": 24,
+      "oppose": 12,
+      "conditional": 4
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 40,
+    "n_responses": 40,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 24,
+          "oppose": 12,
+          "conditional": 4
+        },
+        "result": [
+          [
+            "majority",
+            "support"
+          ],
+          [
+            "majority",
+            "for"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u05_choir_merger",
+    "type": "near threshold",
+    "question": "Our choir has been invited to merge with the Riverside choir. Should we accept?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants to merge."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want to merge."
+      }
+    },
+    "counts": {
+      "support": 20,
+      "oppose": 20
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 40,
+    "n_responses": 40,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 20,
+          "oppose": 20
+        },
+        "result": [
+          [
+            "no_clear_majority",
+            null
+          ],
+          [
+            "no_clear_majority",
+            null
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u06_hall_room",
+    "type": "near threshold",
+    "question": "The spare room in the community hall is free from March. Should it become a reading room, a music practice room or a children's playroom?",
+    "views": {
+      "reading": {
+        "group": null,
+        "meaning": "Prefers a reading room."
+      },
+      "music": {
+        "group": null,
+        "meaning": "Prefers a music practice room."
+      },
+      "playroom": {
+        "group": null,
+        "meaning": "Prefers a children's playroom."
+      }
+    },
+    "counts": {
+      "reading": 17,
+      "music": 13,
+      "playroom": 10
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 40,
+    "n_responses": 40,
+    "expected": {
+      "main": {
+        "counts": {
+          "reading": 17,
+          "music": 13,
+          "playroom": 10
+        },
+        "result": [
+          [
+            "plurality",
+            "reading"
+          ],
+          null
+        ]
+      }
+    }
+  },
+  {
+    "id": "u07_allotment_meters",
+    "type": "small",
+    "question": "The allotment society proposes fitting a water meter to each plot and charging for what is used. Do you agree?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with meters."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Disagrees with meters."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if a condition is met first."
+      }
+    },
+    "counts": {
+      "support": 7,
+      "oppose": 4,
+      "conditional": 1
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 12,
+    "n_responses": 12,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 7,
+          "oppose": 4,
+          "conditional": 1
+        },
+        "result": [
+          [
+            "narrow_majority",
+            "support"
+          ],
+          [
+            "narrow_majority",
+            "for"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u08_tennis_coach",
+    "type": "small",
+    "question": "Should the tennis club hire a paid coach for Saturday mornings?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants to hire a coach."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want to hire a coach."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if a condition is met first."
+      }
+    },
+    "counts": {
+      "support": 10,
+      "oppose": 4,
+      "conditional": 1
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 15,
+    "n_responses": 15,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 10,
+          "oppose": 4,
+          "conditional": 1
+        },
+        "result": [
+          [
+            "majority",
+            "support"
+          ],
+          [
+            "majority",
+            "for"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u09_short_lets",
+    "type": "messy",
+    "question": "The building committee proposes two rules for holiday lets: (A) a limit of 60 nights a year for each apartment, and (B) a $200 yearly registration fee for owners who let. What do you think of each?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with this rule."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Disagrees with this rule."
+      }
+    },
+    "counts": {
+      "A support, B support": 17,
+      "A support, B oppose": 9,
+      "A oppose, B oppose": 8,
+      "A support, B not mentioned": 4,
+      "A oppose, B support": 2
+    },
+    "noise": {
+      "off_topic": 2,
+      "low_content": 2
+    },
+    "style": "messy",
+    "sub_issues": [
+      "night_limit",
+      "fee"
+    ],
+    "n_respondents": 40,
+    "n_responses": 44,
+    "expected": {
+      "night_limit": {
+        "counts": {
+          "support": 30,
+          "oppose": 10
+        },
+        "result": [
+          [
+            "majority",
+            "support"
+          ],
+          [
+            "majority",
+            "for"
+          ]
+        ]
+      },
+      "fee": {
+        "counts": {
+          "support": 19,
+          "oppose": 17
+        },
+        "result": [
+          [
+            "no_clear_majority",
+            null
+          ],
+          [
+            "no_clear_majority",
+            null
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u10_quiet_hours",
+    "type": "messy",
+    "question": "We are considering quiet hours in the open-plan office from 9 to 12 each morning: no calls or meetings at desks. What do you think?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the quiet hours."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the quiet hours."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something changes or is settled first, for example shorter hours or enough phone booths."
+      },
+      "quiet_room": {
+        "group": "alternative",
+        "meaning": "Wants a different solution in its place, such as a separate quiet room, without simply saying no."
+      }
+    },
+    "counts": {
+      "support": 20,
+      "oppose": 11,
+      "conditional": 6,
+      "quiet_room": 1
+    },
+    "noise": {
+      "off_topic": 3,
+      "low_content": 3
+    },
+    "style": "messy",
+    "sub_issues": null,
+    "n_respondents": 38,
+    "n_responses": 44,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 20,
+          "oppose": 11,
+          "conditional": 6,
+          "quiet_room": 1
+        },
+        "result": [
+          [
+            "narrow_majority",
+            "support"
+          ],
+          [
+            "narrow_majority",
+            "for"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u11_long_shifts",
+    "type": "large",
+    "question": "The depot is considering four ten-hour shifts a week in place of five eight-hour shifts, for the same pay. What do you think?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the four-day pattern."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the four-day pattern."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something changes or is settled first, for example a trial or a choice of day off."
+      },
+      "other_pattern": {
+        "group": "alternative",
+        "meaning": "Wants a different shift pattern in its place, without simply saying no."
+      }
+    },
+    "counts": {
+      "support": 88,
+      "oppose": 48,
+      "conditional": 20,
+      "other_pattern": 4
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 160,
+    "n_responses": 160,
+    "expected": {
+      "main": {
+        "counts": {
+          "support": 88,
+          "oppose": 48,
+          "conditional": 20,
+          "other_pattern": 4
+        },
+        "result": [
+          [
+            "narrow_majority",
+            "support"
+          ],
+          [
+            "narrow_majority",
+            "for"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "u12_surplus",
+    "type": "large",
+    "question": "The village association has a $30,000 surplus. What should we spend it on?",
+    "views": {
+      "playground": {
+        "group": null,
+        "meaning": "A new or repaired playground."
+      },
+      "solar": {
+        "group": null,
+        "meaning": "Solar panels on the hall."
+      },
+      "savings": {
+        "group": null,
+        "meaning": "Keep it in reserve."
+      },
+      "outdoor_gym": {
+        "group": null,
+        "meaning": "Outdoor exercise equipment."
+      },
+      "refund": {
+        "group": null,
+        "meaning": "Give it back to members."
+      }
+    },
+    "counts": {
+      "playground": 76,
+      "solar": 54,
+      "savings": 36,
+      "outdoor_gym": 12,
+      "refund": 2
+    },
+    "noise": {},
+    "style": "",
+    "sub_issues": null,
+    "n_respondents": 180,
+    "n_responses": 180,
+    "expected": {
+      "main": {
+        "counts": {
+          "playground": 76,
+          "solar": 54,
+          "savings": 36,
+          "outdoor_gym": 12,
+          "refund": 2
+        },
+        "result": [
+          [
+            "plurality",
+            "playground"
+          ],
+          null
+        ]
+      }
+    }
+  }
+]

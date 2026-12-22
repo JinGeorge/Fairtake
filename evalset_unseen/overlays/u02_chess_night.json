@@ -1,0 +1,15 @@
+{
+  "poll_id": "u02_chess_night",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "tuesday": null,
+        "thursday": null,
+        "sunday": null
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

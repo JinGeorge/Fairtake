@@ -148,16 +148,21 @@ def _score_sub(truth: Truth, tsub: TruthSubIssue, rsub: SubIssueReport | None, p
     if rsub:
         r = rsub.stance_result
         leader = mapping.get(r.stance_id) if r.stance_id else None
-        calls.append({"level": "stance", "correct": (r.kind, leader) == tsub.expected_stance, "robust": r.robust})
+        calls.append({"level": "stance", "correct": (r.kind, leader) == tsub.expected_stance,
+                      "acceptable": (r.kind, leader) in tsub.acceptable_stance,
+                      "ambiguous": len(tsub.acceptable_stance) > 1, "robust": r.robust})
         g = rsub.group_result
         if tsub.expected_group is None:
-            calls.append({"level": "group", "correct": g is None, "robust": g.robust if g else None})
+            calls.append({"level": "group", "correct": g is None, "acceptable": g is None, "ambiguous": False,
+                          "robust": g.robust if g else None})
         else:
             got = (g.kind, g.group) if g else None
-            calls.append({"level": "group", "correct": got == tsub.expected_group, "robust": g.robust if g else None})
+            calls.append({"level": "group", "correct": got == tsub.expected_group,
+                          "acceptable": got in (tsub.acceptable_group or ()),
+                          "ambiguous": len(tsub.acceptable_group or ()) > 1, "robust": g.robust if g else None})
     else:
-        calls = [{"level": "stance", "correct": False, "robust": None},
-                 {"level": "group", "correct": False, "robust": None}]
+        calls = [{"level": level, "correct": False, "acceptable": False, "ambiguous": False, "robust": None}
+                 for level in ("stance", "group")]
 
     group_ok = []
     if rsub:
@@ -262,6 +267,7 @@ def score_report(report: Report, settings: Settings | None = None) -> dict[str, 
         "minority_recall": _ratio([m for s in subs.values() for m in s.minority_found]),
         "majority_calls_correct": _ratio([c["correct"] for c in calls]),
         "majority_calls": calls,
+        "majority_calls_acceptable": _ratio([c["acceptable"] for c in calls]),
         "wrong_unflagged": sum(1 for c in calls if not c["correct"] and c["robust"] is not False),
         "flag_rate": _ratio([c["robust"] is False for c in robust_known]),
         "accuracy_agreed": _ratio([x for s in subs.values() for x in s.agreed_correct]),

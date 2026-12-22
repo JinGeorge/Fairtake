@@ -10,21 +10,21 @@ rule, template headline), so only the numbers differ from the strong baseline.
 
 from __future__ import annotations
 
-from baseline.common import (
+from pipeline.config import Settings
+from pipeline.count import LEADING_KINDS, CountResult, SubIssueCount
+from pipeline.finalize import finalize, too_few_report
+from pipeline.grouping import (
     Placement,
     codebook_for,
-    load_prompt,
     place,
     response_texts,
     run_meta,
     summaries_for,
     user_message,
 )
-from pipeline.config import Settings
-from pipeline.count import LEADING_KINDS, CountResult, SubIssueCount
-from pipeline.finalize import finalize, too_few_report
 from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import PreparedPoll, prepare
+from pipeline.prompting import load_prompt
 from pipeline.seeds import base_seed_for, call_seeds
 from schema.report import (
     GROUP_TYPES,
@@ -56,7 +56,7 @@ NAIVE_RULES = """\
 def system_prompt(settings: Settings) -> str:
     rules = (NAIVE_RULES.replace("$clear", f"{settings.pipeline.clear_majority:.2f}")
              .replace("$margin", f"{settings.pipeline.plurality_margin:.2f}"))
-    return load_prompt("strong_system", max_stances=settings.pipeline.max_stances, extra_rules=rules)
+    return load_prompt("single_group", max_stances=settings.pipeline.max_stances, extra_rules=rules)
 
 
 def _model_count(out: NaiveBaselineOutput, prepared: PreparedPoll, placement: Placement) -> CountResult:
