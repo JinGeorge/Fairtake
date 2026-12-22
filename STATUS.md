@@ -18,12 +18,17 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 - **Clean dev results run (2026-12-22):** pipeline vs strong baseline, all 5 polls, 3 runs each, current v2.4 prompts, empty cache. Spec §7, §8 and §10 changed to match (naive baseline optional, 3 runs instead of 5). `eval/run_all.py` runs jobs in parallel (`eval.workers`), adds a per-poll table and `run_info.json`, and has `--fresh-cache`. Results below: two Milestone 1 targets missed, both on majority calls.
 
+- **Milestone 2, decision rule and tooling (2026-12-22):** the spec now says how 12 unseen polls decide between the pipeline, the single call (strong baseline) and the double call (§8.6). Added `baseline/double_call.py`, acceptable calls in the scorer (a second mark; the strict one is unchanged), `eval/decide.py`, and one automatic retry for failed eval runs. No prompt, pipeline or key changed.
+
 ## Next
 
-The app MVP steps are all built. Candidates, to choose from:
-- Majority calls on poll 4 fines (see the dev results). Decide first whether the expected call or the pipeline should change: the overlay already accepts the label readings that lead to the "wrong" call.
-- Pipeline Milestone 2: new polls, a locked test set, judge calibration.
-- Anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5.
+**The pipeline is frozen** (prompts, rules, thresholds) until the Milestone 2 decision. The five dev polls are now a regression check, not a score to improve, so poll 4 fines stays as recorded.
+
+1. Write the 12 test polls with a different model family, have two separate fresh sessions label every response, then commit and lock them (spec §8.1).
+2. Run once: `python -m eval.run_all --systems pipeline,strong,double --fresh-cache` on the locked polls (about 260 LLM calls), then `python -m eval.decide <scores.json>`. Publish the result either way.
+3. If the rule picks a single or double call, plan the app switch separately.
+
+Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
 
 ## Step 6 notes (end-to-end check)
 

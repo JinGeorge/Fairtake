@@ -32,7 +32,7 @@ from pathlib import Path
 from statistics import mean, stdev
 from typing import Any
 
-from baseline import single_call, single_call_naive
+from baseline import double_call, single_call, single_call_naive
 from pipeline import run as pipeline_run
 from eval.score import score_report
 from pipeline.config import REPO_ROOT, Settings, load_config
@@ -46,9 +46,11 @@ SYSTEMS: dict[str, SystemFn] = {
     "pipeline": pipeline_run.run,
     "strong": single_call.run,
     "naive": single_call_naive.run,
+    "double": double_call.run,
 }
 PIPELINE_CALLS = ("call1_design", "call1b_other", "call2a_code", "call2b_code", "call3_write", "call4_privacy")
-MODEL_SLOTS = {"pipeline": PIPELINE_CALLS, "strong": ("baseline",), "naive": ("baseline",)}
+MODEL_SLOTS = {"pipeline": PIPELINE_CALLS, "strong": ("baseline",), "naive": ("baseline",),
+               "double": ("baseline",)}
 DEFAULT_SYSTEMS = "pipeline,strong"  # the naive baseline runs only when asked for (spec §7)
 RUN_SEED_STEP = 10  # pass A, pass B and Call 1 use base, base+1, base+2; runs must not overlap
 
@@ -58,6 +60,7 @@ SUMMARY_METRICS = [
     ("share_mae", "share MAE"),
     ("minority_recall", "minority recall"),
     ("majority_calls_correct", "calls correct"),
+    ("majority_calls_acceptable", "calls acceptable"),
     ("wrong_unflagged", "wrong & unflagged"),
     ("flag_rate", "flag rate"),
     ("accuracy_agreed", "accuracy, agreed labels"),
@@ -152,21 +155,29 @@ def run_info(systems: Sequence[str], runs: int, polls: Sequence[str], settings: 
     }
 
 
+def _plain(value: Any) -> Any:
+    return value.model_dump(mode="json") if hasattr(value, "model_dump") else str(value)
+
+
 def _run_one(system: str, poll_id: str, k: int, settings: Settings, client: LLMClient,
              out_dir: Path) -> dict[str, Any]:
     row: dict[str, Any] = {"system": system, "poll_id": poll_id, "run": k}
-    try:
-        report, output = SYSTEMS[system](load_poll(poll_id, settings), settings, client, run_seed(poll_id, k))
-    except LLMError as err:
-        row["error"] = str(err)
-        print(f"{system} {poll_id} run {k}: failed ({err})", file=sys.stderr)
+    poll = load_poll(poll_id, settings)
+    for attempt in (1, 2):  # a failed run is retried once; a poor score never is (spec §8.6)
+        try:
+            report, output = SYSTEMS[system](poll, settings, client, run_seed(poll_id, k))
+            break
+        except LLMError as err:
+            print(f"{system} {poll_id} run {k}: attempt {attempt} failed ({err})", file=sys.stderr)
+            row["error" if attempt == 2 else "first_error"] = str(err)
+    else:
         return row
     report.meta.run_index = 1  # eval runs are repeats for stability, not re-runs (spec §6)
     folder = out_dir / system
     (folder / f"{poll_id}_run{k}.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
     if output is not None:
         text = (output.model_dump_json(indent=2) if hasattr(output, "model_dump_json")
-                else json.dumps(output, indent=2, default=str))
+                else json.dumps(output, indent=2, default=_plain))
         (folder / f"{poll_id}_run{k}.output.json").write_text(text, encoding="utf-8")
     row.update(score_report(report, settings))
     print(f"{system} {poll_id} run {k}: done", file=sys.stderr)
@@ -180,7 +191,12 @@ def run_all(systems: Sequence[str], runs: int, polls: Sequence[str], settings: S
         (out_dir / system).mkdir(parents=True, exist_ok=True)
     jobs = [(system, poll_id, k) for system in systems for poll_id in polls for k in range(1, runs + 1)]
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        scores = list(pool.map(lambda job: _run_one(*job, settings, client, out_dir), jobs))
+        # The double call waits for the others, so with a cache its first call is the strong baseline's own run.
+        done = {}
+        for later in (False, True):
+            batch = [job for job in jobs if (job[0] == "double") == later]
+            done.update(zip(batch, pool.map(lambda job: _run_one(*job, settings, client, out_dir), batch)))
+    scores = [done[job] for job in jobs]
 
     (out_dir / "scores.json").write_text(json.dumps(scores, indent=2), encoding="utf-8")
     (out_dir / "summary.md").write_text(summarise(scores, systems), encoding="utf-8")

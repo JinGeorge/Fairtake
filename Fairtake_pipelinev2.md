@@ -397,6 +397,7 @@ The app is out of scope for this spec, but the pipeline's guarantees depend on f
 
 - `baseline/single_call.py` (**strong baseline**): one LLM call with the question and all scrubbed, wrapped responses. The model must assign **every response ID** to a theme (or to an exclusion reason) and give each theme a label, a group type (same fixed set as 4.2) and a summary. Counts, `kind` and `x_of_y` are then computed by the **same counting code** as the pipeline. This is the comparison that matters; it is not a straw man.
 - `baseline/single_call_naive.py` (**naive baseline**): the model also writes the counts and the majority call itself. Kept in the code as an optional extra (`--systems naive`); it is **not part of the results table**, because the strong baseline is the comparison that matters.
+- `baseline/double_call.py` (**double call**, Milestone 2): the strong baseline run twice with different seeds. The first run is the report; a stance- or group-level call is marked `robust: false` when the second run gives a different `kind` or a different leading view (views are matched by the responses they share, never with the key). It asks whether a warning is available without the pipeline. For evaluation only: its headline text does not mention the warning.
 
 **What each comparison shows.** Strong vs pipeline, the reported comparison, isolates the separate codebook, per-response evidence, double coding and second pass. Naive vs strong, if run, isolates "code counts". On 40 cleanly written synthetic responses the strong baseline may tie the pipeline on label accuracy; that is a valid result and is reported as such. The pipeline's expected advantages are on larger and messier polls (Milestone 2) and on the robustness flag, which the baselines cannot produce.
 
@@ -434,12 +435,25 @@ The app is out of scope for this spec, but the pipeline's guarantees depend on f
   Poll 5 sits one label away from the 0.60 threshold, so it is the main Milestone 1 test of the robustness flag.
 
 - **Milestone 1** uses all 5 polls as the **dev set**. Because prompts are tuned on them, Milestone 1 results are reported as dev results, not as a held-out score.
-- **Milestone 2** adds new polls (10 dev + 5 locked test) generated with a **different model family**, plus hand-written hard cases: hedged stances, sarcasm, one-word answers, "+1 to my neighbour", rude-but-valid opinions, prompt-injection attempts (including one that tries to close the `<response>` tag), names and unit numbers, off-topic answers, a 1–2 person minority and a multi-issue poll. **New in v2.2**, the set must also include:
-  - at least one **large poll** (150–200 responses), where a single call is most likely to degrade;
-  - **near-threshold polls**: a top share of exactly 0.60, a 50/50 tie, and a top-two gap of exactly 0.10;
-  - a poll with a **single-respondent view** that is easy to miss.
+- **Milestone 2** tests the frozen pipeline once on 12 new polls and decides whether to keep it (8.6). It replaces the earlier plan of 10 more dev polls and 5 test polls: more dev polls would mean more tuning on polls we wrote ourselves. About 750 responses, on topics not used in the dev set:
 
-  **The test set is locked**: no tuning on it.
+| Type | Polls |
+|---|---|
+| Ordinary, clear result, about 40 responses | 3 |
+| Close to a threshold or tied, about 40 (a top share of exactly 0.60, a 50/50 tie, a top-two gap of exactly 0.10) | 3 |
+| Small, 10–15 responses | 2 |
+| Messy: hedging, sarcasm, one-word answers, "+1 to my neighbour", rude but valid opinions, several issues, prompt injection (one tries to close the `<response>` tag), names and unit numbers, off-topic answers | 2 |
+| Large, 150–200 responses, where a single call is most likely to degrade | 2 |
+
+  At least one poll has a view held by one person.
+  - **Writing:** a model from a **different family** than the pipeline's writes the responses from set splits, in a session that has not seen Fairtake's prompts or rules.
+  - **Checking:** two fresh sessions, separate from the writer and from each other, each label every response. They see the question, the responses and the list of views with definitions, but not the intended answers, the target splits or Fairtake's prompts. Neither uses the pipeline's model. The outcome is fixed by rule, not by judgment:
+    - at least one labeller agrees with the intended answer: the key stands;
+    - both give the same different answer: both readings are accepted, as an overlay alternative with a reason;
+    - all three differ: the response is rewritten and labelled again before locking.
+
+    How often each labeller agrees with the key is reported. **Limit:** no person checks the labels, so a misreading that the writer and labellers share would go unnoticed. Published results must say so.
+  - **Locking:** polls, keys and overlays go in a new folder and are committed before any system runs on them. After that nothing in them changes. The loader and scorer rules above apply to this folder too. `evalset/` stays untouched.
 
 ### 8.2 Stance matching (`eval/match.py`)
 
@@ -456,7 +470,8 @@ Pipeline stance IDs are invented by Call 1, so they must be mapped to key views 
 2. **Share MAE**: mean absolute error between reported and true share per key view.
 3. **Minority recall**: fraction of true views with share ≤ 0.15 that are matched to a reported theme.
 4. **Majority-call correctness**: reported `kind` at stance level and group level equals the expected `kind` (table in 8.1).
-5. **Robustness flag (new in v2.2)**, pipeline only:
+   - **Acceptable calls (Milestone 2):** a second, separate mark. A call is also *acceptable* if it is the result of some combination of the label readings the overlay accepts (for example, 22 to 24 of 40 allows both a narrow majority and a majority). The combinations are worked out from the key and overlay alone, never from a report. The strict mark stays the reported metric for the dev set, so its published results do not change.
+5. **Robustness flag (new in v2.2)**, pipeline and double call:
    - **wrong-and-robust count**: calls where `kind` is wrong and `robust` is true. This is the worst error, a confident wrong result. Target 0.
    - flag rate: share of calls with `robust: false`. A flag on every call would be useless, so this is reported beside the count above.
    - **disagreement as an error signal**: label accuracy on `agreed` labels vs `contested` labels, and `pass_agreement` per poll.
@@ -480,6 +495,24 @@ Used only where code cannot decide: `must_mention` items about reasons and conce
 ### 8.5 Results
 
 `eval/run_all.py` runs the pipeline and the strong baseline on a split (the naive baseline only when asked for), and writes `results/<timestamp>/` with per-poll metrics, a summary table (mean ± sd, overall and per poll), the commit, models and settings used (`run_info.json`), all raw outputs and the list of overlay alternative labels used. Runs go in parallel, up to `eval.workers` at a time. A results-table run uses `--fresh-cache`, so no answer is replayed from an earlier run.
+
+### 8.6 Keep the pipeline or switch (Milestone 2)
+
+Written on 2026-12-22, before any test poll existed. On the dev set the pipeline and the strong baseline tie on label accuracy and on correct calls, so the pipeline has to earn its extra calls and code on polls it was not tuned on.
+
+**Compared:** A, the pipeline; B, the strong baseline; C, the double call. All prompts, rules and thresholds are frozen from the commit that adds this section until the decision is made. Each system gives 3 results per poll; C's first call is B's own run.
+
+**Silently wrong poll:** in at least 2 of the 3 results, at least one majority call is not acceptable (8.3) and carries no warning (`robust` is not `false`). A sub-issue missing from the report counts as an unacceptable call. Technical failures are retried once; a result that still has no scored report counts as silently wrong, since the organiser gets nothing usable.
+
+**Keep A only if all of these hold:**
+1. A has at least 3 fewer silently wrong polls than B, and at least 2 fewer than C.
+2. A warns on at most 25% of its acceptable calls. Calls where the key and overlay allow more than one result are left out for every system: "not settled" is a fair answer there, not a false alarm. (Added before any test polls existed, after a dry run on the dev results showed poll 4 fines counting against the pipeline.)
+3. A is no worse than B on mean minority recall and total leakage.
+
+**Otherwise use C** if it has at least 2 fewer silently wrong polls than B and passes conditions 2 and 3. **Otherwise use B.** Ties go to the simpler option.
+
+`eval/decide.py` applies the rule to `scores.json`. Twelve polls can show a large difference, not a small one; that is why ties go to the simpler option. The run happens once, and its result is published whatever it is. A small poll with real, consenting people is a useful extra check, but does not count towards the decision.
+
 
 Ablations via config flags: `shuffle=false`, `validation_retry=false`, `other_second_pass=false`, `double_coding=false`, `pass_b_model=<other model>`, `privacy_review=false`, `call2_model=strong`.
 
@@ -511,6 +544,7 @@ Fairtakev1/
   baseline/
     single_call.py
     single_call_naive.py
+    double_call.py            # the strong baseline twice; warns when the calls differ
   eval/
     overlays/                 # hand-written; scorer only
     keys.py                   # key + overlay adapter; scorer only
@@ -518,6 +552,7 @@ Fairtakev1/
     score.py
     judge.py
     run_all.py
+    decide.py                 # keep-or-switch rule (8.6)
   results/
   tests/                      # unit tests for all deterministic code
 ```
@@ -551,8 +586,10 @@ Milestone 1 targets (dev, mean of 3 runs per poll):
 - ≤ 6 LLM calls on a typical poll, never more than 10
 
 ### Milestone 2
-7. New dev and locked test polls (8.1), judge calibration, injection metric.
-8. **Final run on test**, with the results table.
+7. Decision rule, double call, acceptable calls and `eval/decide.py` (8.3, 8.6).
+8. Twelve new polls, checked by two independent labelling sessions and locked (8.1).
+9. **One run on the locked polls**, then apply the decision rule and publish the result. Switching the app over, if the rule says so, is a separate step.
+10. After the decision: judge calibration and the injection metric (8.3, 8.4), for the system that is kept.
 
 ---
 
@@ -631,3 +668,5 @@ The v2 → v2.1 change list is in `FAIRTAKE_PIPELINE.md` §12.
 | Call 1 still sometimes split the leading answer into small variants despite the one-answer rule (poll 1, app end-to-end check: `extend` 23 + 3 + 1 + 1 of 40). Both passes shared the codebook and agreed, so the narrow majority was reported as robust although the answer had 28 of 40, a clear majority. Poll 1 is a `choice` question, so no group links the variants and a group-based check cannot see it | Call 1 links each variant to its main stance (`variant_of`), checked in code; the stance-level robustness check also recounts with variants folded into their root, and `unsettled_by` names the reason. Counts and themes are unchanged | 4.2, 4.7, 5 |
 
 **Evaluation scope (2026-12-22, no pipeline change).** The Milestone 1 results table compares the pipeline with the strong baseline only, over 3 runs per poll instead of 5. The naive baseline stays available but is not reported (§7, §8.3, §8.5, §10).
+
+**Evaluation change (2026-12-22, no pipeline change).** Milestone 2 is now one run of the frozen pipeline on 12 unseen polls, with a decision rule fixed in advance for keeping the pipeline or switching to a single call (§7, §8.1, §8.3, §8.6, §10).
