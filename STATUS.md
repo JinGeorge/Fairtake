@@ -55,7 +55,7 @@ One run at commit `ba472f8`: 6 locked polls, 250 responses, 3 results per versio
 - **Closest miss:** late fees, run 1. The single call put 3 plain supporters in `other`, leaving 24 of 40, exactly on the 60% line. One more would have made the result wrong, with no warning.
 - **Grouping still varies:** the single call sometimes gives each condition its own one-person view (late fees and phones, 2 of 3 runs each) and once split street-party conditions into four groups. Apart from the miss above, side totals were right in those reports.
 - **Common ground** was found in most reports, but some points are generic.
-- **Limits:** the labeller agreed with the writer on all 250 responses, so there was little real ambiguity; no person checked the labels; and how real people respond is still untested. The writer and labeller models have not been named yet.
+- **Limits:** the labeller agreed with the writer on all 250 responses, so there was little real ambiguity; no person checked the labels; and how real people respond is still untested. The writer and labeller models are not recorded, so the rule that the writer is neither a Claude nor an OpenAI model is unconfirmed.
 
 ## Step 5 notes (differences from the app spec)
 

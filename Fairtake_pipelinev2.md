@@ -524,7 +524,7 @@ Written on 2026-12-22, before any test poll existed. On the dev set the pipeline
 Written on 2026-12-22, before any of these polls existed. One Claude model wrote and labelled the 12 polls in 8.6, and its responses were very clear. This check repeats the comparison on polls written by a model of another family. It is not a test with real people, and does not show how real people respond.
 
 - **Set:** 6 polls, 250 responses, on new topics (`evalset_unseen2/plan.json`), with more vague, contradictory and sarcastic answers, changes of mind, scattered conditions, and names and home numbers.
-- **Writer:** chosen by the project owner; neither a Claude model nor of the pipeline's family (OpenAI). Its name is recorded with the result.
+- **Writer:** chosen by the project owner; neither a Claude model nor of the pipeline's family (OpenAI). Its name was to be recorded with the result; the project owner chose to leave it out, so this condition is unconfirmed.
 - **Labels:** the writer states the view it meant. One other model labels every response without seeing that. Where they differ, both readings are accepted. No person checks the labels, so a mistake by the labeller makes the scoring more lenient; the agreement rate is reported.
 - **Locking:** as in 8.1, before any system runs.
 - **Compared:** the app's single mode (§16) and the full pipeline, 3 runs per poll. Prompts, rules and thresholds are frozen until the decision, and are never tuned on these polls.
