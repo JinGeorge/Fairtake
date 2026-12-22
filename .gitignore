@@ -6,4 +6,5 @@ __pycache__/
 .claude/settings.local.json
 .claude/worktrees/
 results/
+evalset_unseen2/inbox/
 .claude/launch.json

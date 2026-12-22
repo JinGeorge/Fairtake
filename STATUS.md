@@ -26,7 +26,7 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 ## Next
 
-1. A small poll with real, consenting people. The unseen polls held little real ambiguity. The full pipeline stays in the code until this confirms the switch.
+1. **Second check (spec §8.7):** 6 new polls written by a model of another family, single call vs full pipeline. The rule, plan, prompts and importer are ready; the polls are not written yet. The full pipeline stays in the code until this is decided. It replaces the small poll with real people, which we don't have the capacity for, so how real people respond stays untested.
 
 Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
 

@@ -124,7 +124,7 @@ def digests(root: Path = ROOT) -> dict[str, str]:
 
 def check_lock(root: Path = ROOT) -> None:
     if json.loads((root / "LOCK.json").read_text(encoding="utf-8")) != digests(root):
-        raise ValueError("evalset_unseen/ differs from LOCK.json: the test polls must not change")
+        raise ValueError(f"{root.name}/ differs from LOCK.json: the test polls must not change")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
