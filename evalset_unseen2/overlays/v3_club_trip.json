@@ -1,0 +1,15 @@
+{
+  "poll_id": "v3_club_trip",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "coast": null,
+        "mountains": null,
+        "lakes": null
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

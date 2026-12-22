@@ -1,0 +1,182 @@
+[
+  {
+    "id": "v1_late_fees",
+    "type": "clear result",
+    "question": "Should our village library stop charging late fees on overdue books?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the late fees to end."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Wants to keep the late fees."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 27,
+      "oppose": 9,
+      "conditional": 4
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "extra": "The 4 `conditional` people each want something different."
+  },
+  {
+    "id": "v2_street_party",
+    "type": "close, scattered conditions",
+    "question": "The street committee proposes closing our road for a party on the first Saturday in June. Do you support this?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the party with the road closed as proposed."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the road closed for a party."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 16,
+      "oppose": 15,
+      "conditional": 14
+    },
+    "noise": {},
+    "names": 3,
+    "sub_issues": null,
+    "extra": "The 14 `conditional` people have at least 6 different conditions between them, some shared by two or three people."
+  },
+  {
+    "id": "v3_club_trip",
+    "type": "choice, changes of mind",
+    "question": "Where should our walking club go for this year's weekend trip: the coast, the mountains or the lakes?",
+    "views": {
+      "coast": {
+        "group": null,
+        "meaning": "Prefers the coast."
+      },
+      "mountains": {
+        "group": null,
+        "meaning": "Prefers the mountains."
+      },
+      "lakes": {
+        "group": null,
+        "meaning": "Prefers the lakes."
+      }
+    },
+    "counts": {
+      "coast": 21,
+      "mountains": 12,
+      "lakes": 7
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "extra": "At least 8 people talk about two of the places, or start with one and settle on another by the end."
+  },
+  {
+    "id": "v4_laundry",
+    "type": "two questions, off-topic answers",
+    "question": "The building committee proposes two changes to the shared laundry: (A) an online booking system, and (B) a charge of $2 per wash. What do you think of each?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with this change."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Disagrees with this change."
+      }
+    },
+    "counts": {
+      "A support, B support": 14,
+      "A support, B oppose": 15,
+      "A oppose, B oppose": 9,
+      "A support, B not mentioned": 5,
+      "A oppose, B support": 2
+    },
+    "noise": {
+      "off_topic": 3,
+      "low_content": 2
+    },
+    "names": 5,
+    "sub_issues": [
+      "booking",
+      "charge"
+    ],
+    "extra": ""
+  },
+  {
+    "id": "v5_winter_meetings",
+    "type": "close to a threshold, off-topic answers",
+    "question": "Should our history society hold its monthly meetings online from November to February?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the winter meetings online."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the winter meetings online."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      },
+      "both": {
+        "group": "alternative",
+        "meaning": "Wants a different arrangement in its place, such as meeting in person with a video link, without simply saying no."
+      }
+    },
+    "counts": {
+      "support": 19,
+      "oppose": 14,
+      "conditional": 8,
+      "both": 4
+    },
+    "noise": {
+      "off_topic": 3,
+      "low_content": 2
+    },
+    "names": 5,
+    "sub_issues": null,
+    "extra": "The 8 `conditional` people have at least 5 different conditions between them."
+  },
+  {
+    "id": "v6_phones",
+    "type": "small, on a threshold",
+    "question": "The youth club proposes that members hand in their phones at the door and collect them when they leave. What do you think?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with handing in phones."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Disagrees with handing in phones."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 15,
+      "oppose": 8,
+      "conditional": 2
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "extra": ""
+  }
+]

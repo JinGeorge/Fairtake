@@ -26,7 +26,7 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 ## Next
 
-1. A small poll with real, consenting people. The unseen polls held little real ambiguity. The full pipeline stays in the code until this confirms the switch.
+1. Remove the full pipeline from the code, as the rule in spec §8.7 says. Older two-pass reports must still display.
 
 Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
 
@@ -36,6 +36,26 @@ Before real use: anti-stuffing options (`deferrals.md` §8), then set the size g
 - **Live check (poll 1):** two live runs (app, reference) can't match exactly: different seeds, and the model is not deterministic. Pass criteria, fixed before the first run: same received / respondents / exclusions, same stance-level result and leading view, every key view found, each view's count within ±2, no leakage. The script keeps the app run's uncleaned report in memory only to score it, and checks it cleans to the stored report.
 - **Results, 2026-12-10:** run 1 failed (counts: `extend` 25 vs 28); run 2 failed (result: the reference split `extend` into 23 + 3 + 1 + 1, a narrow majority marked robust, wrong and unflagged). Both failures came from Call 1 splitting a view, on either side, not from the app; this led to PR #14. Run 3, after #14: passed 7 of 7 (both majority `extend`, robust; 27 vs 28 / 8 / 4; F1 0.99 vs 1.00; 5 calls each). The new variant flag did not fire live in run 3.
 - **Test-only setting:** the form's rate limit is raised in the test and the script, because all 40 submits come from one client.
+
+## Second check: polls by another writer (2026-12-22)
+
+One run at commit `ba472f8`: 6 locked polls, 250 responses, 3 results per version per poll, `gpt-6-luna`, `reasoning_effort: low`, empty cache, 157 LLM calls (`results/second-20261222`, not tracked). All 36 results scored. Rule: spec §8.7.
+
+| | Single call (app) | Full pipeline |
+|---|---|---|
+| Silently wrong polls | 0 | 0 |
+| Majority calls correct | 39 of 39 | 39 of 39 |
+| Wrong labels (of 855) | 27 | 11 |
+| Minority recall | 1.00 | 1.00 |
+| Names or home numbers in reports | 0 | 0 |
+| LLM calls per poll | 3.2 | 5.5 |
+| Latency per poll (5 runs at a time) | 15 s | 32 s |
+
+- **Decision: the single call stays**, and the full pipeline can be removed.
+- **Closest miss:** late fees, run 1. The single call put 3 plain supporters in `other`, leaving 24 of 40, exactly on the 60% line. One more would have made the result wrong, with no warning.
+- **Grouping still varies:** the single call sometimes gives each condition its own one-person view (late fees and phones, 2 of 3 runs each) and once split street-party conditions into four groups. Apart from the miss above, side totals were right in those reports.
+- **Common ground** was found in most reports, but some points are generic.
+- **Limits:** the labeller agreed with the writer on all 250 responses, so there was little real ambiguity; no person checked the labels; and how real people respond is still untested. The writer and labeller models are not recorded, so the rule that the writer is neither a Claude nor an OpenAI model is unconfirmed.
 
 ## Step 5 notes (differences from the app spec)
 

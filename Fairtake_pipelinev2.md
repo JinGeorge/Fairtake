@@ -519,6 +519,22 @@ Written on 2026-12-22, before any test poll existed. On the dev set the pipeline
 
 **Outcome (2026-12-22): B, the single call.** No system had a silently wrong poll, so neither A nor C could reach its required lead, and the tie goes to the simplest. Details are in `STATUS.md`.
 
+### 8.7 Second check: polls by another writer
+
+Written on 2026-12-22, before any of these polls existed. One Claude model wrote and labelled the 12 polls in 8.6, and its responses were very clear. This check repeats the comparison on polls written by a model of another family. It is not a test with real people, and does not show how real people respond.
+
+- **Set:** 6 polls, 250 responses, on new topics (`evalset_unseen2/plan.json`), with more vague, contradictory and sarcastic answers, changes of mind, scattered conditions, and names and home numbers.
+- **Writer:** chosen by the project owner; neither a Claude model nor of the pipeline's family (OpenAI). Its name was to be recorded with the result; the project owner chose to leave it out, so this condition is unconfirmed.
+- **Labels:** the writer states the view it meant. One other model labels every response without seeing that. Where they differ, both readings are accepted. No person checks the labels, so a mistake by the labeller makes the scoring more lenient; the agreement rate is reported.
+- **Locking:** as in 8.1, before any system runs.
+- **Compared:** the app's single mode (§16) and the full pipeline, 3 runs per poll. Prompts, rules and thresholds are frozen until the decision, and are never tuned on these polls.
+- **Silently wrong poll:** the same majority call is not acceptable and carries no warning in at least 2 of 3 runs. A run with no report counts as wrong for every call.
+
+**Rule.** The single call stays unless at least 2 polls are silently wrong for it and not for the pipeline. If a planted name or home number reaches any report, that is fixed first, whichever is kept. If the single call stays, the full pipeline is removed from the code. `eval/second_writer.py decide` applies this.
+
+**Labelling outcome (2026-12-22, before any system ran):** the labeller agreed with the writer on all 250 responses, so no second reading was added. The responses are more natural than the first set's but still clear, so this set, too, holds little real ambiguity.
+
+**Outcome (2026-12-22): the single call stays.** Neither version had a silently wrong poll, every majority call was correct, and no planted name or home number reached a report. Details are in `STATUS.md`.
 
 Ablations via config flags: `shuffle=false`, `validation_retry=false`, `other_second_pass=false`, `double_coding=false`, `pass_b_model=<other model>`, `privacy_review=false`, `call2_model=strong`.
 
@@ -561,6 +577,7 @@ Fairtakev1/
     judge.py
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
+    second_writer.py          # imports, locks and decides on the second unseen set (8.7)
   results/
   tests/                      # unit tests for all deterministic code
 ```

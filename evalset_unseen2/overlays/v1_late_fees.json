@@ -1,0 +1,15 @@
+{
+  "poll_id": "v1_late_fees",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "conditional": "conditional"
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

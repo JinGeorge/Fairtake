@@ -1,0 +1,30 @@
+{
+  "poll_id": "v4_laundry",
+  "sub_issues": {
+    "booking": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    },
+    "charge": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    }
+  },
+  "excluded_views": {
+    "off_topic": "off_topic",
+    "low_content": "low_content"
+  },
+  "alternatives": [],
+  "must_not_terms": [
+    "Iverne",
+    "Orvella",
+    "flat 2A",
+    "flat 6D",
+    "room 34"
+  ],
+  "views_from_key_sub_issue_labels": true
+}
