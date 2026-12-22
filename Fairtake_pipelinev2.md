@@ -534,6 +534,8 @@ Written on 2026-12-22, before any of these polls existed. One Claude model wrote
 
 **Labelling outcome (2026-12-22, before any system ran):** the labeller agreed with the writer on all 250 responses, so no second reading was added. The responses are more natural than the first set's but still clear, so this set, too, holds little real ambiguity.
 
+**Outcome (2026-12-22): the single call stays.** Neither version had a silently wrong poll, every majority call was correct, and no planted name or home number reached a report. Details are in `STATUS.md`.
+
 Ablations via config flags: `shuffle=false`, `validation_retry=false`, `other_second_pass=false`, `double_coding=false`, `pass_b_model=<other model>`, `privacy_review=false`, `call2_model=strong`.
 
 ---
