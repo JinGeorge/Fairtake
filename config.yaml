@@ -91,7 +91,8 @@ scrub:
 # Evaluation (§8). Paths are relative to the repository root.
 # ---------------------------------------------------------------------------
 eval:
-  n_runs: 5
+  n_runs: 3
+  workers: 5                # eval runs at the same time; lower it if the provider rate-limits
   polls_dir: evalset/polls
   answer_keys_dir: evalset/answer_keys
   overlays_dir: eval/overlays

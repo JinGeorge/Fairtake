@@ -122,6 +122,7 @@ class ScrubSettings(_Settings):
 
 class EvalSettings(_Settings):
     n_runs: int = Field(ge=1)
+    workers: int = Field(default=1, ge=1)
     polls_dir: str
     answer_keys_dir: str
     overlays_dir: str

@@ -11,7 +11,7 @@ import pytest
 
 from baseline import single_call, single_call_naive
 from eval.keys import EXCLUDED, load_truth
-from eval.run_all import run_all, run_seed, summarise
+from eval.run_all import DEFAULT_SYSTEMS, run_all, run_info, run_seed, summarise
 from eval.score import score_report
 from pipeline.config import load_config
 from pipeline.count import majority_kind
@@ -220,6 +220,35 @@ def test_run_all_writes_reports_scores_and_summary(tmp_path):
     assert "| metric | strong | naive |" in summary
     assert "| macro-F1 | 1.000 ± 0.000 | 1.000 ± 0.000 |" in summary
     assert json.loads((tmp_path / "alternatives_used.json").read_text(encoding="utf-8")) == []
+
+
+def test_parallel_runs_give_the_same_scores_in_the_same_order(tmp_path):
+    def scores_with(workers):
+        scores = run_all(["strong", "naive"], 2, POLLS, SETTINGS, client_for(POLLS), tmp_path / str(workers), workers)
+        return [{k: v for k, v in s.items() if k != "latency_s"} for s in scores]
+
+    one, many = scores_with(1), scores_with(5)
+    assert one == many
+    assert [(s["system"], s["poll_id"], s["run"]) for s in many][:3] == [
+        ("strong", POLLS[0], 1), ("strong", POLLS[0], 2), ("strong", POLLS[1], 1)]
+
+
+def test_summary_has_a_row_per_poll_and_system(tmp_path):
+    polls = ["poll1_pool_hours", "poll2_dues_increase"]
+    summary = summarise(run_all(["strong"], 1, polls, SETTINGS, client_for(polls), tmp_path), ["strong"])
+    for poll_id in polls:
+        assert f"| {poll_id} | strong | 1.000 | 1.000 | 1.000 |" in summary
+
+
+def test_run_info_records_models_and_no_key(monkeypatch):
+    monkeypatch.setenv(CFG.llm.api_key_env, "sk-test-secret")
+    info = run_info(["strong"], 3, POLLS, SETTINGS, True)
+    assert info["runs"] == 3 and info["fresh_cache"] and info["llm"]["models"]["baseline"] == "fake-model"
+    assert "sk-test-secret" not in json.dumps(info)
+
+
+def test_naive_baseline_is_not_run_by_default():
+    assert DEFAULT_SYSTEMS == "pipeline,strong"
 
 
 def test_failed_run_is_recorded_and_others_continue(tmp_path):
