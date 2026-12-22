@@ -8,7 +8,7 @@ Members submit free-text views on an issue through single-use links. Only the AI
 
 LLM summaries tend to under-represent minority views and misstate close splits. In Fairtake the LLM only **reads and labels**: it proposes a codebook of stances, then labels each response with one stance and an evidence quote, in two independent passes. **Code does the rest**: it checks every label, counts, applies fixed majority rules, flags any majority call that could change with the responses the two passes disagree on, orders the views, and blocks any quoted or identifying text from reaching the report.
 
-An evaluation harness compares this against a strong single-call baseline (same counting code) and a naive one (the model writes its own counts). The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.3). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
+An evaluation harness compares this against a strong single-call baseline (same counting code). The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.4). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
 
 ## Components
 
@@ -28,7 +28,7 @@ Metrics include per-response stance accuracy (macro-F1), share error, minority r
 
 ## Status
 
-Evaluation set done. Pipeline spec revised to v2.2 (stance coding with double coding). Next: Milestone 1, starting with the schema and deterministic counting code with unit tests, then the scorer, baselines and pipeline, scored on the 5 polls as a dev set.
+The evaluation set, the AI pipeline (Milestone 1) and the web app MVP are built. Results so far come from the 5 polls the prompts were tuned on, not a held-out test set. Current progress, results and known gaps are in [STATUS.md](STATUS.md).
 
 ## Setup
 

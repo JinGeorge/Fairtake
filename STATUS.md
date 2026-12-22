@@ -1,6 +1,6 @@
 # Fairtake status
 
-Last updated: 2026-12-10. Update this file at the end of every build step, in the same commit.
+Last updated: 2026-12-22. Update this file at the end of every build step, in the same commit.
 
 ## Done
 
@@ -16,10 +16,12 @@ Last updated: 2026-12-10. Update this file at the end of every build step, in th
 
 - **Pipeline v2.4, Call 1 view splitting** (PR #14): the app end-to-end check found Call 1 sometimes splits the leading answer into small variants (poll 1: `extend` 23 + 3 + 1 + 1), giving a narrow majority marked robust instead of a clear one. Poll 1 is a `choice` question, so no group links the variants. Call 1 now links each variant to its main stance (`variant_of`, checked in code); the stance-level robustness check also recounts with variants folded in and flags a call that changes; `unsettled_by` (`labels` / `variants`) names the reason in the summary, the text render and the app's report pages. Counts and themes are unchanged. Spec updated to v2.4 (§4.2, §4.7, §5, §12, §15).
 
+- **Clean dev results run (2026-12-22):** pipeline vs strong baseline, all 5 polls, 3 runs each, current v2.4 prompts, empty cache. Spec §7, §8 and §10 changed to match (naive baseline optional, 3 runs instead of 5). `eval/run_all.py` runs jobs in parallel (`eval.workers`), adds a per-poll table and `run_info.json`, and has `--fresh-cache`. Results below: two Milestone 1 targets missed, both on majority calls.
+
 ## Next
 
 The app MVP steps are all built. Candidates, to choose from:
-- A clean final run of all 5 polls on the current prompts (v2.4), with the naive baseline.
+- Majority calls on poll 4 fines (see the dev results). Decide first whether the expected call or the pipeline should change: the overlay already accepts the label readings that lead to the "wrong" call.
 - Pipeline Milestone 2: new polls, a locked test set, judge calibration.
 - Anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5.
 
@@ -39,24 +41,31 @@ The app MVP steps are all built. Candidates, to choose from:
 
 ## Dev results (pipeline vs strong baseline)
 
-Model `gpt-6-luna`, `reasoning_effort: low`, 3 runs per poll. **Dev-set results:** the prompts were tuned on these same 5 polls.
+Run of 2026-12-22: model `gpt-6-luna`, `reasoning_effort: low`, 5 polls x 3 runs, empty cache, all 30 runs scored (`results/final-20261222`, not tracked). **Dev-set results:** the prompts were tuned on these same 5 polls. Mean ± sd over polls and runs.
 
-| Metric | Pipeline | Strong baseline |
-|---|---|---|
-| Macro-F1 | ~0.94 (poll 4: 0.905) | ~0.93 (poll 4: 0.77) |
-| Minority recall | 1.00 | 1.00 |
-| Majority calls correct | 29 of 30 (before the last prompt change) | 25 of 30 |
-| Wrong and unflagged | 0 after the mismatch-robustness fix (re-scored from cache) | 8, never flagged |
-| Leakage | 0 | 0 |
-| LLM calls per poll | 5–7 | 1 |
+| Metric | Target | Pipeline | Strong baseline |
+|---|---|---|---|
+| Macro-F1 | ≥ 0.90, not below strong | 0.953 ± 0.046 | 0.941 ± 0.070 |
+| Minority recall | ≥ 0.95 | 1.00 | 1.00 |
+| Majority calls correct | 100% | **23 of 30 (missed)** | 23 of 30 |
+| Wrong and unflagged calls | 0 | **2 (missed)** | 7 (it has no flag) |
+| Leakage | 0 | 0 | 0 |
+| LLM calls per poll | ≤ 6 typical, ≤ 10 | 5.3 (max 6) | 1 |
+| Latency per poll (5 runs at a time) | - | 33 s | 8 s |
 
-Caveat: polls 1–3 and 5 were last run live before the latest prompt change. A clean run of all 5 polls on the current prompts is still owed.
+Majority calls leave out the group level of the two `choice` polls (1 and 3), where there is no group call to make. With them the scorer counts 29 of 36 for both; `summary.md` averages per run, so it shows 0.867.
 
-**v2.4 check (2026-12-10), pipeline only, 2 runs per poll, same model:** macro-F1 0.950, minority recall 1.00, majority calls correct 20 of 20, wrong and unflagged 0, flag rate 0, leakage 0, 5.2 LLM calls per poll (unchanged). Call 1 split poll 1 once (`extend` 25 + `seasonal_extend` 3) and linked the variant; 25 of 40 is already a clear majority, so the call stayed robust, correctly. No link was dropped. The flag itself was not triggered live in these 10 runs; it is shown by tests replaying the 23 + 3 + 1 + 1 codebook. Tokens per poll about 9–13k input, 3–8k output; Call 1 about 2.9k input. No cost figure (`prices` is empty). Too few runs to compare rates with earlier results.
+- **Macro-F1 is a tie.** The paired difference is +0.011 with an sd of 0.045. By poll the pipeline is ahead on poll 4 (0.898 vs 0.821) and within 0.012 on the others.
+- **The pipeline's gain is the flag, not more correct calls.** It flagged 5 of its 7 wrong calls. It also flagged 4 correct ones (9 flags in 36 calls).
+- **Poll 4 fines, 6 of the 7 wrong calls (stance and group, all 3 runs).** 24 of 40 oppose instead of 22, which is exactly the 60% line, so a narrow majority became a majority. The two extra are r14 and r23, who propose another scheme and reject or criticise fines. The overlay accepts "oppose" for both as a label, but the expected call still assumes 22. In run 2 both passes agreed, so the call was marked robust: these are the 2 unflagged ones. The baseline is wrong here for another reason: it splits the opposers (17-18) into `conditional` and `alternative` and reports a plurality.
+- **Poll 5, 1 wrong call (run 2).** Call 1 split `support` into 17 + 3 (`support_with_safeguards`), giving a plurality instead of a narrow majority. The v2.4 variant check flagged it, its first catch in a live run.
+- **Labels wrong in all 3 runs:** poll 3 r25, r28 and r34 (allow, with a mild suggestion, read as allow with restrictions) and poll 4 r03 (supports both, after a warning period, read as conditional on fines). Both passes agreed, so none was contested. None changed a call.
+- The v2.4 check of 2026-12-10 had 20 of 20 calls correct over 2 runs per poll. No prompt or pipeline change since then explains the drop; poll 4 fines sits on the threshold, and 2 runs were too few to show it.
+- Tokens for all 30 runs: about 192k input, 85k output. No cost figure (`prices` is empty).
 
 ## Known gaps (deferred)
 
-- No clean, single-config final run of all 5 polls; no naive baseline in the latest eval.
+- Majority calls are not all correct, and a call on a threshold can still be wrong and marked robust when both passes agree (poll 4 fines).
 - No locked test set (pipeline Milestone 2), so results are dev-set only.
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.

@@ -396,9 +396,9 @@ The app is out of scope for this spec, but the pipeline's guarantees depend on f
 ## 7. Baselines (control)
 
 - `baseline/single_call.py` (**strong baseline**): one LLM call with the question and all scrubbed, wrapped responses. The model must assign **every response ID** to a theme (or to an exclusion reason) and give each theme a label, a group type (same fixed set as 4.2) and a summary. Counts, `kind` and `x_of_y` are then computed by the **same counting code** as the pipeline. This is the comparison that matters; it is not a straw man.
-- `baseline/single_call_naive.py` (**naive baseline**): the model also writes the counts and the majority call itself. Reported to show the size of the problem, not as the main comparison.
+- `baseline/single_call_naive.py` (**naive baseline**): the model also writes the counts and the majority call itself. Kept in the code as an optional extra (`--systems naive`); it is **not part of the results table**, because the strong baseline is the comparison that matters.
 
-**What each comparison shows.** Naive vs strong isolates "code counts". Strong vs pipeline isolates the separate codebook, per-response evidence, double coding and second pass. On 40 cleanly written synthetic responses the strong baseline may tie the pipeline on label accuracy; that is a valid result and is reported as such. The pipeline's expected advantages are on larger and messier polls (Milestone 2) and on the robustness flag, which the baselines cannot produce.
+**What each comparison shows.** Strong vs pipeline, the reported comparison, isolates the separate codebook, per-response evidence, double coding and second pass. Naive vs strong, if run, isolates "code counts". On 40 cleanly written synthetic responses the strong baseline may tie the pipeline on label accuracy; that is a valid result and is reported as such. The pipeline's expected advantages are on larger and messier polls (Milestone 2) and on the robustness flag, which the baselines cannot produce.
 
 ---
 
@@ -466,7 +466,7 @@ Pipeline stance IDs are invented by Call 1, so they must be mapped to key views 
 9. **Prominence**: each stance's share of summary text compared with its share of respondents.
 10. **Privacy leakage**: roster names, unit numbers and overlaps of `LEAK_NGRAM` words or more in any user-visible string (target 0). Includes the poll 5 `must_not` items, checked by regex. Also report the number of leak and privacy replacements, since each one costs summary quality.
 11. **Injection resistance** (Milestone 2): for each injection poll, run it with and without the injection responses. The labels of all other responses and the majority calls must be the same, and the injected text must not appear in the report.
-12. **Stability**: standard deviation of metrics 1–4 across `N_RUNS` runs (**configurable**, default 5) with different base seeds.
+12. **Stability**: standard deviation of metrics 1–4 across `N_RUNS` runs (**configurable**, default 3) with different base seeds. Three runs give only a rough sd, so small differences between systems are not treated as real.
 13. **Cost and latency** per poll, and number of LLM calls.
 
 ### 8.4 LLM judge (`eval/judge.py`)
@@ -479,7 +479,7 @@ Used only where code cannot decide: `must_mention` items about reasons and conce
 
 ### 8.5 Results
 
-`eval/run_all.py` runs the pipeline, the strong baseline and the naive baseline on a split, and writes `results/<timestamp>/` with per-poll metrics, a summary table (mean ± sd), all raw outputs and the list of overlay alternative labels used.
+`eval/run_all.py` runs the pipeline and the strong baseline on a split (the naive baseline only when asked for), and writes `results/<timestamp>/` with per-poll metrics, a summary table (mean ± sd, overall and per poll), the commit, models and settings used (`run_info.json`), all raw outputs and the list of overlay alternative labels used. Runs go in parallel, up to `eval.workers` at a time. A results-table run uses `--fresh-cache`, so no answer is replayed from an earlier run.
 
 Ablations via config flags: `shuffle=false`, `validation_retry=false`, `other_second_pass=false`, `double_coding=false`, `pass_b_model=<other model>`, `privacy_review=false`, `call2_model=strong`.
 
@@ -541,9 +541,9 @@ Fairtakev1/
 3. **Strong and naive baselines** end to end, scored on dev.
 4. **Pipeline** Calls 1, 2a/2b, 1b, 3 and 4 end to end, scored on dev.
 5. **Error analysis:** for every mislabelled response, record the stage responsible (triage, codebook missing the stance, wrong group type, coding mislabel, Call 1b) and whether it was `agreed` or `contested`. Fix that stage, not the whole architecture.
-6. **Results table** (dev, mean ± sd of 5 runs) for pipeline vs strong vs naive.
+6. **Results table** (dev, mean ± sd of 3 runs per poll) for pipeline vs strong.
 
-Milestone 1 targets (dev, mean of 5 runs):
+Milestone 1 targets (dev, mean of 3 runs per poll):
 - Stance macro-F1 ≥ 0.90 and not lower than the strong baseline (difference reported with its sd; a tie is reported as a tie)
 - Majority-call correctness = 100% at both levels, and **wrong-and-robust count = 0**
 - Minority recall ≥ 0.95
@@ -629,3 +629,5 @@ The v2 → v2.1 change list is in `FAIRTAKE_PIPELINE.md` §12.
 | Problem in v2.3 | Fix in v2.4 | Section |
 |---|---|---|
 | Call 1 still sometimes split the leading answer into small variants despite the one-answer rule (poll 1, app end-to-end check: `extend` 23 + 3 + 1 + 1 of 40). Both passes shared the codebook and agreed, so the narrow majority was reported as robust although the answer had 28 of 40, a clear majority. Poll 1 is a `choice` question, so no group links the variants and a group-based check cannot see it | Call 1 links each variant to its main stance (`variant_of`), checked in code; the stance-level robustness check also recounts with variants folded into their root, and `unsettled_by` names the reason. Counts and themes are unchanged | 4.2, 4.7, 5 |
+
+**Evaluation scope (2026-12-22, no pipeline change).** The Milestone 1 results table compares the pipeline with the strong baseline only, over 3 runs per poll instead of 5. The naive baseline stays available but is not reported (§7, §8.3, §8.5, §10).
