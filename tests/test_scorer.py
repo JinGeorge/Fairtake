@@ -12,7 +12,7 @@ from pipeline.config import REPO_ROOT, load_config
 from pipeline.count import count_poll
 from pipeline.finalize import finalize
 from pipeline.loader import list_poll_ids, load_poll
-from schema.report import FinalExclusion, FinalLabel, Stance, SubIssue, WriteOutput
+from schema.report import Stance, SubIssue, WriteOutput
 
 CFG = load_config()
 P = CFG.pipeline
@@ -23,14 +23,12 @@ def sid(view):
     return view if view == "not_addressed" else f"s_{view}"
 
 
-def report_from_truth(poll_id, *, relabel=None, extra_stances=(), contested=(), sub_ids=None,
-                      reverse_subs=False, summaries=None, groups=None):
+def report_from_truth(poll_id, *, relabel=None, extra_stances=(), sub_ids=None,
+                      reverse_subs=False, summaries=None):
     """Build a report through the real count + finalize code from the answer key.
 
     relabel: {rid: stance_id} overrides for the first sub-issue.
     extra_stances: [(stance_id, group)] added to the first sub-issue's codebook.
-    contested: [(rid, alt_stance_id)] marked contested on the first sub-issue.
-    groups: {rid: group} per-response groups set on the first sub-issue.
     """
     truth = load_truth(poll_id, CFG)
     poll = load_poll(poll_id, CFG)
@@ -51,21 +49,15 @@ def report_from_truth(poll_id, *, relabel=None, extra_stances=(), contested=(), 
     if reverse_subs:
         codebook = dict(reversed(list(codebook.items())))
 
-    exclusions = {rid: FinalExclusion(reason=r, status="agreed")
-                  for rid, r in truth.excluded.items() if r in ("off_topic", "low_content")}
+    exclusions = {rid: r for rid, r in truth.excluded.items() if r in ("off_topic", "low_content")}
     labels = {}
     for rid in sorted(truth.respondent_ids + [r for r, why in truth.excluded.items() if why == "no_position"]):
         labels[rid] = {}
         for t in truth.sub_issues:
             view = t.labels.get(rid, "not_addressed")
-            labels[rid][rsub[t.id]] = FinalLabel(stance=sid(view), status="agreed")
+            labels[rid][rsub[t.id]] = sid(view)
     for rid, stance in (relabel or {}).items():
-        labels[rid][rsub[first]] = FinalLabel(stance=stance, status="agreed")
-    for rid, alt in contested:
-        stance = labels[rid][rsub[first]].stance
-        labels[rid][rsub[first]] = FinalLabel(stance=stance, status="contested", alt=alt)
-    for rid, group in (groups or {}).items():
-        labels[rid][rsub[first]] = labels[rid][rsub[first]].model_copy(update={"group": group})
+        labels[rid][rsub[first]] = stance
 
     count = count_poll(
         n_received=len(poll.responses), no_content_ids=[], kept_ids=[r.id for r in poll.responses],
@@ -193,27 +185,30 @@ def test_wrong_unflagged_call_is_counted():
 
 
 def test_wrong_but_flagged_call_is_not_counted():
+    # As a two-pass report, or the double call, marks a doubtful result.
     shifted = _poll2_shift()
-    report = report_from_truth(
-        "poll2_dues_increase",
-        relabel={r: "s_approve" for r in shifted},
-        contested=[(r, "s_reject") for r in shifted],
-    )
+    report = report_from_truth("poll2_dues_increase", relabel={r: "s_approve" for r in shifted})
+    sub = report.sub_issues[0]
+    sub.contested_ids, sub.contested_count = list(shifted), len(shifted)
+    sub.stance_result.robust = sub.group_result.robust = False
     s = score_report(report, CFG)
     assert s["majority_calls_correct"] == 0.0
     assert s["wrong_unflagged"] == 0 and s["flag_rate"] == 1.0
     assert s["accuracy_contested"] == 0.0 and s["accuracy_agreed"] == 1.0
 
 
-def test_wrong_response_groups_lower_group_accuracy_and_flag_the_stance():
+def test_wrong_response_groups_lower_group_accuracy():
+    # Two-pass reports gave each response its own group.
     truth = load_truth("poll2_dues_increase", CFG)
     approve = [rid for rid, v in truth.sub_issues[0].labels.items() if v == "approve"][:4]
-    report = report_from_truth("poll2_dues_increase", groups={rid: "conditional" for rid in approve})
+    report = report_from_truth("poll2_dues_increase")
+    sub = report.sub_issues[0]
+    sub.response_groups.update({rid: "conditional" for rid in approve})
+    sub.group_flags = ["s_approve"]
     s = score_report(report, CFG)
     assert s["response_group_accuracy"] == pytest.approx(36 / 40)
     assert s["group_type_accuracy"] == 1.0  # the stance's own group is still right
     assert s["group_flags"] == {"main": ["s_approve"]}
-    assert report.sub_issues[0].group_result.for_ == 14
 
 
 def test_accepted_alternative_for_abusive_response():

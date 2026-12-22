@@ -8,8 +8,7 @@ the same way.
 The LLM is a fake whose answers depend only on each response's text, never on
 its id or position. The app numbers responses in random database order and
 seeds the shuffle from its own poll id, so with this fake any difference
-between the two reports comes from the app, not from the order. Both analysis
-modes (``pipeline.mode``) are checked. The live
+between the two reports comes from the app, not from the order. The live
 version of this check, with a real LLM, is ``python -m eval.app_e2e``.
 
 Only ``evalset/polls/`` is read (through ``pipeline.loader``); the answer keys
@@ -53,56 +52,25 @@ DIFFERS_BY_DESIGN = ("poll_id",)
 META_DIFFERS_BY_DESIGN = ("base_seed", "run_index", "latency_s", "cost_usd")
 
 
-def _bucket(text: str, salt: str = "") -> int:
-    return int.from_bytes(hashlib.sha256((salt + " ".join(text.split())).encode("utf-8")).digest()[:4], "big")
+def _bucket(text: str) -> int:
+    return int.from_bytes(hashlib.sha256(" ".join(text.split()).encode("utf-8")).digest()[:4], "big")
 
 
 class TextOnlyModel:
     """Answers every pipeline call from the response text alone.
 
-    One sub-issue with three stances. Pass A picks a stance from a hash of the
-    text; pass B (the second coding call) disagrees on about one in eight, so
-    contested labels and the robustness check are exercised. Very short texts
-    are excluded as low content.
+    One sub-issue with three stances, picked from a hash of the text. Very short
+    texts are excluded as low content.
     """
 
     provider = "fake"
-
-    def __init__(self):
-        self.coding_calls = 0
 
     def complete(self, **kw):
         return Completion(json.dumps(getattr(self, "_" + kw["schema_name"])(kw)), 100, 50)
 
     @staticmethod
-    def _stance(text: str, second_pass: bool) -> str:
-        i = _bucket(text) % len(STANCES)
-        if second_pass and _bucket(text, "b") % 8 == 0:
-            i = (i + 1) % len(STANCES)
-        return STANCES[i][0]
-
-    def _DesignWire(self, kw):
-        return {
-            "proposed_exclusions": [], "redact_spans": [],
-            "sub_issues": [{"id": "main", "description": "the proposal", "question_type": "stance"}],
-            "codebook": [{"sub_issue": "main", "stances": [
-                {"id": sid, "label": f"Stance {sid}", "group": group, "definition": f"Members who say {sid}"}
-                for sid, group in STANCES
-            ]}],
-        }
-
-    def _CodingWire(self, kw):
-        self.coding_calls += 1
-        second_pass = self.coding_calls % 2 == 0
-        exclusions, labels = [], []
-        for rid, text in RESPONSE.findall(kw["user"]):
-            if len(text.split()) < 3:
-                exclusions.append({"id": rid, "reason": "low_content"})
-                continue
-            stance = self._stance(text, second_pass)
-            labels.append({"id": rid, "sub_issue": "main", "stance": stance, "group": dict(STANCES)[stance],
-                           "evidence": " ".join(text.split()[:3])})
-        return {"exclusions": exclusions, "labels": labels}
+    def _stance(text: str) -> str:
+        return STANCES[_bucket(text) % len(STANCES)][0]
 
     def _StrongBaselineOutput(self, kw):
         exclusions, members = [], {sid: [] for sid, _ in STANCES}
@@ -110,7 +78,7 @@ class TextOnlyModel:
             if len(text.split()) < 3:
                 exclusions.append({"id": rid, "reason": "low_content"})
             else:
-                members[self._stance(text, False)].append(rid)
+                members[self._stance(text)].append(rid)
         return {"exclusions": exclusions, "sub_issues": [{
             "id": "main", "description": "the proposal", "question_type": "stance", "not_addressed_ids": [],
             "themes": [{"id": sid, "label": f"Stance {sid}", "group": group, "definition": f"Members who say {sid}",
@@ -153,14 +121,12 @@ def _submit_through_form(client: TestClient, token: str, text: str) -> None:
     assert sent.status_code in (200, 303), sent.status_code
 
 
-@pytest.mark.parametrize("mode", ["single", "full"])
 @pytest.mark.parametrize("poll_name", list_poll_ids())
-def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, mode, db_url, session, engine, sessions,
-                                                        master_key, owner):
+def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, db_url, session, engine, sessions, master_key,
+                                                        owner):
     eval_poll = load_poll(poll_name)
     # Real members submit from their own devices; here all 40 come from one test client.
-    cfg = CFG.model_copy(update={"pipeline": CFG.pipeline.model_copy(update={"mode": mode})})
-    web_cfg = cfg.model_copy(update={"app": CFG.app.model_copy(update={"rate_limit_per_minute": 1000})})
+    web_cfg = CFG.model_copy(update={"app": CFG.app.model_copy(update={"rate_limit_per_minute": 1000})})
     settings = AppSettings(env="dev", database_url=db_url, master_key=master_key, config=web_cfg)
     n = len(eval_poll.responses)
 
@@ -184,12 +150,9 @@ def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, mode, db_url,
 
     # The pipeline's own run on the same poll, with the same invite count, cleaned the same way.
     reference_input = eval_poll.model_copy(update={"n_invited": poll.n_invited})
-    reference = run_analysis(reference_input, cfg, _client()).report
+    reference = run_analysis(reference_input, CFG, _client()).report
 
     assert reference.status == "ok"
-    assert stored.report_json["meta"]["mode"] == mode
-    if mode == "full":
-        assert reference.sub_issues[0].contested_count, "the fake should leave some labels contested"
-    else:
-        assert reference.sub_issues[0].contested_count is None and reference.meta.llm_calls == 3
+    assert stored.report_json["meta"]["mode"] == "single"
+    assert reference.sub_issues[0].contested_count is None and reference.meta.llm_calls == 3
     assert _comparable(stored.report_json) == _comparable(clean_report(reference, run_index=1))

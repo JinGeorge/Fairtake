@@ -1,0 +1,264 @@
+{
+ "stored": {
+  "poll_id": "poll5_security_cameras",
+  "question": "Should we install CCTV cameras in the common areas (lobby, car park, lifts, hallways)? Please share your view.",
+  "status": "ok",
+  "n_invited": null,
+  "n_received": 40,
+  "n_respondents": 34,
+  "excluded": {
+   "no_content": 0,
+   "off_topic": 2,
+   "low_content": 3,
+   "no_position": 1
+  },
+  "contested_exclusions": 0,
+  "ambiguous_count": 0,
+  "sub_issues": [
+   {
+    "id": "main",
+    "description": "main",
+    "question_type": "stance",
+    "not_addressed": 0,
+    "addressed": 34,
+    "other_count": 0,
+    "contested_count": 1,
+    "group_flags": [],
+    "stance_result": {
+     "kind": "narrow_majority",
+     "stance_id": "support",
+     "robust": false,
+     "alt_kinds": [
+      "majority"
+     ],
+     "unsettled_by": [
+      "labels"
+     ]
+    },
+    "group_result": {
+     "kind": "narrow_majority",
+     "group": "for",
+     "robust": false,
+     "alt_kinds": [
+      "majority"
+     ],
+     "for": 20,
+     "against": 10,
+     "conditional": 4,
+     "alternative": 0
+    },
+    "themes": [
+     {
+      "stance_id": "support",
+      "label": "Support",
+      "group": "for",
+      "summary": "Members of this group explained their support position in varied ways.",
+      "count": 20,
+      "of_total": 34,
+      "of_addressed": 34,
+      "x_of_y": "20 of 34 respondents",
+      "kind": "narrow_majority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "oppose",
+      "label": "Oppose",
+      "group": "against",
+      "summary": "Members of this group explained their oppose position in varied ways.",
+      "count": 10,
+      "of_total": 34,
+      "of_addressed": 34,
+      "x_of_y": "10 of 34 respondents",
+      "kind": "minority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "entrances_only",
+      "label": "Entrances Only",
+      "group": "conditional",
+      "summary": "Members of this group explained their entrances only position in varied ways.",
+      "count": 4,
+      "of_total": 34,
+      "of_addressed": 34,
+      "x_of_y": "4 of 34 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     }
+    ],
+    "common_ground": []
+   }
+  ],
+  "overall_summary": "Support: 20 of 34; Oppose: 10 of 34; Entrances Only: 4 of 34. \"Support\" is the largest view, but 1 response was hard to classify, and the result lies between a narrow majority, not a clear one and a clear majority. In total: 20 for, 10 against, 4 in favour only with conditions. Comparing those for and against, the result is not settled. 6 responses were not counted (empty, off-topic or without a position).",
+  "meta": {
+   "run_index": 1,
+   "mode": "full",
+   "llm_calls": 5,
+   "models": {
+    "call1_design": "gpt-6-luna",
+    "call2a_code": "gpt-6-luna",
+    "call2b_code": "gpt-6-luna",
+    "call3_write": "gpt-6-luna",
+    "call4_privacy": "gpt-6-luna"
+   },
+   "base_seed": 100,
+   "cost_usd": null,
+   "latency_s": 0.0,
+   "pass_agreement": 0.9714285714285714,
+   "group_agreement": 0.9714285714285714,
+   "exclusion_agreement": 1.0,
+   "call1_exclusion_agreement": 1.0,
+   "other_rate_before": 0.0,
+   "other_rate_after": 0.0,
+   "redactions": {
+    "abuse": 0,
+    "identifying": 0,
+    "injection": 0
+   },
+   "leak_replacements": [],
+   "privacy_replacements": []
+  }
+ },
+ "simple": {
+  "question": "Should we install CCTV cameras in the common areas (lobby, car park, lifts, hallways)? Please share your view.",
+  "respondents_line": "34 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": null,
+    "result": "\"Support\" is the largest view, but 1 response was hard to classify, so it isn't clear whether this is a clear majority or a narrow one.",
+    "bars": [
+     {
+      "label": "Support",
+      "x_of_y": "20 of 34 respondents",
+      "percent": 59,
+      "reason": "Members of this group explained their support position in varied ways."
+     },
+     {
+      "label": "Oppose",
+      "x_of_y": "10 of 34 respondents",
+      "percent": 29,
+      "reason": "Members of this group explained their oppose position in varied ways."
+     },
+     {
+      "label": "Entrances Only",
+      "x_of_y": "4 of 34 respondents",
+      "percent": 12,
+      "reason": "Members of this group explained their entrances only position in varied ways."
+     }
+    ],
+    "other_line": null,
+    "not_addressed_line": null,
+    "shared": []
+   }
+  ],
+  "not_counted_line": "6 responses weren't counted (empty, off-topic or no clear view).",
+  "certainty_line": null,
+  "run_line": null
+ },
+ "details": {
+  "question": "Should we install CCTV cameras in the common areas (lobby, car park, lifts, hallways)? Please share your view.",
+  "respondents_line": "34 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": "main",
+    "addressed_line": "34 of 34 respondents addressed this.",
+    "result": "\"Support\" is the largest view, but 1 response was hard to classify. Depending on how they are counted, the result is a narrow majority or a clear majority.",
+    "result_kind": "a narrow majority, not a clear one",
+    "robustness": "Not settled: the two passes disagreed on 1 response, and that could change the result. Depending on how they are counted, it could also be a clear majority.",
+    "show_contested": true,
+    "rows": [
+     {
+      "label": "Support",
+      "side": "For",
+      "count": 20,
+      "of_total": "20 of 34 (59%)",
+      "of_addressed": null,
+      "kind": "narrow majority",
+      "contested": 0
+     },
+     {
+      "label": "Oppose",
+      "side": "Against",
+      "count": 10,
+      "of_total": "10 of 34 (29%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 1
+     },
+     {
+      "label": "Entrances Only",
+      "side": "For, with conditions",
+      "count": 4,
+      "of_total": "4 of 34 (12%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 0
+     }
+    ],
+    "sides": {
+     "for_": 20,
+     "against": 10,
+     "conditional": 4,
+     "alternative": 0,
+     "sentence": "Comparing those for and against, the result is not settled.",
+     "flag_sentence": null
+    },
+    "other_line": null
+   }
+  ],
+  "excluded": [
+   [
+    "off-topic",
+    2
+   ],
+   [
+    "too little to go on",
+    3
+   ],
+   [
+    "no clear view",
+    1
+   ]
+  ],
+  "excluded_total": 6,
+  "contested_exclusions_line": null,
+  "redactions": [],
+  "leak_replacements": 0,
+  "privacy_replacements": 0,
+  "terms": [
+   {
+    "term": "Clear majority",
+    "meaning": "one view is held by at least 60% of respondents"
+   },
+   {
+    "term": "Narrow majority",
+    "meaning": "one view is held by more than 50% but less than 60%"
+   },
+   {
+    "term": "Largest view",
+    "meaning": "no majority, but one view leads the next by at least 10 points"
+   },
+   {
+    "term": "No clear majority",
+    "meaning": "none of the above"
+   },
+   {
+    "term": "Of all respondents / of those who addressed it",
+    "meaning": "the first counts everyone who gave a usable response; the second only those who said something about this part of the question"
+   }
+  ],
+  "how_made": "An AI read each response and labelled which view it holds, twice, in two independent passes. Code, not the AI, did all the counting, the majority calls and the check on labels the two passes disagreed on. Nobody, including the organiser, saw individual responses.",
+  "run_line": null,
+  "rerun_reason": null
+ },
+ "text": "Report: poll5_security_cameras\n\nSupport: 20 of 34; Oppose: 10 of 34; Entrances Only: 4 of 34. \"Support\" is the largest view, but 1 response was hard to classify, and the result lies between a narrow majority, not a clear one and a clear majority. In total: 20 for, 10 against, 4 in favour only with conditions. Comparing those for and against, the result is not settled. 6 responses were not counted (empty, off-topic or without a position).\n\nmain\nResult: a narrow majority, not a clear one (not settled: some responses were hard to classify)\n- Support: 20 of 34 respondents\n  Members of this group explained their support position in varied ways.\n- Oppose: 10 of 34 respondents\n  Members of this group explained their oppose position in varied ways.\n- Entrances Only: 4 of 34 respondents\n  Members of this group explained their entrances only position in varied ways.\n"
+}

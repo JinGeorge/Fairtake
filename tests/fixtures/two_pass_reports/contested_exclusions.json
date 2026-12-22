@@ -1,0 +1,301 @@
+{
+ "stored": {
+  "poll_id": "poll5_security_cameras",
+  "question": "Should we install CCTV cameras in the common areas (lobby, car park, lifts, hallways)? Please share your view.",
+  "status": "ok",
+  "n_invited": null,
+  "n_received": 40,
+  "n_respondents": 34,
+  "excluded": {
+   "no_content": 0,
+   "off_topic": 2,
+   "low_content": 3,
+   "no_position": 1
+  },
+  "contested_exclusions": 2,
+  "ambiguous_count": 0,
+  "sub_issues": [
+   {
+    "id": "main",
+    "description": "Whether to install CCTV cameras in the common areas.",
+    "question_type": "stance",
+    "not_addressed": 0,
+    "addressed": 34,
+    "other_count": 0,
+    "contested_count": 0,
+    "group_flags": [],
+    "stance_result": {
+     "kind": "narrow_majority",
+     "stance_id": "support",
+     "robust": true,
+     "alt_kinds": [],
+     "unsettled_by": null
+    },
+    "group_result": {
+     "kind": "narrow_majority",
+     "group": "for",
+     "robust": true,
+     "alt_kinds": [],
+     "for": 20,
+     "against": 9,
+     "conditional": 5,
+     "alternative": 0
+    },
+    "themes": [
+     {
+      "stance_id": "support",
+      "label": "Support CCTV",
+      "group": "for",
+      "summary": "Supporters cite theft, break-ins, unauthorized entry, vandalism and property damage as reasons cameras could deter incidents and help establish what happened. Some also say cameras would improve their sense of safety, while asking for safeguards such as secure storage, controlled access to footage and a defined deletion period.",
+      "count": 20,
+      "of_total": 34,
+      "of_addressed": 34,
+      "x_of_y": "20 of 34 respondents",
+      "kind": "narrow_majority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "oppose",
+      "label": "Oppose CCTV",
+      "group": "against",
+      "summary": "Opponents are concerned that recording residents and visitors could intrude on privacy, enable tracking or lead to misuse of footage. Some prefer measures such as improving locks and lighting, and others question whether the installation and monitoring costs are justified.",
+      "count": 9,
+      "of_total": 34,
+      "of_addressed": 34,
+      "x_of_y": "9 of 34 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "limited_locations",
+      "label": "Support limited coverage",
+      "group": "conditional",
+      "summary": "These respondents would support cameras at selected access points or in areas such as the lobby and car park, but oppose coverage in hallways, lifts or residential floors. They say recording in those more private areas would feel intrusive.",
+      "count": 5,
+      "of_total": 34,
+      "of_addressed": 34,
+      "x_of_y": "5 of 34 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     }
+    ],
+    "common_ground": [
+     {
+      "point": "Both supporters and respondents favoring limited coverage identify the lobby, entrances or car park as useful places for cameras.",
+      "n_respondents": 5,
+      "groups": [
+       "for",
+       "conditional"
+      ],
+      "stance_ids": [
+       "support",
+       "limited_locations"
+      ]
+     },
+     {
+      "point": "Respondents across the supporting and opposing stances raise the importance of safeguards governing access to and handling of footage.",
+      "n_respondents": 4,
+      "groups": [
+       "for",
+       "against"
+      ],
+      "stance_ids": [
+       "support",
+       "oppose"
+      ]
+     }
+    ]
+   }
+  ],
+  "overall_summary": "Support CCTV: 20 of 34; Oppose CCTV: 9 of 34; Support limited coverage: 5 of 34. \"Support CCTV\" has a narrow majority, not a clear one. In total: 20 for, 9 against, 5 in favour only with conditions. Comparing those for and against, a narrow majority, not a clear one, is in favour. 6 responses were not counted (empty, off-topic or without a position). 2 responses could reasonably have been counted or left out.",
+  "meta": {
+   "run_index": 1,
+   "mode": null,
+   "llm_calls": 6,
+   "models": {
+    "call1_design": "gpt-6-luna",
+    "call2a_code": "gpt-6-luna",
+    "call2b_code": "gpt-6-luna",
+    "call3_write": "gpt-6-luna",
+    "call4_privacy": "gpt-6-luna"
+   },
+   "base_seed": 7728308600362381245,
+   "cost_usd": null,
+   "latency_s": 31.018,
+   "pass_agreement": 0.9714285714285714,
+   "group_agreement": 0.9714285714285714,
+   "exclusion_agreement": 0.95,
+   "call1_exclusion_agreement": 0.975,
+   "other_rate_before": 0.0,
+   "other_rate_after": 0.0,
+   "redactions": {
+    "abuse": 2,
+    "identifying": 1,
+    "injection": 0
+   },
+   "leak_replacements": [],
+   "privacy_replacements": []
+  }
+ },
+ "simple": {
+  "question": "Should we install CCTV cameras in the common areas (lobby, car park, lifts, hallways)? Please share your view.",
+  "respondents_line": "34 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": null,
+    "result": "\"Support CCTV\" has a narrow majority, not a clear one.",
+    "bars": [
+     {
+      "label": "Support CCTV",
+      "x_of_y": "20 of 34 respondents",
+      "percent": 59,
+      "reason": "Supporters cite theft, break-ins, unauthorized entry, vandalism and property damage as reasons cameras could deter incidents and help establish what happened."
+     },
+     {
+      "label": "Oppose CCTV",
+      "x_of_y": "9 of 34 respondents",
+      "percent": 26,
+      "reason": "Opponents are concerned that recording residents and visitors could intrude on privacy, enable tracking or lead to misuse of footage."
+     },
+     {
+      "label": "Support limited coverage",
+      "x_of_y": "5 of 34 respondents",
+      "percent": 15,
+      "reason": "These respondents would support cameras at selected access points or in areas such as the lobby and car park, but oppose coverage in hallways, lifts or residential floors."
+     }
+    ],
+    "other_line": null,
+    "not_addressed_line": null,
+    "shared": [
+     {
+      "point": "Both supporters and respondents favoring limited coverage identify the lobby, entrances or car park as useful places for cameras.",
+      "who": "5 respondents who are in favour or in favour with conditions"
+     },
+     {
+      "point": "Respondents across the supporting and opposing stances raise the importance of safeguards governing access to and handling of footage.",
+      "who": "4 respondents who are in favour or against"
+     }
+    ]
+   }
+  ],
+  "not_counted_line": "6 responses weren't counted (empty, off-topic or no clear view).",
+  "certainty_line": null,
+  "run_line": null
+ },
+ "details": {
+  "question": "Should we install CCTV cameras in the common areas (lobby, car park, lifts, hallways)? Please share your view.",
+  "respondents_line": "34 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": "Whether to install CCTV cameras in the common areas.",
+    "addressed_line": "34 of 34 respondents addressed this.",
+    "result": "\"Support CCTV\" has a narrow majority, not a clear one.",
+    "result_kind": "a narrow majority, not a clear one",
+    "robustness": "Settled: both passes labelled every counted response the same way.",
+    "show_contested": true,
+    "rows": [
+     {
+      "label": "Support CCTV",
+      "side": "For",
+      "count": 20,
+      "of_total": "20 of 34 (59%)",
+      "of_addressed": null,
+      "kind": "narrow majority",
+      "contested": 0
+     },
+     {
+      "label": "Oppose CCTV",
+      "side": "Against",
+      "count": 9,
+      "of_total": "9 of 34 (26%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 0
+     },
+     {
+      "label": "Support limited coverage",
+      "side": "For, with conditions",
+      "count": 5,
+      "of_total": "5 of 34 (15%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 0
+     }
+    ],
+    "sides": {
+     "for_": 20,
+     "against": 9,
+     "conditional": 5,
+     "alternative": 0,
+     "sentence": "Comparing those for and against, a narrow majority, not a clear one, is in favour.",
+     "flag_sentence": null
+    },
+    "other_line": null
+   }
+  ],
+  "excluded": [
+   [
+    "off-topic",
+    2
+   ],
+   [
+    "too little to go on",
+    3
+   ],
+   [
+    "no clear view",
+    1
+   ]
+  ],
+  "excluded_total": 6,
+  "contested_exclusions_line": "2 responses could reasonably have been counted or left out.",
+  "redactions": [
+   [
+    "abusive wording",
+    2
+   ],
+   [
+    "identifying details (names, unit numbers, contacts)",
+    1
+   ]
+  ],
+  "leak_replacements": 0,
+  "privacy_replacements": 0,
+  "terms": [
+   {
+    "term": "Clear majority",
+    "meaning": "one view is held by at least 60% of respondents"
+   },
+   {
+    "term": "Narrow majority",
+    "meaning": "one view is held by more than 50% but less than 60%"
+   },
+   {
+    "term": "Largest view",
+    "meaning": "no majority, but one view leads the next by at least 10 points"
+   },
+   {
+    "term": "No clear majority",
+    "meaning": "none of the above"
+   },
+   {
+    "term": "Of all respondents / of those who addressed it",
+    "meaning": "the first counts everyone who gave a usable response; the second only those who said something about this part of the question"
+   }
+  ],
+  "how_made": "An AI read each response and labelled which view it holds, twice, in two independent passes. Code, not the AI, did all the counting, the majority calls and the check on labels the two passes disagreed on. Nobody, including the organiser, saw individual responses.",
+  "run_line": null,
+  "rerun_reason": null
+ },
+ "text": "Report: poll5_security_cameras\n\nSupport CCTV: 20 of 34; Oppose CCTV: 9 of 34; Support limited coverage: 5 of 34. \"Support CCTV\" has a narrow majority, not a clear one. In total: 20 for, 9 against, 5 in favour only with conditions. Comparing those for and against, a narrow majority, not a clear one, is in favour. 6 responses were not counted (empty, off-topic or without a position). 2 responses could reasonably have been counted or left out.\n\nWhether to install CCTV cameras in the common areas.\nResult: a narrow majority, not a clear one\n- Support CCTV: 20 of 34 respondents\n  Supporters cite theft, break-ins, unauthorized entry, vandalism and property damage as reasons cameras could deter incidents and help establish what happened. Some also say cameras would improve their sense of safety, while asking for safeguards such as secure storage, controlled access to footage and a defined deletion period.\n- Oppose CCTV: 9 of 34 respondents\n  Opponents are concerned that recording residents and visitors could intrude on privacy, enable tracking or lead to misuse of footage. Some prefer measures such as improving locks and lighting, and others question whether the installation and monitoring costs are justified.\n- Support limited coverage: 5 of 34 respondents\n  These respondents would support cameras at selected access points or in areas such as the lobby and car park, but oppose coverage in hallways, lifts or residential floors. They say recording in those more private areas would feel intrusive.\nCommon ground:\n- Both supporters and respondents favoring limited coverage identify the lobby, entrances or car park as useful places for cameras.\n- Respondents across the supporting and opposing stances raise the importance of safeguards governing access to and handling of footage.\n"
+}

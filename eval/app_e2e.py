@@ -2,7 +2,7 @@
 
     python -m eval.app_e2e --poll poll1_pool_hours
 
-Two runs of what the app runs (``pipeline.mode``), both live (LLM cache off):
+Two runs of the app's analysis, both live (LLM cache off):
 
 1. **App run.** The poll is created in the app, its responses are submitted
    through the member form over HTTP, the poll is closed, and the worker's job
@@ -297,7 +297,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = OUT_DIR / f"{args.poll}.json"
     out.write_text(json.dumps({
         "poll": args.poll, "when": datetime.now(UTC).isoformat(timespec="seconds"), "passed": passed,
-        "mode": cfg.pipeline.mode,
         "count_tolerance": COUNT_TOLERANCE, "models": dict(cfg.llm.models), "checks": checks,
         "app": app_summary, "reference": ref_summary, "stored_status": stored_json["status"],
     }, indent=2, default=str), encoding="utf-8")

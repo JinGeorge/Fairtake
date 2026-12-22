@@ -6,7 +6,9 @@ Usage::
 
 Applies the rule to a finished ``eval.run_all --systems pipeline,strong,double``
 run. The thresholds are constants, not settings: they were fixed before the test
-polls existed and must not be tuned.
+polls existed and must not be tuned. ``pipeline`` is the two-pass pipeline, since
+removed from the code: this still reads saved scores, and a new run of it needs
+commit ``ba472f8``.
 """
 
 from __future__ import annotations

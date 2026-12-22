@@ -25,7 +25,7 @@ from pipeline.grouping import (
 from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import PreparedPoll, prepare
 from pipeline.prompting import load_prompt
-from pipeline.seeds import base_seed_for, call_seeds
+from pipeline.seeds import base_seed_for
 from schema.report import (
     GROUP_TYPES,
     NOT_ADDRESSED,
@@ -114,22 +114,17 @@ def _model_count(out: NaiveBaselineOutput, prepared: PreparedPoll, placement: Pl
             id=meta.id,
             stance_counts=counts,
             stance_members=members,
-            stance_contested=dict.fromkeys(counts, 0),
-            contested_ids=[],
             group_totals=totals,
             not_addressed=counts[NOT_ADDRESSED],
             addressed=max(n - counts[NOT_ADDRESSED], 0),
             other_count=counts[OTHER],
-            contested_count=None,
             stance_result=StanceResult(kind=sub_out.result_kind, stance_id=leader),
             group_result=group_result,
             theme_kinds=theme_kinds,
-            group_mismatch={},
-            group_flags=[],
             response_groups={},
         ))
 
-    reasons = {rid: ex.reason for rid, ex in placement.exclusions.items()}
+    reasons = placement.exclusions
     excluded = Excluded(
         no_content=len(prepared.no_content_ids),
         off_topic=sum(r == "off_topic" for r in reasons.values()),
@@ -142,7 +137,7 @@ def _model_count(out: NaiveBaselineOutput, prepared: PreparedPoll, placement: Pl
         "low_content": [rid for rid, r in reasons.items() if r == "low_content"],
         "no_position": no_position,
     }
-    return CountResult("ok", prepared.n_received, n, excluded, 0, respondents, subs, excluded_ids, None)
+    return CountResult("ok", prepared.n_received, n, excluded, respondents, subs, excluded_ids)
 
 
 def run(poll: PollInput, settings: Settings, client: LLMClient,
@@ -154,9 +149,9 @@ def run(poll: PollInput, settings: Settings, client: LLMClient,
                               poll.n_invited, Meta(base_seed=seed), question=poll.question), None
 
     usage = Usage()
-    user = user_message(prepared, poll.sub_questions, call_seeds(seed)["pass_a"], settings.pipeline.shuffle)
+    user = user_message(prepared, poll.sub_questions, seed, settings.pipeline.shuffle)
     out = client.call_json("baseline", system_prompt(settings), user, NaiveBaselineOutput, usage,
-                           seed=call_seeds(seed)["pass_a"])
+                           seed=seed)
 
     placement = place(prepared, out.exclusions, out.sub_issues)
     count = _model_count(out, prepared, placement)

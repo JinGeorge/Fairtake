@@ -1,14 +1,13 @@
 """Call 3: Write (spec §4.8).
 
 Input per sub-issue: the stances with definitions, their counts as fixed facts,
-and the redacted responses grouped by stance. Responses in
-``meta.withheld_from_summary`` are left out. A second call is made only when
+and the scrubbed responses grouped by stance. A second call is made only when
 the leakage check fails, naming the offending strings.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 from pipeline.count import CountResult
 from pipeline.llm import LLMClient, Usage
@@ -25,7 +24,7 @@ REWRITE_NOTE = (
 
 
 def _user(question: str, sub_issues: Sequence[SubIssue], codebook: Mapping[str, Sequence[Stance]],
-          count: CountResult, texts: Mapping[str, str], withheld: Collection[str]) -> str:
+          count: CountResult, texts: Mapping[str, str]) -> str:
     n = count.n_respondents
     parts = [question_text(question), f"Respondents counted: {n}."]
     by_id = {s.id: s for s in count.sub_issues}
@@ -37,18 +36,17 @@ def _user(question: str, sub_issues: Sequence[SubIssue], codebook: Mapping[str, 
             if stance.id in RESERVED_STANCES or k == 0:
                 continue
             group = stance.group if stance.group is not None else "null"
-            members = [rid for rid in c.stance_members[stance.id] if rid not in withheld]
             lines = [f"### Stance `{stance.id}` (group: {group}): {stance.label}. {stance.definition}",
                      f"Count (fixed): {k} of {n} {respondents(n)}."]
-            lines += [wrap(rid, texts[rid]) for rid in members]
+            lines += [wrap(rid, texts[rid]) for rid in c.stance_members[stance.id]]
             parts.append("\n".join(lines))
     return "\n\n".join(parts)
 
 
 def run(client: LLMClient, usage: Usage, *, question: str, sub_issues: Sequence[SubIssue],
         codebook: Mapping[str, Sequence[Stance]], count: CountResult, texts: Mapping[str, str],
-        withheld: Collection[str], seed: int, offending: Sequence[str] = ()) -> WriteOutput:
-    user = _user(question, sub_issues, codebook, count, texts, withheld)
+        seed: int, offending: Sequence[str] = ()) -> WriteOutput:
+    user = _user(question, sub_issues, codebook, count, texts)
     if offending:
         user += REWRITE_NOTE.format(strings="\n".join(f"- {s}" for s in offending))
     wire = client.call_json(CALL, load_prompt(CALL), user, WriteWire, usage, seed=seed)

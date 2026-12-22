@@ -60,3 +60,11 @@ def test_clear_majority_must_be_above_half(tmp_path):
     data["pipeline"]["clear_majority"] = 0.5
     with pytest.raises(ValidationError):
         load_config(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize("section, key, value", [("pipeline", "mode", "full"), ("pipeline", "double_coding", True)])
+def test_settings_of_the_removed_two_pass_pipeline_are_rejected(tmp_path, section, key, value):
+    data = _default_data()
+    data[section][key] = value
+    with pytest.raises(ValidationError, match=key):
+        load_config(_write(tmp_path, data))

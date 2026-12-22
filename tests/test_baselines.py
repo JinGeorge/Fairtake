@@ -207,7 +207,7 @@ def test_too_few_responses_makes_no_call():
 
 def test_run_seeds_do_not_overlap_across_runs():
     seeds = [run_seed("poll1_pool_hours", k) for k in range(1, 6)]
-    used = {s + d for s in seeds for d in (0, 1, 2)}
+    used = {s + d for s in seeds for d in (0, 5, 6)}  # grouping (and the double call's second), writing, privacy
     assert len(used) == 15
 
 
@@ -249,7 +249,7 @@ def test_run_info_records_models_and_no_key(monkeypatch):
 
 
 def test_naive_baseline_is_not_run_by_default():
-    assert DEFAULT_SYSTEMS == "pipeline,strong"
+    assert DEFAULT_SYSTEMS == "single,strong"
 
 
 def test_failed_run_is_recorded_and_others_continue(tmp_path):

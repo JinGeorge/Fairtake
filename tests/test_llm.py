@@ -208,16 +208,16 @@ def test_cut_off_is_cached_and_replayed(tmp_path):
 
 
 def test_per_call_output_cap():
-    settings = llm_settings(max_output_tokens_by_call={"call1_design": 4000})
-    models = settings.models.model_copy(update={"call1_design": "fake-model"})
+    settings = llm_settings(max_output_tokens_by_call={"call3_write": 4000})
+    models = settings.models.model_copy(update={"call3_write": "fake-model"})
     transport = FakeTransport(GOOD, GOOD)
     client = LLMClient(settings.model_copy(update={"models": models}), transport, cache_dir=None)
-    client.call_json("call1_design", "s", "u", Answer, Usage())
+    client.call_json("call3_write", "s", "u", Answer, Usage())
     client.call_json("baseline", "s", "u", Answer, Usage())
     assert [c["max_output_tokens"] for c in transport.calls] == [4000, settings.max_output_tokens]
 
 
-@pytest.mark.parametrize("caps, match", [({"call9": 4000}, "unknown call slots"), ({"call1_design": 10}, "below 256")])
+@pytest.mark.parametrize("caps, match", [({"call9": 4000}, "unknown call slots"), ({"call3_write": 10}, "below 256")])
 def test_output_caps_are_checked(caps, match):
     data = llm_settings().model_dump()
     data["max_output_tokens_by_call"] = caps
@@ -226,10 +226,10 @@ def test_output_caps_are_checked(caps, match):
 
 
 def test_unset_model_is_refused():
-    models = CFG.llm.models.model_copy(update={"call1_design": "CHANGE_ME"})
+    models = CFG.llm.models.model_copy(update={"call3_write": "CHANGE_ME"})
     client = LLMClient(CFG.llm.model_copy(update={"models": models}), FakeTransport(), cache_dir=None)
-    with pytest.raises(LLMError, match="llm.models.call1_design"):
-        client.call_json("call1_design", "s", "u", Answer, Usage())
+    with pytest.raises(LLMError, match="llm.models.call3_write"):
+        client.call_json("call3_write", "s", "u", Answer, Usage())
 
 
 def test_missing_api_key_names_the_variable(monkeypatch):

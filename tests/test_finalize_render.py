@@ -4,7 +4,7 @@ from pipeline.config import load_config
 from pipeline.count import count_poll
 from pipeline.finalize import LeakChecker, find_leaks, finalize, user_visible_strings
 from pipeline.render import public_dict, render_html, render_text
-from schema.report import CommonGroundIn, FinalExclusion, FinalLabel, Meta, Stance, SubIssue, WriteOutput
+from schema.report import CommonGroundIn, Meta, Stance, SubIssue, WriteOutput
 
 CFG = load_config()
 P = CFG.pipeline
@@ -42,13 +42,11 @@ def camera_texts():
     return texts
 
 
-def camera_labels(contested_oppose=0):
+def camera_labels():
     labels = {}
     for i in range(1, 35):
         stance = "support" if i <= 20 else "oppose" if i <= 30 else "entrances_only"
-        labels[f"r{i:02d}"] = {"main": FinalLabel(stance=stance, status="agreed")}
-    for i in range(21, 21 + contested_oppose):
-        labels[f"r{i:02d}"] = {"main": FinalLabel(stance="oppose", status="contested", alt="support")}
+        labels[f"r{i:02d}"] = {"main": stance}
     return labels
 
 
@@ -148,7 +146,7 @@ def test_common_ground_rules():
 def test_small_group_gets_definition():
     labels = camera_labels()
     for rid in ["r33", "r34"]:  # entrances_only drops to 2 members
-        labels[rid] = {"main": FinalLabel(stance="support", status="agreed")}
+        labels[rid] = {"main": "support"}
     themes = {t.stance_id: t for t in build_report(labels=labels).sub_issues[0].themes}
     assert themes["entrances_only"].count == 2
     assert themes["entrances_only"].summary == "Supports cameras only at entrances"
@@ -181,18 +179,11 @@ def test_no_response_text_reaches_the_report():
 # ---------------------------------------------------------------------------
 
 
-def test_headline_robust():
+def test_headline():
     text = build_report().overall_summary
     assert text.startswith("Support: 20 of 34; Oppose: 10 of 34; Entrances only: 4 of 34.")
     assert '"Support" has a narrow majority, not a clear one.' in text
     assert "In total: 20 for, 10 against, 4 in favour only with conditions." in text
-
-
-def test_headline_not_robust():
-    text = build_report(labels=camera_labels(contested_oppose=1)).overall_summary
-    assert "1 response was hard to classify" in text
-    assert "lies between a narrow majority, not a clear one and a clear majority" in text
-    assert "the result is not settled" in text  # group level
 
 
 def test_headline_with_response_rate():
@@ -201,7 +192,7 @@ def test_headline_with_response_rate():
 
 def test_too_few_report():
     gated = P.model_copy(update={"min_respondents": 5})  # off in config.yaml; the code is still tested
-    labels = {f"r{i}": {"main": FinalLabel(stance="support", status="agreed")} for i in range(1, 4)}
+    labels = {f"r{i}": {"main": "support"} for i in range(1, 4)}
     count = count_poll(
         n_received=3, no_content_ids=[], kept_ids=list(labels),
         codebook=camera_codebook(), labels=labels, settings=gated,
@@ -236,46 +227,3 @@ def test_render_text_and_html():
     page = render_html(report)
     assert "&lt;b&gt;please&lt;/b&gt;" in page and "<b>please</b>" not in page
     assert "r01" not in page and "r01" not in text
-
-
-# ---------------------------------------------------------------------------
-# v2.3: contested exclusions, group flags, per-response groups
-# ---------------------------------------------------------------------------
-
-
-def _finalize(count, codebook):
-    return finalize(
-        poll_id="cameras", question=QUESTION, count=count,
-        sub_issues=[SubIssue(id="main", description="Whether to install cameras")], codebook=codebook,
-        written=WRITTEN, response_texts=list(camera_texts().values()), roster_names=[], n_invited=None, settings=P,
-    )
-
-
-def test_headline_mentions_contested_exclusions():
-    codebook = camera_codebook()
-    labels = camera_labels()
-    exclusions = {"r_x": FinalExclusion(reason="off_topic", status="contested")}
-    count = count_poll(n_received=35, no_content_ids=[], kept_ids=list(labels) + ["r_x"], exclusions=exclusions,
-                       codebook=codebook, labels=labels, settings=P)
-    report = _finalize(count, codebook)
-    assert report.contested_exclusions == 1
-    assert report.overall_summary.endswith("1 response could reasonably have been counted or left out.")
-
-
-def test_group_flags_reach_theme_headline_and_are_stripped_where_internal():
-    codebook = camera_codebook()
-    labels = camera_labels()
-    for rid in ("r01", "r02"):
-        labels[rid] = {"main": FinalLabel(stance="support", status="agreed", group="conditional",
-                                          group_status="agreed")}
-    report = _finalize(camera_count(labels, codebook), codebook)
-    sub = report.sub_issues[0]
-    themes = {t.stance_id: t for t in sub.themes}
-    assert themes["support"].group_mismatch == 2 and themes["oppose"].group_mismatch == 0
-    assert sub.group_flags == ["support"]
-    assert sub.group_result.for_ == 18 and sub.group_result.conditional == 6
-    assert "did not fit the for/against grouping" in report.overall_summary
-    assert sub.response_groups["r01"] == "conditional"
-    public = public_dict(report)
-    assert "response_groups" not in public["sub_issues"][0]
-    assert public["sub_issues"][0]["group_flags"] == ["support"]

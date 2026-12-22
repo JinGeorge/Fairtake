@@ -155,7 +155,7 @@ draft → open → closed → analysing → analysed
    - Pass the `question`, the `sub_questions`, and `n_invited` = the number of links issued.
    - `roster_names` is not used in the MVP (decided 2026-12-09), so Fairtake stores no member names.
 3. **Running it.**
-   - Call `run_analysis(poll, settings, client)` with the production config: no cache, and the production models. `pipeline.mode` picks the three-call single mode (default since 2026-12-22, pipeline §16) or the full pipeline.
+   - Call `run_analysis(poll, settings, client)` with the production config: no cache, and the production models. It makes three LLM calls (pipeline §16).
    - It runs as a background job, because it takes up to about a minute.
    - **Decided (2026-12-09):** a `jobs` row plus a worker process, not inside the web request. The worker claims a job with `SELECT … FOR UPDATE SKIP LOCKED`, so no two workers run the same job. FastAPI background tasks were rejected (a restart loses the job silently), and so was Redis (one more service, not needed at this scale).
 4. **Storing the result.**
@@ -182,7 +182,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 - **One line per view on why people hold it.** This is the first sentence of the theme summary, or a `gist` field if one is added (§8.4). Views below `min_group` show their definition, as in the pipeline.
 - **"Shared across views":** the common-ground points, each saying who shares it, for example "9 respondents who are against or in favour with conditions". Never worded as what most people agree on unless its groups make up a majority.
 - **"N responses weren't counted (off-topic or no clear view)",** when there are any.
-- **For a report made in single mode:** a note that an AI read each response once and its sorting wasn't double-checked, so a close result could change.
+- **For a report whose responses were read once** (every new report): a note that an AI read each response once and its sorting wasn't double-checked, so a close result could change.
 - **For polls with several sub-issues:** one block per sub-issue, each with its own result. Never one overall "winner".
 - A link: "See full details and how this was counted".
 
@@ -190,11 +190,11 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 
 - **Both denominators per sub-issue:** of all respondents, and of those who addressed it.
 - **The side-level call** (for, against, conditional, alternative) beside the stance-level call.
-- **Robustness:** settled or not, with the alternative outcomes (`alt_kinds`), and how many labels were contested. In single mode it says "Not checked", and the "Hard to classify" column is left out.
+- **Robustness:** settled or not, with the alternative outcomes (`alt_kinds`), and how many labels were contested. When responses were read once it says "Not checked", and the "Hard to classify" column is left out.
 - **What the terms mean:** majority ≥ 60%, narrow majority above 50%, plurality = a lead of at least 10 points, no clear majority.
 - **Excluded responses** by reason, and the contested-exclusion count.
 - **Redaction, leak and privacy replacement counts.**
-- **"How this report was made":** an AI reads and labels each response twice (full mode) or sorts the responses once (single mode), following `meta.mode`; code does all the counting and majority calls; nobody saw individual responses.
+- **"How this report was made":** an AI sorts the responses once; on older two-pass reports, it read and labelled each response twice (following `meta.mode`); code does all the counting and majority calls; nobody saw individual responses.
 - **"Analysis run N" and the re-run reason,** if `run_index` > 1.
 
 ### 8.3 Never shown, in either view
@@ -335,7 +335,7 @@ The app is built as a thin end-to-end slice, then filled out:
 
 ## 12. Known limits (accepted for the MVP)
 
-- **At most 200 links per poll** (`app.max_links_per_poll`). The largest poll tested had 180 responses, and single mode reads them all in one call.
+- **At most 200 links per poll** (`app.max_links_per_poll`). The largest poll tested had 180 responses, and the grouping call reads them all at once.
 - **The LLM provider sees response text.** This is disclosed on the form; there is no way around it while the AI reads responses.
 - **Physical row order** in the database could hint at submission order to someone with database file access (§3.2). Responses carry no timestamps and the pipeline shuffles them, but this ordering isn't removed.
 - **Postgres's own records keep traces for a while.**
@@ -346,7 +346,7 @@ The app is built as a thin end-to-end slice, then filled out:
 - **Someone watching the database live** while a member submits sees one invite disappear and one response appear at the same moment. No design avoids this; it needs live database access.
 - **The organiser knows who received which link,** and can see the count change after handing one out. This shows that someone answered, never what they said.
 - **Whoever controls an organiser's inbox can manage their polls,** as with any password reset. They still can't see responses.
-- **Names are caught by AI checks, not guaranteed by code.** With no member list, in single mode (the default) a name in a response is kept out by the writing instructions and Call 4's privacy review; the full pipeline also has Call 1's redaction. Code only blocks names that come with a longer copied phrase. If both AI checks missed a lone name, it could reach the report. On the eval set (poll 5's names and unit number) this never happened. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).
+- **Names are caught by AI checks, not guaranteed by code.** With no member list, a name in a response is kept out by the writing instructions and Call 4's privacy review. Code only blocks names that come with a longer copied phrase. If both AI checks missed a lone name, it could reach the report. On the eval set (poll 5's names and unit number) this never happened. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).
 - **Shredding takes effect after backups expire.** For up to 14 days after a shred, a backup taken before it, together with the master key, can still decrypt that poll's responses. Deleted rows can also linger on the live Postgres disk and in its write-ahead log until the space is reused. The 14-day backup cap (§4) bounds this; it does not remove it.
 - **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12).
 

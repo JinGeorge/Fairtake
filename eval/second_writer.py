@@ -12,6 +12,9 @@ checks the counts against ``plan.json``, writes the polls and keys, and makes
 ``inbox/labeller_paste.md``, which shows no intended answers. ``labels`` accepts
 both readings wherever the labeller and the writer differ, then locks the set.
 No response text is ever printed.
+
+``pipeline`` in the scores is the two-pass pipeline, removed from the code after
+this check: ``decide`` still reads the saved scores.
 """
 
 from __future__ import annotations

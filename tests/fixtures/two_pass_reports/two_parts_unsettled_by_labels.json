@@ -1,0 +1,472 @@
+{
+ "stored": {
+  "poll_id": "poll4_parking_rules",
+  "question": "The committee proposes two parking changes: (A) visitor parking limited to 4 hours, and (B) $50 fines (via a towing/enforcement contractor) for residents parking in visitor bays. Your thoughts?",
+  "status": "ok",
+  "n_invited": null,
+  "n_received": 40,
+  "n_respondents": 40,
+  "excluded": {
+   "no_content": 0,
+   "off_topic": 0,
+   "low_content": 0,
+   "no_position": 0
+  },
+  "contested_exclusions": 0,
+  "ambiguous_count": 0,
+  "sub_issues": [
+   {
+    "id": "a",
+    "description": "A: Four-hour limit on visitor parking.",
+    "question_type": "stance",
+    "not_addressed": 0,
+    "addressed": 40,
+    "other_count": 0,
+    "contested_count": 2,
+    "group_flags": [],
+    "stance_result": {
+     "kind": "majority",
+     "stance_id": "support_limit",
+     "robust": true,
+     "alt_kinds": [],
+     "unsettled_by": null
+    },
+    "group_result": {
+     "kind": "majority",
+     "group": "for",
+     "robust": true,
+     "alt_kinds": [],
+     "for": 29,
+     "against": 8,
+     "conditional": 1,
+     "alternative": 2
+    },
+    "themes": [
+     {
+      "stance_id": "support_limit",
+      "label": "Support the four-hour limit",
+      "group": "for",
+      "summary": "Members say the limit could make visitor spaces more available and address residents using those bays. Some support it while preferring less punitive enforcement, while others see enforcement as necessary for the rule to work.",
+      "count": 29,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "29 of 40 respondents",
+      "kind": "majority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "oppose_limit",
+      "label": "Oppose the four-hour limit",
+      "group": "against",
+      "summary": "Members question whether a limit is needed and raise concerns about added conflict or practical difficulties for longer visits. Some prefer alternatives such as permits, more visitor spaces, or a registration system.",
+      "count": 8,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "8 of 40 respondents",
+      "kind": "minority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "alternative_parking_system",
+      "label": "Use a different parking system",
+      "group": "alternative",
+      "summary": "Proposes a different system for managing visitor parking in place of the four-hour limit, without rejecting the proposal outright.",
+      "count": 2,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "2 of 40 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "conditional_limit",
+      "label": "Support after a warning period",
+      "group": "conditional",
+      "summary": "Would support the limit if a warning period is provided before it takes effect.",
+      "count": 1,
+      "of_total": 40,
+      "of_addressed": 40,
+      "x_of_y": "1 of 40 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     }
+    ],
+    "common_ground": [
+     {
+      "point": "Visitor-bay use should be managed clearly so spaces are available for guests, though respondents differ on whether a time limit or another approach is best.",
+      "n_respondents": 5,
+      "groups": [
+       "for",
+       "alternative"
+      ],
+      "stance_ids": [
+       "support_limit",
+       "alternative_parking_system"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b",
+    "description": "B: $50 fines enforced by a towing/enforcement contractor for residents parking in visitor bays.",
+    "question_type": "stance",
+    "not_addressed": 1,
+    "addressed": 39,
+    "other_count": 0,
+    "contested_count": 2,
+    "group_flags": [],
+    "stance_result": {
+     "kind": "majority",
+     "stance_id": "oppose_fines",
+     "robust": false,
+     "alt_kinds": [
+      "narrow_majority"
+     ],
+     "unsettled_by": [
+      "labels"
+     ]
+    },
+    "group_result": {
+     "kind": "majority",
+     "group": "against",
+     "robust": false,
+     "alt_kinds": [
+      "narrow_majority"
+     ],
+     "for": 13,
+     "against": 24,
+     "conditional": 1,
+     "alternative": 1
+    },
+    "themes": [
+     {
+      "stance_id": "oppose_fines",
+      "label": "Oppose the fines and enforcement",
+      "group": "against",
+      "summary": "Members object to the proposed penalty or contractor, citing concerns about harsh or mistaken enforcement, added conflict, and costs. Some favour warnings, direct communication, or other ways to manage visitor parking.",
+      "count": 24,
+      "of_total": 40,
+      "of_addressed": 39,
+      "x_of_y": "24 of 40 respondents",
+      "kind": "majority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "support_fines",
+      "label": "Support the fines and enforcement",
+      "group": "for",
+      "summary": "Members say fines and contractor enforcement could deter residents from occupying visitor spaces and make the parking rules effective. Some point to ongoing parking problems or the need to ensure visitor bays remain available to guests.",
+      "count": 13,
+      "of_total": 40,
+      "of_addressed": 39,
+      "x_of_y": "13 of 40 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "alternative_enforcement",
+      "label": "Use a different parking-management system",
+      "group": "alternative",
+      "summary": "Proposes a different system for managing visitor-bay use in place of fines, without rejecting the proposal outright.",
+      "count": 1,
+      "of_total": 40,
+      "of_addressed": 39,
+      "x_of_y": "1 of 40 respondents",
+      "kind": "minority",
+      "contested": 1,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "conditional_fines",
+      "label": "Support after a warning period",
+      "group": "conditional",
+      "summary": "Would support fines and enforcement if a warning period is provided before they take effect.",
+      "count": 1,
+      "of_total": 40,
+      "of_addressed": 39,
+      "x_of_y": "1 of 40 respondents",
+      "kind": "minority",
+      "contested": 0,
+      "group_mismatch": 0,
+      "variant_of": null
+     }
+    ],
+    "common_ground": []
+   }
+  ],
+  "overall_summary": "A: Four-hour limit on visitor parking.: Support the four-hour limit: 29 of 40; Oppose the four-hour limit: 8 of 40; Use a different parking system: 2 of 40; Support after a warning period: 1 of 40. A clear majority favours \"Support the four-hour limit\". In total: 29 for, 8 against, 1 in favour only with conditions, 2 proposing a different approach. Comparing those for and against, a clear majority is in favour. B: $50 fines enforced by a towing/enforcement contractor for residents parking in visitor bays.: Oppose the fines and enforcement: 24 of 40; Support the fines and enforcement: 13 of 40; Use a different parking-management system: 1 of 40; Support after a warning period: 1 of 40. \"Oppose the fines and enforcement\" is the largest view, but 2 responses were hard to classify, and the result lies between a clear majority and a narrow majority, not a clear one. In total: 13 for, 24 against, 1 in favour only with conditions, 1 proposing a different approach. Comparing those for and against, the result is not settled. 1 did not address this.",
+  "meta": {
+   "run_index": 1,
+   "mode": null,
+   "llm_calls": 6,
+   "models": {
+    "call1_design": "gpt-6-luna",
+    "call2a_code": "gpt-6-luna",
+    "call2b_code": "gpt-6-luna",
+    "call3_write": "gpt-6-luna",
+    "call4_privacy": "gpt-6-luna"
+   },
+   "base_seed": 13201915994298352396,
+   "cost_usd": null,
+   "latency_s": 45.984,
+   "pass_agreement": 0.95,
+   "group_agreement": 0.95,
+   "exclusion_agreement": 1.0,
+   "call1_exclusion_agreement": 1.0,
+   "other_rate_before": 0.0,
+   "other_rate_after": 0.0,
+   "redactions": {
+    "abuse": 0,
+    "identifying": 0,
+    "injection": 0
+   },
+   "leak_replacements": [],
+   "privacy_replacements": []
+  }
+ },
+ "simple": {
+  "question": "The committee proposes two parking changes: (A) visitor parking limited to 4 hours, and (B) $50 fines (via a towing/enforcement contractor) for residents parking in visitor bays. Your thoughts?",
+  "respondents_line": "40 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": "A: Four-hour limit on visitor parking.",
+    "result": "A clear majority favours \"Support the four-hour limit\".",
+    "bars": [
+     {
+      "label": "Support the four-hour limit",
+      "x_of_y": "29 of 40 respondents",
+      "percent": 72,
+      "reason": "Members say the limit could make visitor spaces more available and address residents using those bays."
+     },
+     {
+      "label": "Oppose the four-hour limit",
+      "x_of_y": "8 of 40 respondents",
+      "percent": 20,
+      "reason": "Members question whether a limit is needed and raise concerns about added conflict or practical difficulties for longer visits."
+     },
+     {
+      "label": "Use a different parking system",
+      "x_of_y": "2 of 40 respondents",
+      "percent": 5,
+      "reason": "Proposes a different system for managing visitor parking in place of the four-hour limit, without rejecting the proposal outright."
+     },
+     {
+      "label": "Support after a warning period",
+      "x_of_y": "1 of 40 respondents",
+      "percent": 2,
+      "reason": "Would support the limit if a warning period is provided before it takes effect."
+     }
+    ],
+    "other_line": null,
+    "not_addressed_line": null,
+    "shared": [
+     {
+      "point": "Visitor-bay use should be managed clearly so spaces are available for guests, though respondents differ on whether a time limit or another approach is best.",
+      "who": "5 respondents who are in favour or proposing a different approach"
+     }
+    ]
+   },
+   {
+    "heading": "B: $50 fines enforced by a towing/enforcement contractor for residents parking in visitor bays.",
+    "result": "\"Oppose the fines and enforcement\" is the largest view, but 2 responses were hard to classify, so it isn't clear whether this is a clear majority or a narrow one.",
+    "bars": [
+     {
+      "label": "Oppose the fines and enforcement",
+      "x_of_y": "24 of 40 respondents",
+      "percent": 60,
+      "reason": "Members object to the proposed penalty or contractor, citing concerns about harsh or mistaken enforcement, added conflict, and costs."
+     },
+     {
+      "label": "Support the fines and enforcement",
+      "x_of_y": "13 of 40 respondents",
+      "percent": 32,
+      "reason": "Members say fines and contractor enforcement could deter residents from occupying visitor spaces and make the parking rules effective."
+     },
+     {
+      "label": "Use a different parking-management system",
+      "x_of_y": "1 of 40 respondents",
+      "percent": 2,
+      "reason": "Proposes a different system for managing visitor-bay use in place of fines, without rejecting the proposal outright."
+     },
+     {
+      "label": "Support after a warning period",
+      "x_of_y": "1 of 40 respondents",
+      "percent": 2,
+      "reason": "Would support fines and enforcement if a warning period is provided before they take effect."
+     }
+    ],
+    "other_line": null,
+    "not_addressed_line": "1 respondent didn't address this.",
+    "shared": []
+   }
+  ],
+  "not_counted_line": null,
+  "certainty_line": null,
+  "run_line": null
+ },
+ "details": {
+  "question": "The committee proposes two parking changes: (A) visitor parking limited to 4 hours, and (B) $50 fines (via a towing/enforcement contractor) for residents parking in visitor bays. Your thoughts?",
+  "respondents_line": "40 members gave a view.",
+  "too_few": false,
+  "too_few_line": null,
+  "sub_issues": [
+   {
+    "heading": "A: Four-hour limit on visitor parking.",
+    "addressed_line": "40 of 40 respondents addressed this.",
+    "result": "A clear majority favours \"Support the four-hour limit\".",
+    "result_kind": "a clear majority",
+    "robustness": "Settled: the two passes disagreed on 2 responses, and the result is the same whichever way they are counted.",
+    "show_contested": true,
+    "rows": [
+     {
+      "label": "Support the four-hour limit",
+      "side": "For",
+      "count": 29,
+      "of_total": "29 of 40 (72%)",
+      "of_addressed": null,
+      "kind": "majority",
+      "contested": 1
+     },
+     {
+      "label": "Oppose the four-hour limit",
+      "side": "Against",
+      "count": 8,
+      "of_total": "8 of 40 (20%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 1
+     },
+     {
+      "label": "Use a different parking system",
+      "side": "A different approach",
+      "count": 2,
+      "of_total": "2 of 40 (5%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 0
+     },
+     {
+      "label": "Support after a warning period",
+      "side": "For, with conditions",
+      "count": 1,
+      "of_total": "1 of 40 (2%)",
+      "of_addressed": null,
+      "kind": "",
+      "contested": 0
+     }
+    ],
+    "sides": {
+     "for_": 29,
+     "against": 8,
+     "conditional": 1,
+     "alternative": 2,
+     "sentence": "Comparing those for and against, a clear majority is in favour.",
+     "flag_sentence": null
+    },
+    "other_line": null
+   },
+   {
+    "heading": "B: $50 fines enforced by a towing/enforcement contractor for residents parking in visitor bays.",
+    "addressed_line": "39 of 40 respondents addressed this; 1 didn't.",
+    "result": "\"Oppose the fines and enforcement\" is the largest view, but 2 responses were hard to classify. Depending on how they are counted, the result is a clear majority or a narrow majority.",
+    "result_kind": "a clear majority",
+    "robustness": "Not settled: the two passes disagreed on 2 responses, and that could change the result. Depending on how they are counted, it could also be a narrow majority, not a clear one.",
+    "show_contested": true,
+    "rows": [
+     {
+      "label": "Oppose the fines and enforcement",
+      "side": "Against",
+      "count": 24,
+      "of_total": "24 of 40 (60%)",
+      "of_addressed": "24 of 39 (62%)",
+      "kind": "majority",
+      "contested": 1
+     },
+     {
+      "label": "Support the fines and enforcement",
+      "side": "For",
+      "count": 13,
+      "of_total": "13 of 40 (32%)",
+      "of_addressed": "13 of 39 (33%)",
+      "kind": "",
+      "contested": 0
+     },
+     {
+      "label": "Use a different parking-management system",
+      "side": "A different approach",
+      "count": 1,
+      "of_total": "1 of 40 (2%)",
+      "of_addressed": "1 of 39 (3%)",
+      "kind": "",
+      "contested": 1
+     },
+     {
+      "label": "Support after a warning period",
+      "side": "For, with conditions",
+      "count": 1,
+      "of_total": "1 of 40 (2%)",
+      "of_addressed": "1 of 39 (3%)",
+      "kind": "",
+      "contested": 0
+     }
+    ],
+    "sides": {
+     "for_": 13,
+     "against": 24,
+     "conditional": 1,
+     "alternative": 1,
+     "sentence": "Comparing those for and against, the result is not settled.",
+     "flag_sentence": null
+    },
+    "other_line": null
+   }
+  ],
+  "excluded": [],
+  "excluded_total": 0,
+  "contested_exclusions_line": null,
+  "redactions": [],
+  "leak_replacements": 0,
+  "privacy_replacements": 0,
+  "terms": [
+   {
+    "term": "Clear majority",
+    "meaning": "one view is held by at least 60% of respondents"
+   },
+   {
+    "term": "Narrow majority",
+    "meaning": "one view is held by more than 50% but less than 60%"
+   },
+   {
+    "term": "Largest view",
+    "meaning": "no majority, but one view leads the next by at least 10 points"
+   },
+   {
+    "term": "No clear majority",
+    "meaning": "none of the above"
+   },
+   {
+    "term": "Of all respondents / of those who addressed it",
+    "meaning": "the first counts everyone who gave a usable response; the second only those who said something about this part of the question"
+   }
+  ],
+  "how_made": "An AI read each response and labelled which view it holds, twice, in two independent passes. Code, not the AI, did all the counting, the majority calls and the check on labels the two passes disagreed on. Nobody, including the organiser, saw individual responses.",
+  "run_line": null,
+  "rerun_reason": null
+ },
+ "text": "Report: poll4_parking_rules\n\nA: Four-hour limit on visitor parking.: Support the four-hour limit: 29 of 40; Oppose the four-hour limit: 8 of 40; Use a different parking system: 2 of 40; Support after a warning period: 1 of 40. A clear majority favours \"Support the four-hour limit\". In total: 29 for, 8 against, 1 in favour only with conditions, 2 proposing a different approach. Comparing those for and against, a clear majority is in favour. B: $50 fines enforced by a towing/enforcement contractor for residents parking in visitor bays.: Oppose the fines and enforcement: 24 of 40; Support the fines and enforcement: 13 of 40; Use a different parking-management system: 1 of 40; Support after a warning period: 1 of 40. \"Oppose the fines and enforcement\" is the largest view, but 2 responses were hard to classify, and the result lies between a clear majority and a narrow majority, not a clear one. In total: 13 for, 24 against, 1 in favour only with conditions, 1 proposing a different approach. Comparing those for and against, the result is not settled. 1 did not address this.\n\nA: Four-hour limit on visitor parking.\nResult: a clear majority\n- Support the four-hour limit: 29 of 40 respondents\n  Members say the limit could make visitor spaces more available and address residents using those bays. Some support it while preferring less punitive enforcement, while others see enforcement as necessary for the rule to work.\n- Oppose the four-hour limit: 8 of 40 respondents\n  Members question whether a limit is needed and raise concerns about added conflict or practical difficulties for longer visits. Some prefer alternatives such as permits, more visitor spaces, or a registration system.\n- Use a different parking system: 2 of 40 respondents\n  Proposes a different system for managing visitor parking in place of the four-hour limit, without rejecting the proposal outright.\n- Support after a warning period: 1 of 40 respondents\n  Would support the limit if a warning period is provided before it takes effect.\nCommon ground:\n- Visitor-bay use should be managed clearly so spaces are available for guests, though respondents differ on whether a time limit or another approach is best.\n\nB: $50 fines enforced by a towing/enforcement contractor for residents parking in visitor bays.\nResult: a clear majority (not settled: some responses were hard to classify)\n- Oppose the fines and enforcement: 24 of 40 respondents (24 of 39 who addressed this)\n  Members object to the proposed penalty or contractor, citing concerns about harsh or mistaken enforcement, added conflict, and costs. Some favour warnings, direct communication, or other ways to manage visitor parking.\n- Support the fines and enforcement: 13 of 40 respondents (13 of 39 who addressed this)\n  Members say fines and contractor enforcement could deter residents from occupying visitor spaces and make the parking rules effective. Some point to ongoing parking problems or the need to ensure visitor bays remain available to guests.\n- Use a different parking-management system: 1 of 40 respondents (1 of 39 who addressed this)\n  Proposes a different system for managing visitor-bay use in place of fines, without rejecting the proposal outright.\n- Support after a warning period: 1 of 40 respondents (1 of 39 who addressed this)\n  Would support fines and enforcement if a warning period is provided before they take effect.\n"
+}
