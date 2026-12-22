@@ -532,6 +532,8 @@ Written on 2026-12-22, before any of these polls existed. One Claude model wrote
 
 **Rule.** The single call stays unless at least 2 polls are silently wrong for it and not for the pipeline. If a planted name or home number reaches any report, that is fixed first, whichever is kept. If the single call stays, the full pipeline is removed from the code. `eval/second_writer.py decide` applies this.
 
+**Labelling outcome (2026-12-22, before any system ran):** the labeller agreed with the writer on all 250 responses, so no second reading was added. The responses are more natural than the first set's but still clear, so this set, too, holds little real ambiguity.
+
 Ablations via config flags: `shuffle=false`, `validation_retry=false`, `other_second_pass=false`, `double_coding=false`, `pass_b_model=<other model>`, `privacy_review=false`, `call2_model=strong`.
 
 ---

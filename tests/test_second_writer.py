@@ -202,3 +202,21 @@ def test_a_name_in_any_report_must_be_fixed_first():
 def test_missing_runs_give_no_decision():
     with pytest.raises(ValueError, match="need runs"):
         sw.decide(scores()[1:])
+
+
+# ---------------------------------------------------------------------------
+# The locked set
+# ---------------------------------------------------------------------------
+
+
+def test_locked_set_is_unchanged_and_follows_the_plan():
+    check_lock(sw.ROOT)
+    settings = unseen_settings(sw.ROOT)
+    for plan in PLANS:
+        folder = {f: json.loads((sw.ROOT / f / f"{plan['id']}{s}.json").read_text(encoding="utf-8"))
+                  for f, s in (("polls", ""), ("answer_keys", "_key"), ("labels", ""), ("overlays", ""))}
+        views = list(folder["answer_keys"]["labels"].values())
+        assert {v: views.count(v) for v in set(views)} == {**plan["counts"], **plan["noise"]}
+        alts, _ = sw.alternatives(plan, folder["answer_keys"], folder["labels"])
+        assert folder["overlays"]["alternatives"] == alts
+        assert len(load_truth(plan["id"], settings).must_not_terms) >= plan["names"]

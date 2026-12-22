@@ -1,0 +1,202 @@
+{
+  "r047": {
+    "booking": "support",
+    "charge": "not_addressed"
+  },
+  "r040": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r028": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r029": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r018": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r044": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r013": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r031": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r005": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r010": {
+    "booking": "support",
+    "charge": "not_addressed"
+  },
+  "r015": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r003": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r004": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r041": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r014": {
+    "booking": "support",
+    "charge": "not_addressed"
+  },
+  "r001": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r034": {
+    "booking": "low_content",
+    "charge": "low_content"
+  },
+  "r038": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r045": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r037": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r009": {
+    "booking": "off_topic",
+    "charge": "off_topic"
+  },
+  "r033": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r036": {
+    "booking": "off_topic",
+    "charge": "off_topic"
+  },
+  "r007": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r050": {
+    "booking": "support",
+    "charge": "not_addressed"
+  },
+  "r042": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r006": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r048": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r008": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r030": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r002": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r023": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r011": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r012": {
+    "booking": "oppose",
+    "charge": "support"
+  },
+  "r026": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r046": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r019": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r039": {
+    "booking": "low_content",
+    "charge": "low_content"
+  },
+  "r022": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r020": {
+    "booking": "oppose",
+    "charge": "oppose"
+  },
+  "r017": {
+    "booking": "oppose",
+    "charge": "support"
+  },
+  "r016": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r032": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r021": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r049": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r035": {
+    "booking": "off_topic",
+    "charge": "off_topic"
+  },
+  "r025": {
+    "booking": "support",
+    "charge": "oppose"
+  },
+  "r024": {
+    "booking": "support",
+    "charge": "support"
+  },
+  "r027": {
+    "booking": "support",
+    "charge": "not_addressed"
+  },
+  "r043": {
+    "booking": "oppose",
+    "charge": "oppose"
+  }
+}

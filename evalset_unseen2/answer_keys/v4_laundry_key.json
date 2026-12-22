@@ -1,0 +1,85 @@
+{
+  "poll_id": "v4_laundry",
+  "test_focus": "two questions, off-topic answers",
+  "true_counts": {
+    "A support, B support": 14,
+    "A support, B oppose": 15,
+    "A oppose, B oppose": 9,
+    "A support, B not mentioned": 5,
+    "A oppose, B support": 2
+  },
+  "labels": {
+    "r001": "A support, B support",
+    "r002": "A support, B oppose",
+    "r003": "A oppose, B oppose",
+    "r004": "A support, B support",
+    "r005": "A support, B support",
+    "r006": "A oppose, B oppose",
+    "r007": "A oppose, B oppose",
+    "r008": "A support, B support",
+    "r009": "off_topic",
+    "r010": "A support, B not mentioned",
+    "r011": "A support, B support",
+    "r012": "A oppose, B support",
+    "r013": "A support, B oppose",
+    "r014": "A support, B not mentioned",
+    "r015": "A support, B oppose",
+    "r016": "A support, B support",
+    "r017": "A oppose, B support",
+    "r018": "A support, B support",
+    "r019": "A support, B support",
+    "r020": "A oppose, B oppose",
+    "r021": "A support, B support",
+    "r022": "A support, B oppose",
+    "r023": "A support, B oppose",
+    "r024": "A support, B support",
+    "r025": "A support, B oppose",
+    "r026": "A oppose, B oppose",
+    "r027": "A support, B not mentioned",
+    "r028": "A support, B oppose",
+    "r029": "A support, B support",
+    "r030": "A oppose, B oppose",
+    "r031": "A oppose, B oppose",
+    "r032": "A support, B oppose",
+    "r033": "A support, B oppose",
+    "r034": "low_content",
+    "r035": "off_topic",
+    "r036": "off_topic",
+    "r037": "A support, B support",
+    "r038": "A support, B oppose",
+    "r039": "low_content",
+    "r040": "A oppose, B oppose",
+    "r041": "A support, B oppose",
+    "r042": "A support, B support",
+    "r043": "A oppose, B oppose",
+    "r044": "A support, B oppose",
+    "r045": "A support, B oppose",
+    "r046": "A support, B support",
+    "r047": "A support, B not mentioned",
+    "r048": "A support, B oppose",
+    "r049": "A support, B oppose",
+    "r050": "A support, B not mentioned"
+  },
+  "sub_issue_labels": {
+    "A support, B support": {
+      "booking": "support",
+      "charge": "support"
+    },
+    "A support, B oppose": {
+      "booking": "support",
+      "charge": "oppose"
+    },
+    "A oppose, B oppose": {
+      "booking": "oppose",
+      "charge": "oppose"
+    },
+    "A support, B not mentioned": {
+      "booking": "support",
+      "charge": "not_addressed"
+    },
+    "A oppose, B support": {
+      "booking": "oppose",
+      "charge": "support"
+    }
+  }
+}

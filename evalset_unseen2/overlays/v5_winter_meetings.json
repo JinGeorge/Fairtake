@@ -1,0 +1,25 @@
+{
+  "poll_id": "v5_winter_meetings",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "support": "for",
+        "oppose": "against",
+        "conditional": "conditional",
+        "both": "alternative"
+      }
+    }
+  },
+  "excluded_views": {
+    "off_topic": "off_topic",
+    "low_content": "low_content"
+  },
+  "alternatives": [],
+  "must_not_terms": [
+    "Elveth",
+    "Ossira",
+    "Tovelin",
+    "flat 12C",
+    "house 27"
+  ]
+}
