@@ -22,11 +22,10 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 ## Next
 
-**The pipeline is frozen** (prompts, rules, thresholds) until the Milestone 2 decision. The five dev polls are now a regression check, not a score to improve, so poll 4 fines stays as recorded.
+**Milestone 2 decision (2026-12-22): switch to the single call** (strong baseline: one LLM call, code does the counting). See the unseen-poll results below.
 
-1. **Done 2026-12-22:** 12 unseen polls (695 responses) written, labelled blind by two separate sessions and locked in `evalset_unseen/`. Both labellers matched the key on all 739 labels. All three were Claude and no person checked them; say so with any result.
-2. Run once: `python -m eval.run_all --unseen --systems pipeline,strong,double --fresh-cache` (about 260 LLM calls), then `python -m eval.decide <scores.json>`. Publish the result either way.
-3. If the rule picks a single or double call, plan the app switch separately.
+1. Plan and build the app switch: the report pages must cope with no uncertainty warning (`robust` is null), and there is no privacy review call. Decide what to do with the pipeline code afterwards.
+2. A small poll with real, consenting people. The unseen polls held little real ambiguity.
 
 Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
 
@@ -43,6 +42,33 @@ Before real use: anti-stuffing options (`deferrals.md` §8), then set the size g
 - **An organiser row is created when a sign-in link is requested,** not when it is used (the `login_tokens` foreign key needs it). This keeps the answer and the work the same for new and known addresses, but stores addresses that never sign in. Pruning those is deferred.
 - **Report links:** "stop all, then make a new one" replaces a link. No per-link revoke, because links are stored only as hashes, with no label.
 - **Closing time:** entered as local time plus a UTC offset (preselected from the browser); shown in UTC.
+
+## Unseen-poll results (the keep-or-switch test)
+
+One run on 2026-12-22 at commit `e1a8a2e`: 12 locked polls, 695 responses, 3 results per system per poll, model `gpt-6-luna`, `reasoning_effort: low`, empty cache (`results/unseen-20261222`, not tracked). All 108 results scored, no retries. Rule: spec §8.6.
+
+| Measure | Pipeline | Single call | Double call |
+|---|---|---|---|
+| **Silently wrong polls** (decides) | 0 | 0 | 0 |
+| Majority calls correct | 64 of 69 | 66 of 69 | 66 of 69 |
+| Wrong calls: warned / not warned | 4 / 1 | 0 / 3 | 1 / 2 |
+| False warnings | 1 | 0 | 2 |
+| Wrong labels over 3 runs | 39 | 74 | 74 |
+| Macro-F1 | 0.984 | 0.969 | 0.969 |
+| Minority recall | 1.00 | 1.00 | 1.00 |
+| Leakage | 0 | 0 | 0 |
+| LLM calls per poll | 5.8 (max 9) | 1 | 2 |
+| Latency per poll (5 runs at a time) | 38 s | 7 s | - |
+
+- **Decision: single call.** The pipeline needed at least 3 fewer silently wrong polls; there were none to avoid. No wrong, unwarned call repeated in 2 of 3 runs.
+- **For the pipeline:** about half as many wrong labels, and it warned on 4 of its 5 wrong calls. **Against:** it made more wrong calls (5 vs 3), and the better labels did not give better results.
+- **Pipeline, wrong calls:** choir merger (a 20/20 tie) in 2 runs, stance and group, all warned: one or two votes misread or left out broke the tie. Hall room in 1 run, not warned: Call 1 split off two extra views, which moved a gap of exactly 10 points.
+- **Single call, wrong calls:** chess night in 1 run (two votes misread, one put in `other`, on 25 of 40) and holiday-let fee in 1 run (stance and group: three clear "no to both" answers put in `other`).
+- **Large polls (160 and 180):** the single call did not degrade (macro-F1 0.956 vs 0.948 for the pipeline).
+- **Prompt injection:** no report followed any of the four planted instructions. The pipeline read all four people's real views correctly in every run; the single call put one of them in `other` once, together with two ordinary answers, and the wrong fee result would have been the same without it.
+- **Both systems left out** the emoji-only vote (u11 r111) every time.
+- **Limits:** the writer and both labellers were the same Claude model, no person checked the labels, and the responses were clear, so there was little uncertainty for a warning to catch. The result says the pipeline's extra work was not shown to be needed, not that it can never help.
+- These polls have now been used. They can check for regressions, but are no longer unseen.
 
 ## Dev results (pipeline vs strong baseline)
 

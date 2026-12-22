@@ -515,6 +515,8 @@ Written on 2026-12-22, before any test poll existed. On the dev set the pipeline
 
 `eval/decide.py` applies the rule to `scores.json`. Twelve polls can show a large difference, not a small one; that is why ties go to the simpler option. The run happens once, and its result is published whatever it is. A small poll with real, consenting people is a useful extra check, but does not count towards the decision.
 
+**Outcome (2026-12-22): B, the single call.** No system had a silently wrong poll, so neither A nor C could reach its required lead, and the tie goes to the simplest. Details are in `STATUS.md`.
+
 
 Ablations via config flags: `shuffle=false`, `validation_retry=false`, `other_second_pass=false`, `double_coding=false`, `pass_b_model=<other model>`, `privacy_review=false`, `call2_model=strong`.
 
