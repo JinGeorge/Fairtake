@@ -34,6 +34,7 @@ from typing import Any
 
 from baseline import double_call, single_call, single_call_naive
 from pipeline import run as pipeline_run
+from pipeline import single as single_mode
 from eval.build_unseen import check_lock, unseen_settings
 from eval.score import score_report
 from pipeline.config import REPO_ROOT, Settings, load_config
@@ -48,10 +49,11 @@ SYSTEMS: dict[str, SystemFn] = {
     "strong": single_call.run,
     "naive": single_call_naive.run,
     "double": double_call.run,
+    "single": single_mode.run,  # what the app runs: the strong baseline's grouping, then calls 3 and 4
 }
 PIPELINE_CALLS = ("call1_design", "call1b_other", "call2a_code", "call2b_code", "call3_write", "call4_privacy")
-MODEL_SLOTS = {"pipeline": PIPELINE_CALLS, "strong": ("baseline",), "naive": ("baseline",),
-               "double": ("baseline",)}
+MODEL_SLOTS = {"pipeline": PIPELINE_CALLS, "strong": ("single_group",), "naive": ("baseline",),
+               "double": ("single_group",), "single": ("single_group", "call3_write", "call4_privacy")}
 DEFAULT_SYSTEMS = "pipeline,strong"  # the naive baseline runs only when asked for (spec §7)
 RUN_SEED_STEP = 10  # pass A, pass B and Call 1 use base, base+1, base+2; runs must not overlap
 

@@ -2,7 +2,7 @@
 
 from report_samples import dues_report, parking_report, pet_report, stored, too_few_report
 
-from app.report_view import details_view, first_sentence, load_report, plain_result, simple_view
+from app.report_view import READ_ONCE, details_view, first_sentence, load_report, plain_result, simple_view
 from pipeline.config import load_config
 
 PIPE = load_config().pipeline
@@ -173,3 +173,39 @@ def test_first_sentence():
     assert first_sentence("One. Two.") == "One."
     assert first_sentence("Ends without a stop") == "Ends without a stop"
     assert first_sentence("") == ""
+
+
+def _read_once(report):
+    """The report as the single mode makes it: one reading, so nothing about how settled it is."""
+    report.meta.mode = "single"
+    for sub in report.sub_issues:
+        sub.contested_count = None
+        sub.stance_result.robust, sub.stance_result.alt_kinds, sub.stance_result.unsettled_by = None, None, None
+        if sub.group_result:
+            sub.group_result.robust = None
+        for t in sub.themes:
+            t.contested = None
+    return report
+
+
+def test_a_report_read_once_says_it_was_not_checked():
+    assert _simple(_read_once(pet_report())).certainty_line == READ_ONCE
+    view = _details(_read_once(pet_report()))
+    assert view.sub_issues[0].robustness == f"Not checked. {READ_ONCE}"
+    assert not view.sub_issues[0].show_contested
+    assert "once" in view.how_made and "twice" not in view.how_made and "two" not in view.how_made
+
+
+def test_a_two_pass_report_keeps_its_wording():
+    # Reports stored before modes existed have meta.mode None.
+    for mode in (None, "full"):
+        report = pet_report()
+        report.meta.mode = mode
+        assert _simple(report).certainty_line is None
+        view = _details(report)
+        assert view.sub_issues[0].show_contested and view.sub_issues[0].robustness.startswith("Settled")
+        assert "twice" in view.how_made
+
+
+def test_a_small_poll_has_no_certainty_line():
+    assert _simple(_read_once(too_few_report())).certainty_line is None

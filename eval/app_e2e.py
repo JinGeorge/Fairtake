@@ -2,12 +2,12 @@
 
     python -m eval.app_e2e --poll poll1_pool_hours
 
-Two pipeline runs, both live (LLM cache off):
+Two runs of what the app runs (``pipeline.mode``), both live (LLM cache off):
 
 1. **App run.** The poll is created in the app, its responses are submitted
    through the member form over HTTP, the poll is closed, and the worker's job
    runner analyses it and stores the cleaned report.
-2. **Reference run.** ``run_pipeline`` on the same eval poll, directly.
+2. **Reference run.** ``run_analysis`` on the same eval poll, directly.
 
 Then both are scored against the answer key and compared. The two runs can't
 match exactly: the app seeds the shuffle from its own poll id and numbers the
@@ -21,7 +21,7 @@ pass criteria are fixed here, before any run:
 - no leakage in either run.
 
 To score the app run, this script keeps the uncleaned report of that run in
-memory (by wrapping ``app.analyse.run_pipeline``) and maps its ids back to the
+memory (by wrapping ``app.analyse.run_analysis``) and maps its ids back to the
 eval ids by response text. It checks that this copy cleans to exactly the
 report the app stored. Nothing here changes what the app stores. Only this
 eval script reads the answer key; the pipeline never sees it.
@@ -59,7 +59,7 @@ from eval.score import _members, score_report
 from pipeline.config import REPO_ROOT, Settings, load_config
 from pipeline.llm import LLMClient
 from pipeline.loader import load_poll
-from pipeline.run import run_pipeline
+from pipeline.single import run_analysis
 from schema.report import PollInput
 from schema.report import Report as PipelineReport
 
@@ -124,14 +124,14 @@ def run_through_app(eval_poll: PollInput, cfg: Settings, db_url: str) -> tuple[d
         analyse.request_analyse(session, created.poll_id)
 
     captured: dict[str, Any] = {}
-    real_run = analyse.run_pipeline
+    real_run = analyse.run_analysis
 
     def keep_a_copy(poll_input, settings_, client):
         result = real_run(poll_input, settings_, client)
         captured["input"], captured["report"] = poll_input, result.report
         return result
 
-    analyse.run_pipeline = keep_a_copy
+    analyse.run_analysis = keep_a_copy
     try:
         with engine.connect() as conn:
             job_id = analyse.claim_next_job(conn)
@@ -140,7 +140,7 @@ def run_through_app(eval_poll: PollInput, cfg: Settings, db_url: str) -> tuple[d
             finally:
                 analyse.release_job(conn, job_id)
     finally:
-        analyse.run_pipeline = real_run
+        analyse.run_analysis = real_run
     if status != "done":
         raise SystemExit("the app's Analyse job failed (see the log above for the error type)")
 
@@ -271,9 +271,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     stored_json, app_report, app_input = run_through_app(eval_poll, cfg, db_url)
     app_summary = summarise(to_eval_ids(app_report, app_input, eval_poll), cfg)
 
-    print("[2/2] reference run: the pipeline directly on the same poll ...", flush=True)
+    print("[2/2] reference run: the analysis directly on the same poll ...", flush=True)
     reference_input = eval_poll.model_copy(update={"n_invited": app_input.n_invited})
-    reference = run_pipeline(reference_input, cfg, LLMClient(cfg.llm, cache_dir=None)).report
+    reference = run_analysis(reference_input, cfg, LLMClient(cfg.llm, cache_dir=None)).report
     ref_summary = summarise(reference, cfg)
 
     checks = compare(app_summary, ref_summary)
@@ -297,6 +297,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = OUT_DIR / f"{args.poll}.json"
     out.write_text(json.dumps({
         "poll": args.poll, "when": datetime.now(UTC).isoformat(timespec="seconds"), "passed": passed,
+        "mode": cfg.pipeline.mode,
         "count_tolerance": COUNT_TOLERANCE, "models": dict(cfg.llm.models), "checks": checks,
         "app": app_summary, "reference": ref_summary, "stored_status": stored_json["status"],
     }, indent=2, default=str), encoding="utf-8")

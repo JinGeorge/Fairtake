@@ -20,12 +20,13 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 - **Milestone 2, decision rule and tooling (2026-12-22):** the spec now says how 12 unseen polls decide between the pipeline, the single call (strong baseline) and the double call (§8.6). Added `baseline/double_call.py`, acceptable calls in the scorer (a second mark; the strict one is unchanged), `eval/decide.py`, and one automatic retry for failed eval runs. No prompt, pipeline or key changed.
 
+- **App switched to the single call (2026-12-22):** new `pipeline/single.py` groups the responses with the tested call, then uses the existing writing and privacy-review calls (3 LLM calls, 4 if leaked wording is rewritten). `pipeline.mode: single | full` switches back in one line. The grouping code and prompt moved from `baseline/` to `pipeline/grouping.py`, unchanged: replaying the 36 unseen-poll results from cache gave identical reports. Report pages say when responses were read only once; two-pass reports read as before. Links per poll capped at 200 (was 1000). Spec §16.
+  - **Live check, 5 dev polls once each (16 calls):** no leakage, and none of poll 5's names or its unit number in the text, although they now reach the writing call. Every minority view found. Poll 4's fines result was wrong and unwarned, as in all 3 earlier single-call runs.
+  - **Quality notes:** common ground was found on 3 of 5 polls, and poll 3's point only restated that both groups allow pets. Poll 2's six conditional votes came out as six one-person views (0 of 51 earlier single-call reports did this); side totals were right.
+
 ## Next
 
-**Milestone 2 decision (2026-12-22): switch to the single call** (strong baseline: one LLM call, code does the counting). See the unseen-poll results below.
-
-1. Plan and build the app switch: the report pages must cope with no uncertainty warning (`robust` is null), and there is no privacy review call. Decide what to do with the pipeline code afterwards.
-2. A small poll with real, consenting people. The unseen polls held little real ambiguity.
+1. A small poll with real, consenting people. The unseen polls held little real ambiguity. The full pipeline stays in the code until this confirms the switch.
 
 Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
 
@@ -97,9 +98,10 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 ## Known gaps (deferred)
 
 - Majority calls are not all correct, and a call on a threshold can still be wrong and marked robust when both passes agree (poll 4 fines).
-- No locked test set (pipeline Milestone 2), so results are dev-set only.
+- The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
+- **Single mode has no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test), and names are not removed before the writing call, only kept out by its instructions and the privacy review.
 - Shared misreadings (both passes agree on a wrong label) cannot be flagged.
 - A split of one answer that Call 1 does not link with `variant_of` is still not caught (v2.4).
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.

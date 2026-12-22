@@ -1,4 +1,4 @@
-"""The pipeline end to end (spec §3): ``run_pipeline(poll, settings, client, base_seed)``.
+"""The full pipeline end to end (spec §3), the app's ``full`` mode: ``run_pipeline(poll, settings, client, base_seed)``.
 
 Prepare → Call 1 → Calls 2a/2b (validate, retry) → Reconcile → Call 1b (if any
 `other`) → Count → Call 3 (one regeneration on leaks) → Finalize → Call 4 →
@@ -18,7 +18,7 @@ persisted for real polls (spec §4.1).
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -65,6 +65,41 @@ def _dump(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
         return [_dump(v) for v in obj]
     return obj
+
+
+def write_and_review(client: LLMClient, usage: Usage, trace: dict[str, Any], final_args: Mapping[str, Any], *,
+                     texts: Mapping[str, str], withheld: Collection[str], seed: int) -> Report:
+    """Calls 3 and 4 on counted responses, and the finished report. Both modes end here."""
+    count, p = final_args["count"], final_args["settings"]
+    if count.status != "ok":
+        report = finalize(written=None, **final_args)
+    else:
+        # Call 3: Write, with one regeneration if anything leaks
+        write_args = dict(question=final_args["question"], sub_issues=final_args["sub_issues"],
+                          codebook=final_args["codebook"], count=count, texts=texts, withheld=withheld, seed=seed + 5)
+        written = call3_write.run(client, usage, **write_args)
+        checker = LeakChecker(final_args["response_texts"], final_args["question"], final_args["roster_names"],
+                              p.leak_ngram)
+        leaks = find_leaks(written, checker)
+        if leaks:
+            trace["write_first"] = _dump(written)
+            written = call3_write.run(client, usage, offending=leaks, **write_args)
+        trace["write"] = _dump(written)
+        report = finalize(written=written, **final_args)
+
+        # Call 4: privacy review of the report text only
+        if p.privacy_review:
+            flagged = call4_privacy.run(client, usage, strings=user_visible_strings(report), seed=seed + 6)
+            trace["privacy_flagged"] = flagged
+            if flagged:
+                report = finalize(written=written, privacy_flagged=flagged, **final_args)
+
+    report.meta.llm_calls = usage.n_calls
+    report.meta.models = usage.models
+    report.meta.cost_usd = usage.cost_usd
+    report.meta.latency_s = usage.latency_s
+    trace["calls"] = [c.__dict__ for c in usage.calls]
+    return report
 
 
 def run_pipeline(poll: PollInput, settings: Settings, client: LLMClient,
@@ -141,6 +176,7 @@ def run_pipeline(poll: PollInput, settings: Settings, client: LLMClient,
 
     two = p.double_coding
     meta = Meta(
+        mode="full",
         base_seed=seed,
         pass_agreement=_share(rec.labels, lambda lab: lab.status == "agreed") if two else None,
         group_agreement=_share(rec.labels, lambda lab: lab.group_status == "agreed") if two else None,
@@ -158,35 +194,10 @@ def run_pipeline(poll: PollInput, settings: Settings, client: LLMClient,
         roster_names=prepared.roster_names, n_invited=poll.n_invited, settings=p, meta=meta,
     )
 
-    if count.status != "ok":
-        report = finalize(written=None, **final_args)
-    else:
-        # Call 3: Write, with one regeneration if anything leaks
-        redacted = {rid: apply_redactions(prepared.scrubbed[rid], spans.get(rid, [])) for rid in kept}
-        write_args = dict(question=poll.question, sub_issues=sub_issues, codebook=codebook, count=count,
-                          texts=redacted, withheld=set(spans_check.withheld), seed=seed + 5)
-        written = call3_write.run(client, usage, **write_args)
-        checker = LeakChecker(final_args["response_texts"], poll.question, prepared.roster_names, p.leak_ngram)
-        leaks = find_leaks(written, checker)
-        if leaks:
-            trace["write_first"] = _dump(written)
-            written = call3_write.run(client, usage, offending=leaks, **write_args)
-        trace["write"] = _dump(written)
-        report = finalize(written=written, **final_args)
-
-        # Call 4: privacy review of the report text only
-        if p.privacy_review:
-            flagged = call4_privacy.run(client, usage, strings=user_visible_strings(report), seed=seed + 6)
-            trace["privacy_flagged"] = flagged
-            if flagged:
-                report = finalize(written=written, privacy_flagged=flagged, **final_args)
-        _check_budget(usage, budget, "Call 4")
-
-    report.meta.llm_calls = usage.n_calls
-    report.meta.models = usage.models
-    report.meta.cost_usd = usage.cost_usd
-    report.meta.latency_s = usage.latency_s
-    trace["calls"] = [c.__dict__ for c in usage.calls]
+    redacted = {rid: apply_redactions(prepared.scrubbed[rid], spans.get(rid, [])) for rid in kept}
+    report = write_and_review(client, usage, trace, final_args, texts=redacted,
+                              withheld=set(spans_check.withheld), seed=seed)
+    _check_budget(usage, budget, "Call 4")
     return PipelineResult(report, trace)
 
 

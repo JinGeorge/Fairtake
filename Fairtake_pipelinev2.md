@@ -8,6 +8,8 @@ v2.3 moves triage into the two coding passes (Call 1 only proposes exclusions; C
 
 v2.4 lets Call 1 mark a stance as a close variant of another (`variant_of`), and the robustness check recounts with variants folded into their main stance, so a result that depends on how finely Call 1 split one answer is flagged instead of silently wrong. No extra LLM calls. Changes from v2.3 are listed in §15.
 
+**What the app runs (since 2026-12-22).** The app defaults to the three-call **single mode** in §16, chosen by the unseen-poll test (§8.6). §2 to §4 describe the full pipeline, which stays in the code as `pipeline.mode: full`. The counting, writing, finalize and privacy-review stages (4.7 to 4.10) are shared by both.
+
 Where something is marked **configurable**, put it in `config.yaml`.
 
 ---
@@ -395,7 +397,7 @@ The app is out of scope for this spec, but the pipeline's guarantees depend on f
 
 ## 7. Baselines (control)
 
-- `baseline/single_call.py` (**strong baseline**): one LLM call with the question and all scrubbed, wrapped responses. The model must assign **every response ID** to a theme (or to an exclusion reason) and give each theme a label, a group type (same fixed set as 4.2) and a summary. Counts, `kind` and `x_of_y` are then computed by the **same counting code** as the pipeline. This is the comparison that matters; it is not a straw man.
+- `baseline/single_call.py` (**strong baseline**; its grouping call is `pipeline/grouping.py`, shared with single mode, §16): one LLM call with the question and all scrubbed, wrapped responses. The model must assign **every response ID** to a theme (or to an exclusion reason) and give each theme a label, a group type (same fixed set as 4.2) and a summary. Counts, `kind` and `x_of_y` are then computed by the **same counting code** as the pipeline. This is the comparison that matters; it is not a straw man.
 - `baseline/single_call_naive.py` (**naive baseline**): the model also writes the counts and the majority call itself. Kept in the code as an optional extra (`--systems naive`); it is **not part of the results table**, because the strong baseline is the comparison that matters.
 - `baseline/double_call.py` (**double call**, Milestone 2): the strong baseline run twice with different seeds. The first run is the report; a stance- or group-level call is marked `robust: false` when the second run gives a different `kind` or a different leading view (views are matched by the responses they share, never with the key). It asks whether a warning is available without the pipeline. For evaluation only: its headline text does not mention the warning.
 
@@ -542,7 +544,9 @@ Fairtakev1/
     finalize.py               # common ground, leakage, small-group rule, template summary
     call4_privacy.py
     render.py                 # JSON → text/HTML, strips internal fields
-    run.py                    # run_pipeline(poll, base_seed) -> Report
+    run.py                    # run_pipeline(poll, base_seed) -> Report (full mode)
+    grouping.py               # the one grouping call and its counts (single mode, strong baseline)
+    single.py                 # single mode, and run_analysis, which picks the mode (§16)
     llm.py                    # provider wrapper: structured output, retries, cost/latency logging
     prompts/                  # one .md file per prompt
   baseline/
@@ -674,3 +678,24 @@ The v2 → v2.1 change list is in `FAIRTAKE_PIPELINE.md` §12.
 **Evaluation scope (2026-12-22, no pipeline change).** The Milestone 1 results table compares the pipeline with the strong baseline only, over 3 runs per poll instead of 5. The naive baseline stays available but is not reported (§7, §8.3, §8.5, §10).
 
 **Evaluation change (2026-12-22, no pipeline change).** Milestone 2 is now one run of the frozen pipeline on 12 unseen polls, with a decision rule fixed in advance for keeping the pipeline or switching to a single call (§7, §8.1, §8.3, §8.6, §10).
+
+---
+
+## 16. Single mode (what the app runs)
+
+`pipeline.mode` in `config.yaml` is `single` (default) or `full`. `run_analysis` in `pipeline/single.py` picks one.
+
+**Steps**
+1. **Prepare** (4.1), unchanged.
+2. **Group** (LLM, `pipeline/grouping.py`, prompt `single_group.md`). This is the strong baseline's call (§7), so the unseen-poll result covers it. A test pins the prompt text and checks that both send the same request. Responses the model leaves out go to `other`; if sub-questions were given, there must be one sub-issue for each.
+3. **Count** (4.7), unchanged, with one set of labels. Nothing measures how settled a result is, so `robust`, `contested_count` and `contested` are null.
+4. **Write** (Call 3, 4.8), **finalize** (4.9) and **privacy review** (Call 4, 4.10), unchanged. The summaries drafted by the grouping call are not used.
+
+Three LLM calls, or four when leaked wording is rewritten. `meta.mode` records which mode made a report; it is null on older reports and on baselines.
+
+**What single mode does not have**
+- **No warning on doubtful results.** In the unseen test 3 of 69 calls were wrong with no warning (the full pipeline: 1 of 69). The report pages say each response was read once and the sorting wasn't double-checked.
+- **No removal of identifying details before writing.** Call 1 redacted names, abuse and injected instructions. Here Call 3 sees the scrubbed text (emails, phone and unit patterns removed), so names are kept out by its instructions, the leakage check and Call 4.
+- **No evidence quotes, second pass on `other`, or variant links.**
+
+**Known limit: grouping varies between runs.** The call sometimes gives each condition its own one-person view instead of one conditional group. Side totals (for, against, conditional) are not affected.

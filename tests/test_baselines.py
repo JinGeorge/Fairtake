@@ -26,7 +26,7 @@ POLLS = list_poll_ids()
 
 def settings_with_model():
     """The default config plus a model name for the fake transport."""
-    models = CFG.llm.models.model_copy(update={"baseline": "fake-model"})
+    models = CFG.llm.models.model_copy(update={"baseline": "fake-model", "single_group": "fake-model"})
     return CFG.model_copy(update={"llm": CFG.llm.model_copy(update={"models": models})})
 
 
@@ -116,7 +116,8 @@ def test_perfect_answer_scores_perfectly(module, poll_id):
     assert s["exclusion_precision"] == 1.0 and s["exclusion_recall"] == 1.0
     assert s["group_type_accuracy"] == 1.0 and s["response_group_accuracy"] == 1.0
     assert s["leakage"]["total"] == 0
-    assert report.meta.llm_calls == 1 and report.meta.models == {"baseline": "fake-model"}
+    slot = "single_group" if module is single_call else "baseline"
+    assert report.meta.llm_calls == 1 and report.meta.models == {slot: "fake-model"}
     assert all(sub.stance_result.robust is None for sub in report.sub_issues)
 
 

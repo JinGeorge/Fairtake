@@ -95,6 +95,19 @@ class FakeModel:
                            "evidence": " ".join(text.split()[:3])})
         return {"exclusions": [], "labels": labels}
 
+    def _StrongBaselineOutput(self, kw):
+        members = {"extend": [], "keep": []}
+        for rid, text in RESPONSE.findall(kw["user"]):
+            members[self._stance(text)].append(rid)
+        return {"exclusions": [], "sub_issues": [{
+            "id": "hours", "description": "pool hours", "question_type": "stance", "not_addressed_ids": [],
+            "themes": [
+                {"id": "extend", "label": "Extend the hours", "group": "for", "definition": "Wants longer hours",
+                 "summary": "Unused draft.", "response_ids": members["extend"]},
+                {"id": "keep", "label": "Keep the hours", "group": "against", "definition": "Wants no change",
+                 "summary": "Unused draft.", "response_ids": members["keep"]},
+            ]}]}
+
     def _WriteWire(self, kw):
         summaries, sub = [], None
         for line in kw["user"].splitlines():

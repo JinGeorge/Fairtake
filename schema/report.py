@@ -475,6 +475,13 @@ class StrongBaselineOutput(_Model):
     exclusions: list[BaselineExclusion]
     sub_issues: list[BaselineSubIssue] = Field(min_length=1)
 
+    @model_validator(mode="after")
+    def _one_sub_issue_per_sub_question(self, info: ValidationInfo) -> StrongBaselineOutput:
+        n = _ctx(info, "n_sub_questions")
+        if n and len(self.sub_issues) != n:
+            raise ValueError(f"expected {n} sub-issues, one per sub-question in order, got {len(self.sub_issues)}")
+        return self
+
 
 class NaiveTheme(BaselineTheme):
     count: int
@@ -586,6 +593,7 @@ class SubIssueReport(_Model):
 
 class Meta(_Model):
     run_index: int = 1
+    mode: Literal["single", "full"] | None = None  # how the poll was analysed; None: before modes, or a baseline
     llm_calls: int = 0
     models: dict[str, str] = Field(default_factory=dict)
     base_seed: int | None = None

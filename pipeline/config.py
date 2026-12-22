@@ -43,6 +43,7 @@ class CallModels(_Settings):
     call2b_code: str
     call3_write: str
     call4_privacy: str
+    single_group: str
     baseline: str
 
 
@@ -87,6 +88,7 @@ class JudgeSettings(ProviderSettings):
 
 
 class PipelineSettings(_Settings):
+    mode: Literal["single", "full"] = "single"
     min_respondents: int = Field(ge=1)
     min_words: int = Field(ge=0)
     max_stances: int = Field(ge=1)
@@ -139,7 +141,7 @@ class AppConfig(_Settings):
     max_response_chars: int = Field(default=1000, ge=1)
     max_question_chars: int = Field(default=500, ge=1)
     max_sub_questions: int = Field(default=5, ge=0)
-    max_links_per_poll: int = Field(default=1000, ge=1)
+    max_links_per_poll: int = Field(default=200, ge=1)
     base_url: str = "http://127.0.0.1:8000"
     rate_limit_per_minute: int = Field(default=30, ge=1)
     report_rate_limit_per_minute: int = Field(default=120, ge=1)
