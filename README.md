@@ -2,42 +2,107 @@
 
 Anonymous feedback consolidator for groups such as HOAs/strata committees, clubs and workplaces.
 
-Members submit free-text views on an issue through single-use links. Only the AI ever sees individual responses; the admin sees only a response count. When the poll closes, an AI pipeline produces a fair report: every view held, with exact "X of Y respondents" counts, a correct majority / no-majority call, and common ground.
+Members say what they think in their own words, through single-use links. Nobody, including the organiser, can read individual responses in the app: they are encrypted, read by an AI service, and deleted within 14 days of the report. When the poll closes, Fairtake produces a report with every view it found, how many people hold each one, whether there is a majority, and any common ground.
+
+| Member's response form | Report |
+|---|---|
+| <img src="docs/images/response-form.png" alt="Response form with one text box and a privacy summary" width="400"> | <img src="docs/images/report.png" alt="Report showing five views with counts, and no majority" width="400"> |
+
+*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out.*
 
 ## The idea
 
-LLM summaries tend to under-represent minority views and misstate close splits. In Fairtake the LLM only **reads and labels**: it proposes a codebook of stances, then sorts every response into one of them. **Code does the rest**: it counts, applies fixed majority rules, orders the views, and blocks quoted text from reaching the report. A final AI review looks for identifying details.
+LLM summaries tend to under-represent minority views and misstate close splits. So in Fairtake the LLM only **reads, labels and writes**: it sorts every response into a view, then describes each view in a sentence or two. **Code does the rest**: it counts, applies fixed majority rules, orders the views, and blocks quoted text from reaching the report. A final AI review looks for identifying details.
 
-The first version read every response in two independent passes and flagged results the passes disagreed on. On 12 unseen polls that extra work was not shown to be needed, so by a rule fixed in advance the app switched to one reading. A second check on polls by another writer agreed, and the two-pass pipeline was removed. Reports it made still display.
-
-An evaluation harness compares the versions with the same counting code. The full spec is in [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) (v2.5). The earlier [FAIRTAKE_PIPELINE.md](FAIRTAKE_PIPELINE.md) (v2.1) is kept for history only.
-
-## Components
-
-1. Admin dashboard: create poll, invite links, response count only
-2. Anonymous, mobile-friendly response form (single-use link)
-3. Shareable report page
-4. Invite/anonymity service: single-use tokens, never linked to responses
-5. Encrypted response storage (Postgres)
-6. AI pipeline: scrub contact details, group the responses by view, count and apply majority rules, write per-view summaries and common ground, run leakage and privacy checks, assemble report
-7. Evaluation harness
-
-## Evaluation set
-
-`evalset/polls/` holds five synthetic polls of 40 responses each with known opinion splits. Answer keys in `evalset/answer_keys/` are used only by the scorer and are never given to the pipeline.
-
-Metrics include per-response stance accuracy (macro-F1), share error, minority recall, majority-call correctness, confident-wrong calls (wrong and not flagged as fragile), privacy leakage and `must_not` compliance (poll 5), plus stability across runs and cost.
-
-## Status
-
-The evaluation set, the AI pipeline (Milestone 1) and the web app MVP are built. Results so far come from the 5 polls the prompts were tuned on, not a held-out test set. Current progress, results and known gaps are in [STATUS.md](STATUS.md).
-
-## Setup
-
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
+```
+responses → scrub contact details → group by view (LLM) → count + majority rules (code)
+          → write summaries (LLM) → leakage checks (code) → privacy review (LLM) → report
 ```
 
-Put API keys in `.env` (gitignored).
+## Results
+
+The version the app uses was tested on two sets of polls it had not been tuned on, three times per poll:
+
+| | 12 unseen polls (695 responses) | 6 polls by another writer (250 responses) |
+|---|---|---|
+| Majority calls correct | 66 of 69 | 39 of 39 |
+| Minority views found | all | all |
+| Names or home numbers in reports | 0 | 0 |
+
+**The simpler version was kept.** The first pipeline read every response in two independent passes and flagged results the passes disagreed on. It made fewer labelling mistakes, but on the 12 unseen polls it did not produce better results, so by a rule fixed before the test the app switched to one reading. The second set agreed, and the two-pass code was removed.
+
+**Limits:**
+- All responses are synthetic, and no person checked the labels. No real group has used Fairtake yet.
+- The 3 wrong majority calls came with no specific warning. Reports only carry a general note that responses were read once.
+- In a small poll, the counts can make someone's view easy to guess.
+
+Full results, known gaps and the roadmap are in [STATUS.md](STATUS.md).
+
+## Run it locally
+
+You need Python 3.14, Docker, and an OpenAI API key (other providers can be set in [config.yaml](config.yaml)). The commands are for PowerShell.
+
+1. Install the packages:
+
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\activate
+   python -m pip install -r requirements.txt
+   ```
+
+2. Create `.env` (gitignored), and make a key for encrypting responses:
+
+   ```powershell
+   Copy-Item .env.example .env
+   python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+   ```
+
+   In `.env`, set `FAIRTAKE_MASTER_KEY` to the printed key and `OPENAI_API_KEY` to your own.
+
+3. Start the database and create its tables:
+
+   ```powershell
+   docker compose up -d --wait db
+   python -m alembic upgrade head
+   ```
+
+4. Start the web app:
+
+   ```powershell
+   python -m app.serve
+   ```
+
+5. In a second terminal, start the worker that runs the analysis:
+
+   ```powershell
+   .venv\Scripts\activate
+   python -m app.worker
+   ```
+
+Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 3 or 4 calls to the AI provider, which are billed to your key.
+
+## Tests and evaluation
+
+```powershell
+python -m pytest -q
+```
+
+The tests never call an LLM. The database tests need the database from step 3, and clear only the separate `fairtake_test` database.
+
+```powershell
+python -m eval.run_all --fresh-cache
+```
+
+This runs the evaluation on the five development polls and does call the LLM. The polls are in `evalset/polls/`; the answer keys are read only by the scorer, never by the pipeline.
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| `app/` | Web app: organiser pages, response form, reports, encryption, worker |
+| `pipeline/` | The analysis: grouping, counting, writing, checks |
+| `schema/` | Report format |
+| `eval/`, `baseline/` | Scoring, and the versions compared |
+| `evalset/`, `evalset_unseen/`, `evalset_unseen2/` | Development polls and the two locked test sets |
+| [Fairtake_app.md](Fairtake_app.md) | Web app spec |
+| [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) | Pipeline spec |
