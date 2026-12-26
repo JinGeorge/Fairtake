@@ -26,11 +26,43 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 - **Full pipeline removed (2026-12-22):** the two-pass code, prompts and settings are gone, by the rule in spec §8.7 (spec v2.5, §17). The app's analysis is unchanged: 105 cached runs replayed with no live calls, and all reports were the same before and after. Older two-pass reports still display: every report field is kept, five stored reports are now test fixtures, and 135 saved ones read exactly as before. `eval.run_all` now runs `single,strong` by default. Running the full pipeline again needs commit `ba472f8`.
 
-## Next
+## Roadmap
 
-No build step is left. What remains is below.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Nothing below is started. Each item gets its own plan and PR.
 
-Before real use: anti-stuffing options (`deferrals.md` §8), then set the size gate back to 5; test the SMTP sender against a real server.
+### 1. Before real use
+
+1. **Small-poll anonymity and link stuffing.** An organiser holds every link, so they can fill some with known answers and work out a member's view from the counts. Small honest polls have the same problem.
+   - Show the number of links issued on the response form and the report, so members can spot extra ones.
+   - Narrow the anonymity promise in the app spec to what the app can guarantee.
+   - Decide whether someone other than the organiser should hand out the links.
+   - Set the size gate back to 5.
+   - *Done when:* polls under 5 respondents show a count only, the link count is visible to members, and the spec states the remaining risk.
+2. **Remove names before the writing call.** Names are now kept out of reports only by the prompt and the privacy review.
+   - *Done when:* a test shows poll 5's names never reach the writing call.
+3. **Real email sign-in.** Test the SMTP sender against a real server, and prune organiser rows that never signed in.
+   - *Done when:* a sign-in link arrives in a real inbox and works once, and unused rows are deleted on a schedule.
+
+### 2. Better reports
+
+4. **Warn on doubtful results.** The single call has no warning; 3 of its 69 majority calls in the unseen test were wrong and unwarned.
+   - Try a code-only check first, such as flagging a result that a few responses in `other` could change. Measure false warnings too: a flag on every close poll is useless.
+   - *Done when:* the check is measured on saved results, and kept only if it catches wrong calls without flagging most correct ones.
+5. **Steadier grouping of conditional views.** The single call sometimes gives each condition its own one-person view.
+   - *Done when:* repeated runs on the dev polls stop producing sets of one-person conditional views, with minority recall still 1.00.
+6. **More useful common ground.** Some points are generic or only restate the result.
+   - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
+
+### 3. Stronger evidence
+
+7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
+   - *Done when:* judge scores are reported with their agreement with the hand labels.
+8. **A fresh locked test set.** Every existing poll has been used. Items 4 to 6 change prompts or rules, so they need new unseen polls, with labels checked by a person.
+   - *Done when:* the changed version is run once on the new set and reported, whatever the result.
+9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, and the group's consent.
+   - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
+10. **Cost per poll.** Fill in `prices` in `config.yaml`.
+    - *Done when:* eval results show a cost per poll.
 
 ## Step 6 notes (end-to-end check)
 
