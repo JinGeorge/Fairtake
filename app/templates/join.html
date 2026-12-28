@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Get your link{% endblock %}
+{% block content %}
+  <p class="eyebrow">Anonymous poll</p>
+  <h1>{{ question }}</h1>
+  <p class="lead">Enter your email address and we'll send you your own link to answer. If we already emailed you one, you'll get the same link again.</p>
+
+  <form method="post" action="/join/{{ token }}" class="stack">
+    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+    <label for="email">Email address</label>
+    {% if error %}<p class="error" id="email-error" role="alert">{{ error }}</p>{% endif %}
+    <input type="email" id="email" name="email" autocomplete="email" required maxlength="320" value="{{ email }}"{% if error %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
+    <button type="submit">Email me my link</button>
+  </form>
+
+  <p class="help">Use the address the organiser has for you. It is only used to send your link and is never stored with your answer.</p>
+{% endblock %}

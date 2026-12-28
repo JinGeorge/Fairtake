@@ -4,7 +4,7 @@ Route handlers and the CLI call these; they hold no logic of their own
 (app spec §10, migration-ready rules).
 
 Closing a poll does two things for anonymity (app spec §3):
-- deletes its unused invites, so no link works any more;
+- deletes its unused invites, so no link works any more, and its email list;
 - rewrites all its responses in one transaction, in random order, so they
   share one Postgres ``xmin`` and arrival order can't be read through SQL.
 """
@@ -21,7 +21,7 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
 from app import crypto
-from app.models import Invite, Organiser, Poll, PollEvent, Response
+from app.models import Invite, Organiser, Poll, PollEvent, PollMember, Response
 from app.tokens import hash_token, new_token
 from pipeline.config import AppConfig
 
@@ -96,11 +96,21 @@ def get_or_create_organiser(session: Session, email: str) -> Organiser:
 
 
 def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id: uuid.UUID,
-                question: str, n_links: int, sub_questions: list[str] | None = None,
+                question: str, n_links: int | None = None, sub_questions: list[str] | None = None,
                 closes_at: datetime | None = None, publish: bool = True,
+                addresses: list[str] | None = None, email_now: bool = False,
                 now: datetime | None = None) -> CreatedPoll:
-    """Create a poll with its data key and ``n_links`` member links. Commits."""
+    """Create a poll with its data key and its member links. Commits.
+
+    Give either ``n_links``, or ``addresses`` (from ``app.members.parse_addresses``)
+    for one link per address and a group link; ``email_now`` then queues an
+    email to every address.
+    """
     now = now or _now()
+    if addresses is not None:
+        n_links = len(addresses)
+    if n_links is None:
+        raise PollError("enter the number of member links you need")
     question = _clean_text(question, "The question", cfg.max_question_chars)
     subs = [_clean_text(s, "A sub-question", cfg.max_question_chars) for s in (sub_questions or [])]
     if len(subs) > cfg.max_sub_questions:
@@ -115,18 +125,37 @@ def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id
 
     if not hold_organiser(session, owner_id):
         raise OrganiserGone("sign in again")
+    if addresses is not None:
+        used = session.scalar(select(func.coalesce(func.sum(Poll.n_invited), 0)).where(
+            Poll.owner_id == owner_id, Poll.group_token_hash.is_not(None), Poll.created_on == now.date()))
+        if used + n_links > cfg.member_emails_per_day:
+            raise PollError(f"you can add at most {cfg.member_emails_per_day} email addresses a day")
     poll_id = uuid.uuid4()
-    _, wrapped = crypto.new_poll_key(master_key, poll_id)
+    data_key, wrapped = crypto.new_poll_key(master_key, poll_id)
     tokens = [new_token() for _ in range(n_links)]
     session.add(Poll(id=poll_id, question=question, sub_questions=subs or None, status="draft",
-                     closes_at=closes_at, n_invited=n_links, wrapped_key=wrapped, owner_id=owner_id))
+                     closes_at=closes_at, n_invited=n_links, wrapped_key=wrapped, owner_id=owner_id,
+                     created_on=now.date(), emailed_all=addresses is not None and email_now,
+                     group_token_hash=(hash_token(crypto.group_token(data_key, poll_id))
+                                       if addresses is not None else None)))
     session.flush()
     session.execute(insert(Invite), [{"poll_id": poll_id, "token_hash": hash_token(t)} for t in tokens])
+    if addresses is not None:
+        session.execute(insert(PollMember), [
+            _member_row(data_key, poll_id, address, token, "queued" if email_now else "waiting")
+            for address, token in zip(addresses, tokens, strict=True)])
     session.add(PollEvent(poll_id=poll_id, event="created", detail=f"{n_links} links"))
     if publish:
         _open(session, poll_id)
     session.commit()
     return CreatedPoll(poll_id=poll_id, tokens=tokens)
+
+
+def _member_row(data_key: bytes, poll_id: uuid.UUID, address: str, token: str, status: str) -> dict:
+    member_id = uuid.uuid4()
+    ciphertext, nonce = crypto.encrypt_member(data_key, poll_id, member_id, f"{address}\n{token}")
+    return {"id": member_id, "poll_id": poll_id, "address_hash": crypto.address_hash(data_key, poll_id, address),
+            "ciphertext": ciphertext, "nonce": nonce, "status": status}
 
 
 def _open(session: Session, poll_id: uuid.UUID) -> None:
@@ -160,6 +189,7 @@ def close_poll(session: Session, poll_id: uuid.UUID, *, automatic: bool = False)
     if poll.status != "open":
         raise PollError(f"the poll is {poll.status}, not open")
     session.execute(delete(Invite).where(Invite.poll_id == poll_id))
+    session.execute(delete(PollMember).where(PollMember.poll_id == poll_id))
     n = _rewrite_responses(session, poll_id)
     poll.status = "closed"
     session.add(PollEvent(poll_id=poll_id, event="closed", detail="automatic" if automatic else "manual"))

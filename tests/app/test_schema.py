@@ -16,7 +16,7 @@ def insp(engine):
 def test_all_tables_exist(insp):
     assert set(insp.get_table_names()) >= {
         "polls", "organisers", "login_tokens", "sessions", "invites",
-        "responses", "reports", "share_links", "jobs", "poll_events",
+        "responses", "reports", "share_links", "jobs", "poll_events", "poll_members",
     }
 
 
@@ -27,6 +27,12 @@ def test_invites_and_responses_are_not_linked(insp):
     response_cols = {c["name"] for c in insp.get_columns("responses")}
     # Both belong to a poll; nothing else is shared.
     assert invite_cols & response_cols == {"poll_id"}
+
+
+def test_member_lists_are_not_linked_to_invites_or_responses(insp):
+    assert {fk["referred_table"] for fk in insp.get_foreign_keys("poll_members")} == {"polls"}
+    assert all("poll_members" not in {fk["referred_table"] for fk in insp.get_foreign_keys(t)}
+               for t in ("invites", "responses"))
 
 
 def test_invites_have_no_used_flag(insp):

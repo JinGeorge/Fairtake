@@ -250,7 +250,7 @@ def test_hint_when_every_link_is_used(owner, session):
 
 def test_new_poll_page_explains_the_size_gate(owner):
     page = owner.get("/polls/new").text
-    assert "With fewer than 5 usable responses" in page and "Members see this number" in page
+    assert "With fewer than 5 usable responses" in page and "Members see how many links there are" in page
 
 
 def test_no_responses_hint_after_closing(owner, session):

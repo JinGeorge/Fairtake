@@ -104,5 +104,9 @@ app:
   session_days: 30           # how long a signed-in session lasts
   signin_rate_limit_per_minute: 10  # requests per client to /signin routes; counted in memory only
   signin_emails_per_hour: 5  # sign-in emails per address per hour; counted in memory only
+  # Member email lists (app spec §2.1)
+  member_emails_per_day: 500 # addresses an organiser can add per day, over all their polls
+  member_email_batch: 20     # emails the worker sends per round, so a long list doesn't hold up an analysis
+  member_link_requests_per_hour: 5  # times one address can ask for its link through a group link; in memory only
   # Retention (app spec §4)
   retention_days: 14         # responses and the data key are shredded this long after the first report (or after closing, if never analysed)

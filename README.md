@@ -81,7 +81,9 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
 
 Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key.
 
-To send real sign-in emails, set `email_backend: smtp` in `config.yaml` and the `FAIRTAKE_SMTP_*` values in `.env` (see `.env.example`). The mail server must support STARTTLS, usually on port 587.
+When you create a poll with an email list, the worker sends the member links. With the default settings they are printed in the worker's terminal, not emailed.
+
+To send real emails, set `email_backend: smtp` in `config.yaml` and the `FAIRTAKE_SMTP_*` values in `.env` (see `.env.example`). The mail server must support STARTTLS, usually on port 587.
 
 ## Tests and evaluation
 
@@ -101,7 +103,7 @@ This runs the evaluation on the five development polls and does call the LLM. Th
 
 | Path | What it holds |
 |---|---|
-| `app/` | Web app: organiser pages, response form, reports, encryption, worker |
+| `app/` | Web app: organiser pages, member invites, response form, reports, encryption, worker |
 | `pipeline/` | The analysis: grouping, counting, writing, checks |
 | `schema/` | Report format |
 | `eval/`, `baseline/` | Scoring, and the versions compared |

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Poll{% endblock %}
-{% block head %}{% if view.analysing_line %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block head %}{% if view.analysing_line or (members and members.sending) %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
   <p class="eyebrow"><span class="tag">{{ view.status_label }}</span></p>
   <h1>{{ view.question }}</h1>
@@ -20,6 +20,35 @@
       <button type="submit">Open the poll</button>
       <p class="help">Member links start working when the poll is open.</p>
     </form>
+  {% endif %}
+
+  {% if members %}
+    <section class="panel">
+      <h2>Invite members</h2>
+      <label for="group-link">Group link</label>
+      <div class="row">
+        <input type="text" id="group-link" class="links" value="{{ members.group_link }}" readonly>
+        <button type="button" class="secondary" data-copy="group-link" hidden>Copy</button>
+      </div>
+      <p class="help">Share this in your group chat. Members enter their email address and get their own link by email. Only the {{ members.n_members }} {{ 'address' if members.n_members == 1 else 'addresses' }} on your list will work.</p>
+
+      {% if members.emailed_all %}
+        <p>{{ members.progress_line }}{% if members.sending %}. Sending…{% endif %}</p>
+        {% if members.failed %}
+          <p class="note">These addresses couldn't be emailed. Those members can't answer until an email gets through.</p>
+          <ul class="subs-list">{% for a in members.failed %}<li>{{ a }}</li>{% endfor %}</ul>
+          <form method="post" action="/polls/{{ view.id }}/members/retry">
+            <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+            <button type="submit" class="secondary">Try these again</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <form method="post" action="/polls/{{ view.id }}/members/email">
+          <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+          <button type="submit" class="secondary">Email everyone their link</button>
+        </form>
+      {% endif %}
+    </section>
   {% endif %}
 
   {% if view.can_close %}
@@ -96,3 +125,4 @@
 
   <p class="more"><a href="/polls">Back to my polls</a></p>
 {% endblock %}
+{% block scripts %}{% if members %}<script src="{{ static_url('js/copy.js') }}" defer></script>{% endif %}{% endblock %}

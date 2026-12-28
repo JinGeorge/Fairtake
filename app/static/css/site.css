@@ -242,6 +242,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .row input { flex: 1 1 14rem; }
 .row select { flex: 0 1 9rem; }
+.row button[hidden] { display: none; }
+.stack > input + button { margin-top: 0.75rem; }
+.panel label { font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 0.25rem; }
 .actions form { margin: 0; }
 .callout {
@@ -260,3 +263,7 @@ textarea.links { min-height: 6rem; white-space: pre; overflow-x: auto; }
 .poll-list li { padding: 0.85rem 0; border-top: 1px solid var(--line); }
 .poll-link { font-weight: 650; display: block; }
 .poll-meta { color: var(--muted); font-size: 0.9rem; }
+
+/* New poll: show only the fields for the chosen way of inviting members. */
+form:has(#by-links:checked) .only-email,
+form:has(#by-email:checked) .only-links { display: none; }
