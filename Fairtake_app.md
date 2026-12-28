@@ -235,6 +235,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 - No account discovery: the sign-in page always answers "If that address can sign in, we've sent a link."
 - Rate limits per email and per IP address, held in memory only. IP addresses are never stored (§3).
 - Every organiser route checks that the signed-in organiser owns the poll.
+- The worker deletes an organiser's row once they have no polls, no live session and no unexpired sign-in link. Past sign-ins aren't recorded, so this covers addresses that never signed in and people who signed out without making a poll. Signing in again recreates the row.
 - The privacy page says: Fairtake stores organisers' email addresses so they can sign in, and nothing that identifies members.
 
 **Email sending:**

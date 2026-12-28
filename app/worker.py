@@ -4,7 +4,8 @@ Each round it:
 1. closes open polls whose closing time has passed;
 2. fails running jobs whose worker died, so they can be retried;
 3. shreds polls past their retention time (``app.retention_days``);
-4. claims the oldest queued job and runs it, or sleeps for
+4. deletes organisers with no polls, live session or live sign-in link;
+5. claims the oldest queued job and runs it, or sleeps for
    ``app.worker_interval_s``.
 
 Several workers can run at once: a job is claimed with ``SKIP LOCKED`` and
@@ -27,6 +28,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.analyse import claim_next_job, fail_orphaned_jobs, release_job, run_job
+from app.auth import prune_organisers
 from app.db import make_engine, make_sessionmaker
 from app.polls import close_expired_polls
 from app.retention import shred_due
@@ -46,12 +48,15 @@ def run_once(engine: Engine, sessions: sessionmaker[Session], settings: AppSetti
         closed = close_expired_polls(session)
         orphaned = fail_orphaned_jobs(session)
         shredded = shred_due(session, settings.config.app.retention_days)
+        pruned = prune_organisers(session)
     for poll_id in closed:
         log.info("closed poll %s", poll_id)
     for job_id in orphaned:
         log.warning("job %s had no live worker; marked failed", job_id)
     for poll_id in shredded:
         log.info("shredded poll %s (retention time passed)", poll_id)
+    if pruned:
+        log.info("deleted %d unused organisers", pruned)
 
     with engine.connect() as conn:
         job_id = claim_next_job(conn)

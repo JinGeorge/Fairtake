@@ -81,6 +81,8 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
 
 Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key.
 
+To send real sign-in emails, set `email_backend: smtp` in `config.yaml` and the `FAIRTAKE_SMTP_*` values in `.env` (see `.env.example`). The mail server must support STARTTLS, usually on port 587.
+
 ## Tests and evaluation
 
 ```powershell

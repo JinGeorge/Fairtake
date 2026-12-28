@@ -15,7 +15,9 @@ import logging
 import smtplib
 import ssl
 from collections.abc import Callable
+from datetime import UTC, datetime
 from email.message import EmailMessage
+from email.utils import format_datetime, make_msgid, parseaddr
 
 from app.settings import AppSettings, SmtpSettings
 
@@ -35,18 +37,26 @@ def console_mailer(to: str, link: str) -> None:
     print(f"[fairtake] sign-in link for {to}: {link}", flush=True)
 
 
+def _message(sender: str, to: str, link: str, minutes: int) -> EmailMessage:
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = sender, to, SUBJECT
+    msg["Date"] = format_datetime(datetime.now(UTC))
+    # The sender's domain, because the default is this computer's own name.
+    msg["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rpartition("@")[2] or "localhost")
+    msg.set_content(body(link, minutes))
+    return msg
+
+
 def smtp_mailer(smtp: SmtpSettings, minutes: int) -> Mailer:
     def send(to: str, link: str) -> None:
-        msg = EmailMessage()
-        msg["From"], msg["To"], msg["Subject"] = smtp.sender, to, SUBJECT
-        msg.set_content(body(link, minutes))
         try:
+            msg = _message(smtp.sender, to, link, minutes)
             with smtplib.SMTP(smtp.host, smtp.port, timeout=15) as server:
                 server.starttls(context=ssl.create_default_context())
                 if smtp.username:
                     server.login(smtp.username, smtp.password or "")
                 server.send_message(msg)
-        except (OSError, smtplib.SMTPException) as e:
+        except (OSError, smtplib.SMTPException, ValueError) as e:  # ValueError: a setting that can't be encoded
             log.warning("sign-in email not sent: %s", type(e).__name__)
 
     return send
