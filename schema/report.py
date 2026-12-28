@@ -102,6 +102,12 @@ class WriteOutput(_Model):
     common_ground: dict[str, list[CommonGroundIn]] = Field(default_factory=dict)
 
 
+class FoundNames(_Model):
+    """The names call: people named in the responses, as written there."""
+
+    names: list[str] = Field(default_factory=list)
+
+
 class PrivacyFlag(_Model):
     string: str
     reason: str
@@ -314,14 +320,14 @@ class Meta(_Model):
     base_seed: int | None = None
     cost_usd: float | None = None
     latency_s: float | None = None
-    # Two-pass, down to other_rate_after; so are redactions and withheld_from_summary.
+    # Two-pass, down to other_rate_after; so is withheld_from_summary.
     pass_agreement: float | None = None
     group_agreement: float | None = None
     exclusion_agreement: float | None = None
     call1_exclusion_agreement: float | None = None
     other_rate_before: float | None = None
     other_rate_after: float | None = None
-    redactions: dict[str, int] = Field(default_factory=dict)
+    redactions: dict[str, int] = Field(default_factory=dict)  # counts only; now just `names`, older reports have more
     excluded_ids: dict[str, list[str]] = Field(default_factory=dict)
     withheld_from_summary: list[str] = Field(default_factory=list)
     leak_replacements: list[str] = Field(default_factory=list)

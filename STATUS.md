@@ -28,15 +28,19 @@ Last updated: 2026-12-28. Update this file at the end of every build step, in th
 
 - **Small-poll anonymity (2026-12-28):** the size gate is back on (`min_respondents: 5`), so polls under 5 usable responses show a count only. The response form and both report pages say how many links were issued, and count links instead of "invited members". The app spec's promise is narrowed (§3) and link stuffing is listed as a remaining risk (§12). Someone other than the organiser handing out links is deferred: revisit before the pilot (roadmap item 9).
 
+- **Names removed before the writing call (2026-12-28):** a new AI call lists the people named in the responses; code takes them out of everything the writing call sees and blocks them in the report (`pipeline/find_names.py`, spec §16). Tests show poll 5's names never reach the writing call. The grouping request is unchanged. An analysis now takes 4 or 5 calls instead of 3 or 4.
+  - **Names check** (`python -m eval.check_names`, one run, all 23 polls): 0 of 21 names missed, 1 word wrongly removed (a cat's name, u09). Pass mark, set before the run: 0 missed, at most 2 wrong. It also found all 8 names in 12 made-up responses with lower-case names and names that are also words. The prompt passed on its first version and was not tuned.
+  - **Analysis check** (5 dev polls, once each, with the grouping answers replayed from cache): no leakage, minority recall 1.00. Poll 4's fines result was wrong again, as in every earlier single-call run; the grouping causes that, not this change.
+  - **Limits:** 21 names is a small sample, and all responses are synthetic.
+
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Item 1 is done; nothing else below is started. Each item gets its own plan and PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 and 2 are done; nothing else below is started. Each item gets its own plan and PR.
 
 ### 1. Before real use
 
 1. ~~**Small-poll anonymity and link stuffing.**~~ Done 2026-12-28, see above. Link stuffing is made easier to notice, not prevented.
-2. **Remove names before the writing call.** Names are now kept out of reports only by the prompt and the privacy review.
-   - *Done when:* a test shows poll 5's names never reach the writing call.
+2. ~~**Remove names before the writing call.**~~ Done 2026-12-28, see above.
 3. **Real email sign-in.** Test the SMTP sender against a real server, and prune organiser rows that never signed in.
    - *Done when:* a sign-in link arrives in a real inbox and works once, and unused rows are deleted on a schedule.
 
@@ -152,8 +156,9 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
-- **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test), and names are not removed before the writing call, only kept out by its instructions and the privacy review.
+- **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test).
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.
+- **A name the names call misses** is kept out of the report only by the writing instructions and the privacy review, as are descriptions that point to someone without a name.
 - **Link stuffing is not prevented:** an organiser can fill in links with known answers and work out views from the counts (app spec §12).
 
 Detailed notes are kept locally in `deferrals.md` (not tracked).

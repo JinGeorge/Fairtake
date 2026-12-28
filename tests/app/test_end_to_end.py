@@ -85,6 +85,9 @@ class TextOnlyModel:
                         "summary": "Unused draft.", "response_ids": members[sid]} for sid, group in STANCES],
         }]}
 
+    def _FoundNames(self, kw):
+        return {"names": []}
+
     def _WriteWire(self, kw):
         summaries, sub = [], None
         for line in kw["user"].splitlines():
@@ -154,5 +157,5 @@ def test_eval_poll_through_the_app_matches_the_pipeline(poll_name, db_url, sessi
 
     assert reference.status == "ok"
     assert stored.report_json["meta"]["mode"] == "single"
-    assert reference.sub_issues[0].contested_count is None and reference.meta.llm_calls == 3
+    assert reference.sub_issues[0].contested_count is None and reference.meta.llm_calls == 4
     assert _comparable(stored.report_json) == _comparable(clean_report(reference, run_index=1))

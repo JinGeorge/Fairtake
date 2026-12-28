@@ -88,6 +88,9 @@ class FakeModel:
                  "summary": "Unused draft.", "response_ids": members["keep"]},
             ]}]}
 
+    def _FoundNames(self, kw):
+        return {"names": []}
+
     def _WriteWire(self, kw):
         summaries, sub = [], None
         for line in kw["user"].splitlines():

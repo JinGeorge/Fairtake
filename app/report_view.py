@@ -64,6 +64,7 @@ EXCLUSION_NAME = {
     "no_position": "no clear view",
 }
 REDACTION_NAME = {
+    "names": "people's names",
     "identifying": "identifying details (names, unit numbers, contacts)",
     "abuse": "abusive wording",
     "injection": "instructions aimed at the AI",

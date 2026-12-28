@@ -18,6 +18,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 
 from pipeline.config import PipelineSettings
 from pipeline.count import CountResult, SubIssueCount
+from pipeline.find_names import REMOVED, Names
 from pipeline.prepare import SCRUB_TOKENS
 from pipeline.wording import (
     GROUP_FALLBACK,
@@ -41,7 +42,6 @@ from schema.report import (
 )
 
 _TOKEN = re.compile(r"[a-z0-9]+")
-REMOVED = "[removed]"  # what the two-pass pipeline put in place of redacted text; never allowed in a report
 _FORBIDDEN_MARKERS = tuple(t.lower() for t in (*SCRUB_TOKENS, REMOVED))
 _MIN_NAME_PART = 3
 
@@ -62,8 +62,10 @@ def ngrams(words: Sequence[str], n: int) -> set[tuple[str, ...]]:
 class LeakChecker:
     """Flags text that quotes a response or names someone (spec §4.9 step 2)."""
 
-    def __init__(self, response_texts: Iterable[str], question: str, roster_names: Sequence[str], n: int):
+    def __init__(self, response_texts: Iterable[str], question: str, roster_names: Sequence[str], n: int,
+                 names: Names | None = None):
         self.n = n
+        self._found = names  # people named in the responses
         exempt = ngrams(tokens(question), n)
         self._source: set[tuple[str, ...]] = set()
         for text in response_texts:
@@ -75,6 +77,8 @@ class LeakChecker:
     def leaks(self, text: str) -> bool:
         lowered = text.lower()
         if any(marker in lowered for marker in _FORBIDDEN_MARKERS):
+            return True
+        if self._found is not None and self._found.found_in(text):
             return True
         words = tokens(text)
         if ngrams(words, self.n) & self._source:
@@ -304,6 +308,7 @@ def finalize(
     settings: PipelineSettings,
     meta: Meta | None = None,
     privacy_flagged: Collection[str] = (),
+    names: Names | None = None,
 ) -> Report:
     """Assemble the report.
 
@@ -316,7 +321,7 @@ def finalize(
         return too_few_report(poll_id, count.n_received, count.n_respondents, count.excluded, n_invited, meta,
                               question=question)
 
-    checker = LeakChecker(response_texts, question, roster_names, settings.leak_ngram)
+    checker = LeakChecker(response_texts, question, roster_names, settings.leak_ngram, names)
     gate = _Gate(checker, privacy_flagged, meta)
     sub_by_id = {s.id: s for s in sub_issues}
 

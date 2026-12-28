@@ -27,6 +27,7 @@ llm:
   models:                       # one model per call; change any line on its own
     call3_write: gpt-6-luna     # writes the summaries and common ground
     call4_privacy: gpt-6-luna   # reviews the finished text
+    find_names: gpt-6-luna      # lists people named in the responses, so code can remove them before writing
     single_group: gpt-6-luna    # the grouping call of the app's analysis, and the strong baseline
     baseline: gpt-6-luna        # the naive baseline
   # temperature and extra_body apply to every call: a non-reasoning model in any slot
