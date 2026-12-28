@@ -42,6 +42,7 @@ class PollView:
     question: str
     sub_questions: list[str]
     n_links: int  # fixed when the poll is created, so it says nothing about who has answered
+    emailed: bool = False  # the links went out by email, from the organiser's list
 
 
 def normalise(text: str) -> str:
@@ -78,7 +79,8 @@ def open_link(session: Session, token: str, now: datetime | None = None) -> tupl
     if not is_accepting(poll, now or datetime.now(UTC)):
         return LinkState.CLOSED, None
     return LinkState.OPEN, PollView(
-        question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited)
+        question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited,
+        emailed=poll.group_token_hash is not None)
 
 
 def submit(session: Session, master_key: bytes, token: str, raw_text: str, max_chars: int,

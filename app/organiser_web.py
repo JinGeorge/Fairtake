@@ -27,6 +27,7 @@ from app import auth, csrf
 from app.analyse import request_analyse
 from app.dashboard_view import my_polls, poll_page
 from app.email import Mailer
+from app.members import email_everyone, member_panel, parse_addresses, retry_failed
 from app.models import Organiser, Poll
 from app.polls import (
     OrganiserGone,
@@ -124,7 +125,9 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
     def poll_view(request: Request, db: Session, organiser: Organiser, poll: Poll, *,
                   error: str | None = None, status: int = 200, **extra) -> HTMLResponse:
         view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
-        return page(request, "poll.html", {"organiser": organiser, "view": view, "error": error, **extra}, status)
+        members = member_panel(db, settings.master_key, cfg.base_url, poll)
+        return page(request, "poll.html", {
+            "organiser": organiser, "view": view, "members": members, "error": error, **extra}, status)
 
     def back_to(poll_id: uuid.UUID) -> RedirectResponse:
         return RedirectResponse(f"/polls/{poll_id}", status_code=303)
@@ -208,6 +211,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             "organiser": organiser, "values": values or {}, "error": error, "offsets": OFFSETS,
             "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
             "max_question": cfg.max_question_chars,
+            "delivery": (values or {}).get("delivery", "email"), "email_now": (values or {}).get("email_now", True),
             "min_respondents": settings.config.pipeline.min_respondents}, status)
 
     @app.get("/polls/new", response_class=HTMLResponse)
@@ -221,24 +225,32 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
     @app.post("/polls/new")
     def poll_create(request: Request, question: str = Form(""), sub_questions: str = Form(""),
                     links: str = Form(""), closes_at: str = Form(""), tz: str = Form("+00:00"),
-                    output: str = Form("page"), csrf_token: str = Form("")):
+                    output: str = Form("page"), delivery: str = Form("links"), addresses: str = Form(""),
+                    email_now: str = Form(""), csrf_token: str = Form("")):
         if not csrf.is_valid(request.cookies, csrf_token, secure):
             return bad_csrf(request)
         values = {"question": question, "sub_questions": sub_questions, "links": links,
-                  "closes_at": closes_at, "tz": tz}
+                  "closes_at": closes_at, "tz": tz, "delivery": delivery, "addresses": addresses,
+                  "email_now": bool(email_now)}
+        by_email = delivery == "email"
         with sessions() as db:
             organiser = signed_in(db, request)
             if organiser is None:
                 return to_signin()
             try:
-                try:
-                    n_links = int(links)
-                except ValueError:
-                    raise PollError("enter the number of member links you need") from None
+                if by_email:
+                    n_links, listed = None, parse_addresses(addresses)
+                else:
+                    listed = None
+                    try:
+                        n_links = int(links)
+                    except ValueError:
+                        raise PollError("enter the number of member links you need") from None
                 subs = [line for line in sub_questions.splitlines() if line.strip()]
                 created = create_poll(db, settings.master_key, cfg, owner_id=organiser.id, question=question,
                                       sub_questions=subs, n_links=n_links,
-                                      closes_at=parse_closes_at(closes_at, tz))
+                                      closes_at=parse_closes_at(closes_at, tz), addresses=listed,
+                                      email_now=bool(email_now))
             except OrganiserGone:  # signed out and pruned while this request ran
                 db.rollback()
                 return RedirectResponse("/signin", status_code=303)
@@ -248,6 +260,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                                 status=422)
             poll = db.get(Poll, created.poll_id)
             question_text = poll.question
+        if by_email:  # the links go out by email; the poll page shows the group link
+            return back_to(created.poll_id)
         member_links = [member_link(cfg.base_url, t) for t in created.tokens]
         if output == "csv":
             return Response(links_csv(member_links), media_type="text/csv; charset=utf-8", headers={
@@ -296,6 +310,18 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
     def poll_publish(request: Request, poll_id: uuid.UUID, csrf_token: str = Form("")):
         def do(db):
             publish_poll(db, poll_id)
+        return action(request, poll_id, csrf_token, do)
+
+    @app.post("/polls/{poll_id}/members/email")
+    def poll_email_everyone(request: Request, poll_id: uuid.UUID, csrf_token: str = Form("")):
+        def do(db):
+            email_everyone(db, db.get(Poll, poll_id))
+        return action(request, poll_id, csrf_token, do)
+
+    @app.post("/polls/{poll_id}/members/retry")
+    def poll_retry_emails(request: Request, poll_id: uuid.UUID, csrf_token: str = Form("")):
+        def do(db):
+            retry_failed(db, db.get(Poll, poll_id))
         return action(request, poll_id, csrf_token, do)
 
     @app.post("/polls/{poll_id}/close")

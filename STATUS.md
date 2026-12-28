@@ -6,14 +6,14 @@ Last updated: 2026-12-28. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**.
 
-- **Just finished:** roadmap item 3, real email sign-in.
+- **Just finished:** member links by email and group link (app spec §2.1).
 - **In progress:** nothing.
-- **Next: decide who hands out the member links** (app spec §12).
-  - **Why:** an organiser who holds every link can fill some in with known answers and work out other people's views from the counts. A pilot (roadmap item 9) needs a decision on this, and now that email works, the app could send the links itself.
-  - **To do:** write a short comparison of the options and recommend one: the app emails the links to a member list, someone other than the organiser hands them out, or things stay as they are with the limit stated. Say what each stops, what it doesn't, and what it would store about members. Then record the decision in the app spec.
-  - **Needed from the project owner:** the decision. Nothing is built until it is made.
-  - **Done when:** the choice and its reasons are in the app spec, and any building it needs is a roadmap item.
-- **After that:** roadmap item 4, a warning on doubtful results.
+- **Next: roadmap item 4, warn on doubtful results.**
+  - **Why:** the app's analysis gives no warning when a result is doubtful; 3 of its 69 majority calls in the unseen test were wrong and unwarned.
+  - **To do:** try a code-only check first, such as flagging a result that a few responses in `other` could change. Measure it on the saved results, counting false warnings as well as caught errors. It needs no new LLM calls.
+  - **Needed from the project owner:** approval of the plan, including what counts as good enough, before measuring.
+  - **Done when:** the check is measured on saved results, and kept only if it catches wrong calls without flagging most correct ones.
+- **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
 
@@ -50,6 +50,10 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Live check** (once, through Resend on port 587): the email arrived, the link signed in, and a second use was refused. It used Resend's shared test sender, which only delivers to the account's own address. Real use needs a verified domain with SPF and DKIM.
   - The committed default stays `email_backend: console`.
 
+- **Member links by email and group link (2026-12-28):** an organiser can paste an email list, and the app makes one link per address (`app/members.py`, migration `0004`, app spec §2.1). "Email everyone" sends them; a group link for a chat lets members enter their address and get the same link by email. Copying links or a CSV still works. The list is encrypted and deleted when the poll closes. The worker sends the emails, with retries.
+  - **Live check** (once, through Resend, to the account's own address): the email from "Email everyone" and the one from the group link both arrived with the same link; it took one answer, and a second use was refused. A 200-address list also passed, with fake sending.
+  - Not tested: real sending to several people, or the group link opened on a phone. Both need a domain and hosting.
+
 ## Roadmap
 
 The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 3 are done; nothing else below is started. Each item gets its own plan and PR.
@@ -76,7 +80,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
    - *Done when:* judge scores are reported with their agreement with the hand labels.
 8. **A fresh locked test set.** Every existing poll has been used. Items 4 to 6 change prompts or rules, so they need new unseen polls, with labels checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
-9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a decision on who hands out the links (app spec §12), and the group's consent.
+9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
 10. **Cost per poll.** Fill in `prices` in `config.yaml`.
     - *Done when:* eval results show a cost per poll.
@@ -173,7 +177,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test).
-- App: sign-in email has been sent only through a shared test sender, never from our own domain.
+- App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.
 - **A name the names call misses** is kept out of the report only by the writing instructions and the privacy review, as are descriptions that point to someone without a name.
 - **Link stuffing is not prevented:** an organiser can fill in links with known answers and work out views from the counts (app spec §12).
 

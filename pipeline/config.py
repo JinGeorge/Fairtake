@@ -141,6 +141,10 @@ class AppConfig(_Settings):
     session_days: int = Field(default=30, ge=1)
     signin_rate_limit_per_minute: int = Field(default=10, ge=1)
     signin_emails_per_hour: int = Field(default=5, ge=1)
+    # Member email lists (app spec §2.1).
+    member_emails_per_day: int = Field(default=500, ge=1)
+    member_email_batch: int = Field(default=20, ge=1)
+    member_link_requests_per_hour: int = Field(default=5, ge=1)
     # Retention (app spec §4).
     retention_days: int = Field(default=14, ge=1)
 

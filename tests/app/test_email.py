@@ -21,7 +21,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from fastapi.testclient import TestClient
 from organiser_client import csrf_token, make_settings, request_link
 
-from app.email import SUBJECT, make_mailer, smtp_mailer
+from app.email import SUBJECT, MailServerDown, NotDelivered, make_mailer, smtp_batch, smtp_mailer
 from app.main import create_app
 from app.settings import SmtpSettings
 
@@ -95,6 +95,10 @@ class _Handler(socketserver.BaseRequestHandler):
                     f, tls = sock.makefile("rb"), True
                 elif verb == "AUTH":
                     reply("235 ok" if srv.accept_login else "535 bad credentials")
+                elif verb == "RCPT" and "refused" in command:
+                    reply("550 no such mailbox")
+                elif verb == "RCPT" and "later" in command:
+                    reply("450 try later")
                 elif verb == "DATA":
                     reply("354 send it")
                     data = b""
@@ -236,6 +240,29 @@ def test_a_password_that_cannot_be_encoded_is_logged_by_type_only(server, truste
     send(server, password=PASSWORD + "é")
     assert server.messages == []
     assert_failed_quietly(caplog, "UnicodeEncodeError")
+
+
+# -- batches (member emails) ----------------------------------------------------
+
+
+def test_a_batch_uses_one_connection_and_survives_a_refusal(server, trusted):
+    with smtp_batch(smtp_settings(server))() as deliver:
+        deliver("a@example.test", "Hello", "one")
+        for address, permanent in (("refused@example.test", True), ("later@example.test", False)):
+            with pytest.raises(NotDelivered) as e:
+                deliver(address, "Hello", "two")
+            assert e.value.permanent is permanent
+            assert address not in str(e.value)
+        deliver("b@example.test", "Hello", "three")
+    assert [m["To"] for m in server.messages] == ["a@example.test", "b@example.test"]
+    assert server.verbs().count("AUTH") == 1
+
+
+def test_a_batch_reports_a_server_that_refuses_the_login(server, trusted):
+    server.accept_login = False
+    with pytest.raises(MailServerDown, match="^SMTPAuthenticationError$"):
+        with smtp_batch(smtp_settings(server))():
+            pass
 
 
 # -- through the sign-in page ---------------------------------------------------

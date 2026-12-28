@@ -17,12 +17,12 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 
 **In scope for the MVP:**
 - one free-text question per poll, with optional sub-questions (pipeline §4.0);
-- links that the organiser hands out themselves;
+- member links by email from the organiser's list, through a group link, or handed out by the organiser (§2.1);
 - English only;
 - one organiser per poll.
 
 **Out of scope for the MVP:**
-- sending invites by email or SMS;
+- sending invites by SMS;
 - organisations or teams;
 - editing a submitted response;
 - polls with several separate questions;
@@ -49,6 +49,24 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 5. **Analyse.** The organiser clicks Analyse, and the pipeline runs once in the background. The organiser's page shows its progress, then the report.
 6. **Share.** The organiser copies the report link and shares it with members.
 
+### 2.1 How members get their links
+
+**Decided and built 2026-12-28,** to make inviting people easy. The organiser picks one when creating the poll:
+
+- **An email list.** The organiser pastes the members' addresses. Each address gets one single-use link. It can reach the member in two ways, and a poll can use both:
+  - **Email everyone:** the worker emails each address its link.
+  - **Group link:** one link to post in a group chat (`/join/<token>`). A member opens it and enters their address. If it is on the list, their link is emailed to them. Reading that inbox is the check of who they are, so there is no account and no separate verification email.
+- **Separate links.** The organiser copies the links or downloads them as CSV and hands them out, as before.
+
+**Rules:**
+- Asking again sends the **same** link, never a second one, so nobody can answer twice.
+- The group page answers the same for listed and unlisted addresses. One address can ask 5 times an hour.
+- Each address and its link are stored encrypted under the poll's data key (`poll_members`), and deleted when the poll closes. They are kept until then so the group link can resend. Nothing in them says whether the member has answered, and responses hold no reference to them.
+- The organiser sees how many emails were sent and which addresses failed, but only after choosing "Email everyone". They never see who used the group link.
+- The worker tries an email up to 5 times over about 30 minutes, then lists it as failed, with a retry button. "Sent" means the mail server accepted it; later bounces don't show.
+- An organiser can add at most 500 addresses a day (`app.member_emails_per_day`).
+- The response form says how the link was sent, that the address is deleted at closing, and that the email service sees both.
+
 ---
 
 ## 3. Anonymity model
@@ -57,7 +75,7 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 
 **What it does not promise:** that nobody can work out a view from the report's counts. The organiser holds every link, and the app can't check who uses them. Someone who fills in several links with answers they know can subtract those from the counts and learn what the others think ("link stuffing", §12).
 
-Even the organiser can't learn whether a given person answered; they only see how many did. The organiser does know which link they gave to whom. That is unavoidable, so the guarantee must come from the server never connecting a link to a response.
+Even the organiser can't learn whether a given person answered; they only see how many did. An organiser who hands out links does know which link they gave to whom. That is unavoidable, so the guarantee must come from the server never connecting a link to a response.
 
 **Rules, enforced in code and covered by tests:**
 1. **Invites and responses are never linked.**
@@ -72,7 +90,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
    - *Residual risk:* someone with direct access to the database files might infer insertion order from physical row order, and while a poll is open, from `xmin`. That is accepted for the MVP and listed in §12.
 3. **Tokens are stored as hashes.**
    - A member link holds a random 128-bit token. The database stores only its SHA-256 hash.
-   - The plain token exists only in the link the organiser hands out.
+   - The plain token exists only in the link itself. For a poll with an email list, it is also stored encrypted, next to its address, until the poll closes (§2.1).
 4. **No tracking.**
    - No IP addresses, user agents, analytics or third-party scripts.
    - Members get no cookie other than a CSRF cookie on the form. Organisers also get a session cookie (§9).
@@ -115,11 +133,12 @@ Even the organiser can't learn whether a given person answered; they only see ho
 
 | Table | Columns | Notes |
 |---|---|---|
-| `polls` | `id` (uuid), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `created_on` (date only) | Status is one of draft, open, closed, analysing, analysed, failed |
-| `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only) | Organisers only; members are never stored |
+| `polls` | `id` (uuid), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `group_token_hash` (nullable), `emailed_all` (bool), `created_on` (date only) | Status is one of draft, open, closed, analysing, analysed, failed |
+| `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only) | Organisers only |
 | `login_tokens` | `token_hash` (unique), `organiser_id`, `expires_at`, `used` (bool) | Magic-link tokens: single use, about 15 minutes |
 | `sessions` | `id_hash`, `organiser_id`, `expires_at` | Signed-in sessions, about 30 days; deleting rows signs out everywhere |
 | `invites` | `poll_id`, `token_hash` (unique) | Unused links only: a link's row is deleted when it is used (§3). No timestamps, no response reference |
+| `poll_members` | `id`, `poll_id`, `address_hash` (keyed), `ciphertext`, `nonce`, `status`, `resend`, `attempts`, `next_try_at` (nullable) | A poll's email list (§2.1): each address with its link, encrypted. Status is one of waiting, queued, sent, failed. Deleted when the poll closes |
 | `responses` | `id` (random uuid), `poll_id`, `ciphertext`, `nonce` | No timestamps, no invite reference |
 | `reports` | `poll_id`, `run_index`, `report_json`, `rerun_reason` (nullable), `created_at` | Stores the cleaned report (§7.4) |
 | `share_links` | `poll_id`, `token_hash`, `revoked` (bool) | Report link; can be revoked and replaced |
@@ -138,7 +157,7 @@ draft → open → closed → analysing → analysed
 ```
 
 - **Draft → open:** the organiser publishes the poll, and the member links start working.
-- **Open → closed:** at `closes_at`, or manually. Links stop accepting responses: once `closes_at` has passed, submits are refused even before the status is updated. Closing rewrites the poll's responses in one transaction (§3) and deletes its unused invites.
+- **Open → closed:** at `closes_at`, or manually. Links stop accepting responses: once `closes_at` has passed, submits are refused even before the status is updated. Closing rewrites the poll's responses in one transaction (§3) and deletes its unused invites and its email list.
 - **Closed → analysing:** the organiser clicks Analyse. This needs at least one response; the pipeline handles the size gate itself.
 - **Analyse runs once** (pipeline §6.1).
   - The first report is *the* report.
@@ -279,11 +298,12 @@ app/
   crypto.py        # data keys, AES-GCM encrypt/decrypt
   tokens.py        # token generation and hashing
   auth.py          # magic-link sign-in, sessions, ownership checks
-  email.py         # send sign-in emails (service, SMTP, or console in development)
+  email.py         # send emails (SMTP, or console in development)
+  members.py       # email lists, group links, sending member links
   polls.py         # create, publish, close, lifecycle rules
   responses.py     # submit (mark invite used + insert response, one transaction)
   analyse.py       # build PollInput in memory, run pipeline, clean and store report
-  worker.py        # runs analyse jobs
+  worker.py        # runs analyse jobs, sends member emails
   report_view.py   # turn stored report JSON into simple/details view models
   templates/, static/
 tests/app/         # app tests (§11)
@@ -350,12 +370,13 @@ The app is built as a thin end-to-end slice, then filled out:
   - None of this is visible through SQL after vacuum and closing; it needs the database files or file-level backups.
 - **Someone watching the database live** while a member submits sees one invite disappear and one response appear at the same moment. No design avoids this; it needs live database access.
 - **The organiser knows who received which link,** and can see the count change after handing one out. This shows that someone answered, never what they said.
+- **While a poll with an email list is open,** someone with the server and its master key could see which addresses' links are used up, and with the raw database files or a backup might match an address to a response. This ends when the poll closes, except in backups (at most 14 days, §4).
 - **Whoever controls an organiser's inbox can manage their polls,** as with any password reset. They still can't see responses.
 - **A name the AI misses is not removed by code.** An AI call lists the people named in the responses; code then removes them before the report is written and blocks them in the finished text (pipeline §16, added 2026-12-28). If that call misses a name, only the writing instructions and Call 4's privacy review keep it out. On the 23 eval polls it missed none of 21 names. Descriptions that point to someone without naming them also rely on those two. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).
 - **Shredding takes effect after backups expire.** For up to 14 days after a shred, a backup taken before it, together with the master key, can still decrypt that poll's responses. Deleted rows can also linger on the live Postgres disk and in its write-ahead log until the space is reused. The 14-day backup cap (§4) bounds this; it does not remove it.
 - **Link stuffing.** An organiser can fill in links themselves with known answers, then work out the real members' views from the counts. No size gate stops this.
   - Showing the number of links lets members notice when there are more links than people. It doesn't expose an organiser who keeps a real member's link and uses it, because the total still looks right; that member would only notice that they never got a working link.
-  - **Deferred (2026-12-28), to revisit before a pilot:** having someone other than the organiser hand out the links, or having the app email them to a member list. Both need a new role or working email.
+  - With an email list the organiser never sees the links, but still chooses the addresses. For a pilot, the group should agree on who runs the poll.
 - **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12).
 
 ---
@@ -375,3 +396,4 @@ The app is built as a thin end-to-end slice, then filled out:
 11. ~~**Jobs**~~ **Decided:** a `jobs` table plus a worker process, claimed with `SKIP LOCKED` (§5, §7).
 12. ~~**Response length**~~ **Decided:** 1,000 characters (§10).
 13. ~~**Backup retention**~~ **Decided:** at most 14 days, so a shredded poll stays readable from a backup for at most 14 days after the shred (§4, §12).
+14. ~~**Who hands out the member links**~~ **Decided (2026-12-28):** the app can email them from the organiser's list, and a group link lets members ask for theirs; handing them out by hand stays possible (§2.1).

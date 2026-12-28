@@ -6,6 +6,8 @@
 - Each response is encrypted with AES-256-GCM under its poll's data key, with
   the poll id and response id as associated data, so a ciphertext moved to
   another poll or row does not decrypt.
+- Each address on a poll's email list, with its link, is encrypted the same way
+  under its own label (``app.members``).
 - Shredding a poll deletes its wrapped key (``polls.wrapped_key`` = NULL); its
   ciphertexts are then unreadable.
 
@@ -15,6 +17,9 @@ thousand responses each, random nonces are far inside AES-GCM's safe limits.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import os
 import uuid
 
@@ -26,6 +31,9 @@ NONCE_BYTES = 12
 
 _KEY_AAD = b"fairtake/poll-key/v1|"
 _RESPONSE_AAD = b"fairtake/response/v1|"
+_MEMBER_AAD = b"fairtake/member/v1|"
+_ADDRESS_LABEL = b"fairtake/member-address/v1|"
+_GROUP_LABEL = b"fairtake/group-link/v1|"
 
 
 class DecryptionError(Exception):
@@ -79,3 +87,28 @@ def decrypt_response(data_key: bytes, poll_id: uuid.UUID, response_id: uuid.UUID
     except InvalidTag:
         raise DecryptionError("response does not decrypt") from None
     return plain.decode("utf-8")
+
+
+def encrypt_member(data_key: bytes, poll_id: uuid.UUID, member_id: uuid.UUID, text: str) -> tuple[bytes, bytes]:
+    """Return ``(ciphertext, nonce)`` for one address on a poll's email list."""
+    nonce = os.urandom(NONCE_BYTES)
+    aad = _MEMBER_AAD + poll_id.bytes + member_id.bytes
+    return AESGCM(data_key).encrypt(nonce, text.encode("utf-8"), aad), nonce
+
+
+def decrypt_member(data_key: bytes, poll_id: uuid.UUID, member_id: uuid.UUID, ciphertext: bytes, nonce: bytes) -> str:
+    try:
+        return AESGCM(data_key).decrypt(nonce, ciphertext, _MEMBER_AAD + poll_id.bytes + member_id.bytes).decode("utf-8")
+    except InvalidTag:
+        raise DecryptionError("member does not decrypt") from None
+
+
+def address_hash(data_key: bytes, poll_id: uuid.UUID, address: str) -> str:
+    """Finds an address on one poll's list. Keyed, so stored hashes can't be guessed without the data key."""
+    return hmac.new(data_key, _ADDRESS_LABEL + poll_id.bytes + address.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def group_token(data_key: bytes, poll_id: uuid.UUID) -> str:
+    """The token of the poll's group link: derived, so it can be shown again without storing it."""
+    digest = hmac.new(data_key, _GROUP_LABEL + poll_id.bytes, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest[:16]).rstrip(b"=").decode("ascii")

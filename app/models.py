@@ -29,6 +29,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     text,
 )
@@ -36,6 +37,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 
 POLL_STATUSES = ("draft", "open", "closed", "analysing", "analysed", "failed")
+MEMBER_STATUSES = ("waiting", "queued", "sent", "failed")
 JOB_STATUSES = ("queued", "running", "done", "failed")
 HASH_LEN = 64  # hex SHA-256
 JOB_ERROR_LEN = 64  # an error type only, never text from a response
@@ -108,6 +110,9 @@ class Poll(Base):
     # The data key wrapped under the master key; NULL once shredded (app spec §4).
     wrapped_key: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organisers.id"), index=True)
+    # Set only for a poll with an email list (app.members).
+    group_token_hash: Mapped[str | None] = mapped_column(String(HASH_LEN), nullable=True, unique=True)
+    emailed_all: Mapped[bool] = mapped_column(Boolean, default=False)
     created_on: Mapped[date] = mapped_column(Date, default=_today)
 
 
@@ -123,6 +128,29 @@ class Invite(Base):
 
     token_hash: Mapped[str] = mapped_column(String(HASH_LEN), primary_key=True)
     poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), index=True)
+
+
+class PollMember(Base):
+    """One address on a poll's email list, with its member link, encrypted (``app.members``).
+
+    ``status`` is about the email only: waiting (not asked for yet), queued,
+    sent or failed. Nothing here says whether the member has answered. Every
+    row is deleted when the poll closes.
+    """
+
+    __tablename__ = "poll_members"
+    __table_args__ = (CheckConstraint(_in("status", MEMBER_STATUSES), name="status"),
+                      UniqueConstraint("poll_id", "address_hash"))
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"))
+    address_hash: Mapped[str] = mapped_column(String(HASH_LEN))  # keyed (app.crypto.address_hash)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    status: Mapped[str] = mapped_column(String(16), default="waiting")
+    resend: Mapped[bool] = mapped_column(Boolean, default=False)  # sent before, and asked for again
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Response(Base):

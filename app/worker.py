@@ -4,8 +4,9 @@ Each round it:
 1. closes open polls whose closing time has passed;
 2. fails running jobs whose worker died, so they can be retried;
 3. shreds polls past their retention time (``app.retention_days``);
-4. deletes organisers with no polls, live session or live sign-in link;
-5. claims the oldest queued job and runs it, or sleeps for
+4. emails queued member links (``app.members``);
+5. deletes organisers with no polls, live session or live sign-in link;
+6. claims the oldest queued job and runs it, or sleeps for
    ``app.worker_interval_s``.
 
 Several workers can run at once: a job is claimed with ``SKIP LOCKED`` and
@@ -30,6 +31,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.analyse import claim_next_job, fail_orphaned_jobs, release_job, run_job
 from app.auth import prune_organisers
 from app.db import make_engine, make_sessionmaker
+from app.email import OpenMail, make_open_mail
+from app.members import send_due
 from app.polls import close_expired_polls
 from app.retention import shred_due
 from app.settings import AppSettings, SettingsError, load_settings
@@ -42,13 +45,16 @@ def make_client(settings: AppSettings) -> LLMClient:
     return LLMClient(settings.config.llm, cache_dir=None)
 
 
-def run_once(engine: Engine, sessions: sessionmaker[Session], settings: AppSettings, client: LLMClient) -> bool:
+def run_once(engine: Engine, sessions: sessionmaker[Session], settings: AppSettings, client: LLMClient,
+             open_mail: OpenMail | None = None) -> bool:
     """One round. Returns True if a job was run."""
     with sessions() as session:
         closed = close_expired_polls(session)
         orphaned = fail_orphaned_jobs(session)
         shredded = shred_due(session, settings.config.app.retention_days)
         pruned = prune_organisers(session)
+        sent, given_up = send_due(session, settings.master_key, settings.config.app,
+                                  open_mail or make_open_mail(settings))
     for poll_id in closed:
         log.info("closed poll %s", poll_id)
     for job_id in orphaned:
@@ -57,6 +63,8 @@ def run_once(engine: Engine, sessions: sessionmaker[Session], settings: AppSetti
         log.info("shredded poll %s (retention time passed)", poll_id)
     if pruned:
         log.info("deleted %d unused organisers", pruned)
+    if sent or given_up:
+        log.info("member emails: %d sent, %d failed", sent, given_up)
 
     with engine.connect() as conn:
         job_id = claim_next_job(conn)
