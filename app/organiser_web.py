@@ -28,7 +28,15 @@ from app.analyse import request_analyse
 from app.dashboard_view import my_polls, poll_page
 from app.email import Mailer
 from app.models import Organiser, Poll
-from app.polls import PollError, close_poll, create_poll, member_link, normalise_email, publish_poll
+from app.polls import (
+    OrganiserGone,
+    PollError,
+    close_poll,
+    create_poll,
+    member_link,
+    normalise_email,
+    publish_poll,
+)
 from app.ratelimit import RateLimiter
 from app.report_view import details_view, load_report, simple_view
 from app.retention import shred_poll
@@ -231,6 +239,9 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                 created = create_poll(db, settings.master_key, cfg, owner_id=organiser.id, question=question,
                                       sub_questions=subs, n_links=n_links,
                                       closes_at=parse_closes_at(closes_at, tz))
+            except OrganiserGone:  # signed out and pruned while this request ran
+                db.rollback()
+                return RedirectResponse("/signin", status_code=303)
             except PollError as e:
                 db.rollback()
                 return new_form(request, organiser, values=values, error=f"Can't create the poll: {e}.",

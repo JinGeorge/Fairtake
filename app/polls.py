@@ -30,6 +30,10 @@ class PollError(ValueError):
     """The request can't be done; the message is safe to show the organiser."""
 
 
+class OrganiserGone(PollError):
+    """The organiser row was pruned (``app.auth.prune_organisers``) after they signed out."""
+
+
 @dataclass(frozen=True)
 class CreatedPoll:
     poll_id: uuid.UUID
@@ -67,11 +71,23 @@ def normalise_email(value: str) -> str | None:
     return email
 
 
+def hold_organiser(session: Session, organiser_id: uuid.UUID) -> bool:
+    """Keep the organiser row from being pruned until this transaction ends. ``False`` if it is already gone.
+
+    Take this before touching the organiser's other rows: ``app.auth.prune_organisers``
+    locks in the same order, so the two can't deadlock.
+    """
+    stmt = select(Organiser.id).where(Organiser.id == organiser_id).with_for_update(read=True, key_share=True)
+    return session.scalar(stmt) is not None
+
+
 def get_or_create_organiser(session: Session, email: str) -> Organiser:
+    """The organiser for this address, held (``hold_organiser``) until the transaction ends."""
     email = normalise_email(email)
     if email is None:
         raise PollError("that is not an email address")
-    organiser = session.scalars(select(Organiser).where(Organiser.email == email)).one_or_none()
+    organiser = session.scalars(select(Organiser).where(Organiser.email == email)
+                                .with_for_update(read=True, key_share=True)).one_or_none()
     if organiser is None:
         organiser = Organiser(email=email)
         session.add(organiser)
@@ -97,6 +113,8 @@ def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id
         if closes_at <= now:
             raise PollError("the closing time is in the past")
 
+    if not hold_organiser(session, owner_id):
+        raise OrganiserGone("sign in again")
     poll_id = uuid.uuid4()
     _, wrapped = crypto.new_poll_key(master_key, poll_id)
     tokens = [new_token() for _ in range(n_links)]

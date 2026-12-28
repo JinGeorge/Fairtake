@@ -6,6 +6,8 @@
 - Opening the emailed link only shows a button. ``sign_in`` (the POST) uses
   the token up atomically and starts a session (about 30 days).
 - Sign-in tokens and session ids are stored only as SHA-256 hashes.
+- ``prune_organisers`` (run by the worker each round) deletes organisers with no
+  polls, no live session and no live sign-in token.
 - ``owned_poll`` is the one ownership check every organiser route uses: another
   organiser's poll looks the same as a poll that doesn't exist.
 """
@@ -15,11 +17,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.orm import Session
 
 from app.models import LoginToken, Organiser, OrganiserSession, Poll
-from app.polls import get_or_create_organiser, normalise_email
+from app.polls import get_or_create_organiser, hold_organiser, normalise_email
 from app.tokens import hash_token, looks_like_token, new_token
 from pipeline.config import AppConfig
 
@@ -41,8 +43,8 @@ def request_sign_in(session: Session, email: str, cfg: AppConfig, now: datetime 
     address = normalise_email(email)
     if address is None:
         return None
-    session.execute(delete(LoginToken).where(LoginToken.expires_at <= now))  # housekeeping
     organiser = get_or_create_organiser(session, address)
+    session.execute(delete(LoginToken).where(LoginToken.expires_at <= now))  # housekeeping
     token = new_token()
     session.add(LoginToken(token_hash=hash_token(token), organiser_id=organiser.id,
                            expires_at=now + timedelta(minutes=cfg.login_token_minutes), used=False))
@@ -58,6 +60,10 @@ def sign_in(session: Session, token: str, cfg: AppConfig, now: datetime | None =
     """
     now = now or _now()
     if not looks_like_token(token):
+        return None
+    owner_id = session.scalar(select(LoginToken.organiser_id).where(LoginToken.token_hash == hash_token(token)))
+    if owner_id is None or not hold_organiser(session, owner_id):
+        session.rollback()
         return None
     organiser_id = session.execute(
         update(LoginToken)
@@ -98,6 +104,32 @@ def sign_out(session: Session, session_id: str | None) -> None:
 def sign_out_everywhere(session: Session, organiser_id: uuid.UUID) -> int:
     """End every session of this organiser, on every device. Commits."""
     n = session.execute(delete(OrganiserSession).where(OrganiserSession.organiser_id == organiser_id)).rowcount
+    session.commit()
+    return n
+
+
+def prune_organisers(session: Session, now: datetime | None = None) -> int:
+    """Delete organisers with nothing to keep; return how many. Commits.
+
+    That is anyone with no polls, no unexpired session and no unexpired
+    sign-in token. Past sign-ins aren't recorded, so this includes someone who
+    signed in, made no polls and signed out; signing in again recreates the row.
+
+    The rows are locked first and checked again by the DELETE, which sees
+    whatever was committed before the lock. A row in use is skipped until the
+    next round.
+    """
+    now = now or _now()
+    unused = (
+        ~exists().where(Poll.owner_id == Organiser.id),
+        ~exists().where(OrganiserSession.organiser_id == Organiser.id, OrganiserSession.expires_at > now),
+        ~exists().where(LoginToken.organiser_id == Organiser.id, LoginToken.expires_at > now),
+    )
+    ids = list(session.scalars(select(Organiser.id).where(*unused).with_for_update(skip_locked=True)))
+    n = 0
+    if ids:
+        n = session.execute(delete(Organiser).where(Organiser.id.in_(ids), *unused)
+                            .execution_options(synchronize_session=False)).rowcount
     session.commit()
     return n
 
