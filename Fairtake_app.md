@@ -43,7 +43,7 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 
 **Flows:**
 1. **Create.** The organiser enters a question, optional sub-questions, the number of links needed and an optional closing time. The organiser must be signed in (§9). The app then shows the member links (copy, or download as CSV) and adds the poll to "My polls".
-2. **Respond.** A member opens their link, reads the question and a short privacy note, writes a response and submits. The link is then used up. Reopening it shows "already used or not valid" and no content.
+2. **Respond.** A member opens their link, reads the question and a short privacy note (which says how many links were issued), writes a response and submits. The link is then used up. Reopening it shows "already used or not valid" and no content.
 3. **Watch.** The organiser's page shows "N responses received" and nothing else.
 4. **Close.** At the closing time, or when the organiser chooses, the poll stops accepting responses.
 5. **Analyse.** The organiser clicks Analyse, and the pipeline runs once in the background. The organiser's page shows its progress, then the report.
@@ -53,7 +53,9 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 
 ## 3. Anonymity model
 
-**The promise:** nobody can connect a response to the person who wrote it. That includes the organiser, other members and anyone reading the database.
+**The promise (narrowed 2026-12-28):** Fairtake never records which link a response came from, and never shows an individual response to anyone, including the organiser. The residual risks are in §12.
+
+**What it does not promise:** that nobody can work out a view from the report's counts. The organiser holds every link, and the app can't check who uses them. Someone who fills in several links with answers they know can subtract those from the counts and learn what the others think ("link stuffing", §12).
 
 Even the organiser can't learn whether a given person answered; they only see how many did. The organiser does know which link they gave to whom. That is unavoidable, so the guarantee must come from the server never connecting a link to a response.
 
@@ -79,7 +81,9 @@ Even the organiser can't learn whether a given person answered; they only see ho
    - **Residual risk:** a logged copy of a link is worthless once used, because tokens are single-use. Only a link that is logged and still unused could be misused, and only by someone with log access who submits before the member does.
 5. **The organiser sees counts only.** No organiser page or endpoint returns response text, labels or response ids. A test checks every organiser route against the stored response text.
 6. **Small polls get no views.** The pipeline's size gate (`too_few_responses`, fewer than 5) must be honoured: the report shows the count only (pipeline §6.3).
-   - **Suspended (decided 2026-12-10, deferred):** `pipeline.min_respondents` is set to 1, so only a poll with no usable responses gets the count-only report. The organiser holds every link and can fill some with answers they know, isolating one member's view from the counts; no gate stops that. The gate code and tests stay, and the app still honours a `too_few_responses` report. See `STATUS.md`, Known gaps.
+   - It applies to responses received and again to usable responses. It was off (`pipeline.min_respondents: 1`) from 2026-12-10 to 2026-12-28; reports made then keep what they showed.
+   - It protects honest small polls. It does not stop link stuffing (§12).
+7. **Members see how many links were issued,** on the response form and on both report pages, so they can notice a poll with more links than the group has people. The number is fixed when the poll is created, so it says nothing about who has answered.
 
 ---
 
@@ -174,7 +178,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 
 ### 8.1 Simple view (the default page at the report link)
 
-- **The question,** as a heading, and "N members gave a view". If `n_invited` is known: "N of M invited members gave a usable response" (pipeline §4.9).
+- **The question,** as a heading, and "N members gave a view". If `n_invited` is known: "M links were issued; N usable responses came back". It counts links, not members, because the app can't tell who used a link (§3). The pipeline's own text headline (pipeline §4.9) keeps its wording; the app doesn't show it.
 - **The result in one plain sentence,** from a fixed template. It must keep the hedge:
   - "a narrow majority, not a clear one" stays;
   - a call that isn't robust is never stated as settled. Example: "Support is the largest view, but a few responses were hard to classify, so it isn't clear whether this is a majority."
@@ -348,6 +352,9 @@ The app is built as a thin end-to-end slice, then filled out:
 - **Whoever controls an organiser's inbox can manage their polls,** as with any password reset. They still can't see responses.
 - **Names are caught by AI checks, not guaranteed by code.** With no member list, a name in a response is kept out by the writing instructions and Call 4's privacy review. Code only blocks names that come with a longer copied phrase. If both AI checks missed a lone name, it could reach the report. On the eval set (poll 5's names and unit number) this never happened. An optional, encrypted member list can be added later for a guaranteed check on listed names (the pipeline already supports `roster_names`).
 - **Shredding takes effect after backups expire.** For up to 14 days after a shred, a backup taken before it, together with the master key, can still decrypt that poll's responses. Deleted rows can also linger on the live Postgres disk and in its write-ahead log until the space is reused. The 14-day backup cap (§4) bounds this; it does not remove it.
+- **Link stuffing.** An organiser can fill in links themselves with known answers, then work out the real members' views from the counts. No size gate stops this.
+  - Showing the number of links lets members notice when there are more links than people. It doesn't expose an organiser who keeps a real member's link and uses it, because the total still looks right; that member would only notice that they never got a working link.
+  - **Deferred (2026-12-28), to revisit before a pilot:** having someone other than the organiser hand out the links, or having the app email them to a member list. Both need a new role or working email.
 - **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12).
 
 ---

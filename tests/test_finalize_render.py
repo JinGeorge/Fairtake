@@ -191,7 +191,7 @@ def test_headline_with_response_rate():
 
 
 def test_too_few_report():
-    gated = P.model_copy(update={"min_respondents": 5})  # off in config.yaml; the code is still tested
+    gated = P.model_copy(update={"min_respondents": 5})  # pinned, whatever config.yaml says
     labels = {f"r{i}": {"main": "support"} for i in range(1, 4)}
     count = count_poll(
         n_received=3, no_content_ids=[], kept_ids=list(labels),

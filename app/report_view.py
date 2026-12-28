@@ -78,6 +78,8 @@ HOW_MADE_SINGLE = (
     "counting and the majority calls. An AI then wrote the summaries, and the finished text was checked for "
     "identifying details. Nobody, including the organiser, saw individual responses."
 )
+HOW_MADE_TOO_FEW = ("There were too few usable responses to report views, so no summary was written. "
+                    "Nobody, including the organiser, saw individual responses.")
 READ_ONCE = ("An AI read each response once, and its sorting wasn't double-checked. If the numbers are close, "
              "a few responses read differently could change the result.")
 TOO_FEW = "That is too few to report views without risking identifying anyone, so only the count is shown."
@@ -201,14 +203,16 @@ class DetailsReportView(BaseModel):
 
 
 def _respondents_line(report: Report) -> str:
+    """Counts links, not people: the app can't tell who used a link (app spec §3)."""
+    issued = _plural(report.n_invited or 0, "link was", "links were") + " issued"
     if report.status != "ok":  # stopped by the size gate: say how many arrived, not how many were usable
         n = report.n_received
         if report.n_invited:
-            return f"{n} of {report.n_invited} invited members responded."
+            return f"{issued}; {_plural(n, 'response', 'responses')} came back."
         return f"{_plural(n, 'member', 'members')} responded."
     n = report.n_respondents
     if report.n_invited:
-        return f"{n} of {report.n_invited} invited members gave a usable response."
+        return f"{issued}; {_plural(n, 'usable response', 'usable responses')} came back."
     return f"{_plural(n, 'member', 'members')} gave a view."
 
 
@@ -415,6 +419,7 @@ def details_view(report: Report, question: str, settings: PipelineSettings,
     redactions = [(REDACTION_NAME.get(k, k.replace("_", " ")), v)
                   for k, v in report.meta.redactions.items() if v] if ok else []
     k = report.contested_exclusions if ok else None
+    how_made = HOW_MADE_SINGLE if report.meta.mode == "single" else HOW_MADE
     return DetailsReportView(
         question=question,
         respondents_line=_respondents_line(report),
@@ -428,7 +433,7 @@ def details_view(report: Report, question: str, settings: PipelineSettings,
         leak_replacements=len(report.meta.leak_replacements) if ok else 0,
         privacy_replacements=len(report.meta.privacy_replacements) if ok else 0,
         terms=_terms(settings),
-        how_made=HOW_MADE_SINGLE if report.meta.mode == "single" else HOW_MADE,
+        how_made=how_made if ok else HOW_MADE_TOO_FEW,
         run_line=_run_line(report),
         rerun_reason=rerun_reason if report.meta.run_index > 1 else None,
     )

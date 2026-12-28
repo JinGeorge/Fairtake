@@ -38,9 +38,10 @@ class Outcome(enum.Enum):
 
 @dataclass(frozen=True)
 class PollView:
-    """What a member sees: the question only."""
+    """What a member sees: the question, and how many links were issued."""
     question: str
     sub_questions: list[str]
+    n_links: int  # fixed when the poll is created, so it says nothing about who has answered
 
 
 def normalise(text: str) -> str:
@@ -76,7 +77,8 @@ def open_link(session: Session, token: str, now: datetime | None = None) -> tupl
         return LinkState.INVALID, None
     if not is_accepting(poll, now or datetime.now(UTC)):
         return LinkState.CLOSED, None
-    return LinkState.OPEN, PollView(question=poll.question, sub_questions=list(poll.sub_questions or []))
+    return LinkState.OPEN, PollView(
+        question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited)
 
 
 def submit(session: Session, master_key: bytes, token: str, raw_text: str, max_chars: int,

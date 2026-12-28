@@ -199,7 +199,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
         return page(request, "poll_new.html", {
             "organiser": organiser, "values": values or {}, "error": error, "offsets": OFFSETS,
             "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
-            "max_question": cfg.max_question_chars}, status)
+            "max_question": cfg.max_question_chars,
+            "min_respondents": settings.config.pipeline.min_respondents}, status)
 
     @app.get("/polls/new", response_class=HTMLResponse)
     def poll_new(request: Request):

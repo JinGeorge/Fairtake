@@ -59,8 +59,8 @@ judge:
 # Pipeline (spec §4 and §16)
 # ---------------------------------------------------------------------------
 pipeline:
-  min_respondents: 1        # size gate, before and after exclusions. Turned off (1) on 2026-12-10, deferred: an organiser
-                            # can fill dummy links to get past any gate (see STATUS.md). The spec default is 5.
+  min_respondents: 5        # size gate, before and after exclusions: below it the report shows the count only. It protects
+                            # honest small polls; it can't stop an organiser filling in links (Fairtake_app.md §3).
   min_words: 1              # shorter responses are excluded as no_content; 1 keeps one-word votes ("Yes, definitely." is a vote)
   max_stances: 8            # per sub-issue, excluding other / not_addressed
   clear_majority: 0.60      # top share >= this -> majority
