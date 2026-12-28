@@ -8,7 +8,7 @@ from schema.report import Stance
 
 CFG = load_config()
 P = CFG.pipeline
-GATED = P.model_copy(update={"min_respondents": 5})  # the size gate is off in config.yaml; its code is still tested
+GATED = P.model_copy(update={"min_respondents": 5})  # pinned, whatever config.yaml says
 CLEAR, MARGIN = P.clear_majority_exact, P.plurality_margin_exact
 
 
@@ -157,9 +157,9 @@ def test_nothing_says_how_settled_a_result_is():
 
 def test_each_response_takes_its_views_group():
     codebook = {"main": book(st("a", "for"), st("b", "conditional"))}
-    sub = run(build({"a": 2, "b": 1, "other": 1}), codebook).sub_issues[0]
-    assert sub.response_groups == {"r01": "for", "r02": "for", "r03": "conditional", "r04": "none"}
-    assert sub.group_totals == {"for": 2, "against": 0, "conditional": 1, "alternative": 0}
+    sub = run(build({"a": 3, "b": 1, "other": 1}), codebook).sub_issues[0]
+    assert sub.response_groups == {"r01": "for", "r02": "for", "r03": "for", "r04": "conditional", "r05": "none"}
+    assert sub.group_totals == {"for": 3, "against": 0, "conditional": 1, "alternative": 0}
 
 
 # ---------------------------------------------------------------------------

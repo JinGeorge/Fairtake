@@ -1,6 +1,6 @@
 # Fairtake status
 
-Last updated: 2026-12-22. Update this file at the end of every build step, in the same commit.
+Last updated: 2026-12-28. Update this file at the end of every build step, in the same commit.
 
 ## Done
 
@@ -26,18 +26,15 @@ Last updated: 2026-12-22. Update this file at the end of every build step, in th
 
 - **Full pipeline removed (2026-12-22):** the two-pass code, prompts and settings are gone, by the rule in spec §8.7 (spec v2.5, §17). The app's analysis is unchanged: 105 cached runs replayed with no live calls, and all reports were the same before and after. Older two-pass reports still display: every report field is kept, five stored reports are now test fixtures, and 135 saved ones read exactly as before. `eval.run_all` now runs `single,strong` by default. Running the full pipeline again needs commit `ba472f8`.
 
+- **Small-poll anonymity (2026-12-28):** the size gate is back on (`min_respondents: 5`), so polls under 5 usable responses show a count only. The response form and both report pages say how many links were issued, and count links instead of "invited members". The app spec's promise is narrowed (§3) and link stuffing is listed as a remaining risk (§12). Someone other than the organiser handing out links is deferred: revisit before the pilot (roadmap item 9).
+
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Nothing below is started. Each item gets its own plan and PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Item 1 is done; nothing else below is started. Each item gets its own plan and PR.
 
 ### 1. Before real use
 
-1. **Small-poll anonymity and link stuffing.** An organiser holds every link, so they can fill some with known answers and work out a member's view from the counts. Small honest polls have the same problem.
-   - Show the number of links issued on the response form and the report, so members can spot extra ones.
-   - Narrow the anonymity promise in the app spec to what the app can guarantee.
-   - Decide whether someone other than the organiser should hand out the links.
-   - Set the size gate back to 5.
-   - *Done when:* polls under 5 respondents show a count only, the link count is visible to members, and the spec states the remaining risk.
+1. ~~**Small-poll anonymity and link stuffing.**~~ Done 2026-12-28, see above. Link stuffing is made easier to notice, not prevented.
 2. **Remove names before the writing call.** Names are now kept out of reports only by the prompt and the privacy review.
    - *Done when:* a test shows poll 5's names never reach the writing call.
 3. **Real email sign-in.** Test the SMTP sender against a real server, and prune organiser rows that never signed in.
@@ -59,7 +56,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
    - *Done when:* judge scores are reported with their agreement with the hand labels.
 8. **A fresh locked test set.** Every existing poll has been used. Items 4 to 6 change prompts or rules, so they need new unseen polls, with labels checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
-9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, and the group's consent.
+9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a decision on who hands out the links (app spec §12), and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
 10. **Cost per poll.** Fill in `prices` in `config.yaml`.
     - *Done when:* eval results show a cost per poll.
@@ -157,6 +154,6 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test), and names are not removed before the writing call, only kept out by its instructions and the privacy review.
 - App: unused organiser rows (sign-in requested, never used) are not pruned; the SMTP sender is untested against a real server.
-- **Size gate off (2026-12-10):** `pipeline.min_respondents` is 1 (spec default 5), so small polls get full reports and their counts can show who said what. Reason: the organiser can fill links with known answers to get past any gate, so the gate wasn't a real guarantee. Code and tests are kept; revisit with the anti-stuffing options in `deferrals.md` §8, then set it back to 5.
+- **Link stuffing is not prevented:** an organiser can fill in links with known answers and work out views from the counts (app spec §12).
 
 Detailed notes are kept locally in `deferrals.md` (not tracked).

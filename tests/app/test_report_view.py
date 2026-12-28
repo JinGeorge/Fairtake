@@ -29,7 +29,7 @@ def test_every_view_appears_including_a_two_person_minority():
 def test_question_and_respondent_line():
     view = _simple(pet_report())
     assert view.question == "Should residents be allowed to keep pets?"
-    assert view.respondents_line == "40 of 45 invited members gave a usable response."
+    assert view.respondents_line == "45 links were issued; 40 usable responses came back."
     assert _simple(dues_report()).respondents_line == "40 members gave a view."
 
 
@@ -131,18 +131,25 @@ def test_run_line_and_rerun_reason():
     assert _details(pet_report(), "ignored on run 1").rerun_reason is None
 
 
+def test_respondent_line_singular():
+    report = too_few_report()
+    report.n_invited = report.n_received = 1
+    assert _simple(report).respondents_line == "1 link was issued; 1 response came back."
+
+
 def test_too_few_responses_shows_the_count_only():
     report = too_few_report()
     report.n_received, report.excluded.no_content = 4, 1  # one of the four was empty
     view = _simple(report)
     assert view.too_few and view.sub_issues == []
-    assert view.respondents_line == "4 of 10 invited members responded."  # received, not "usable"
+    assert view.respondents_line == "10 links were issued; 4 responses came back."  # received, not "usable"
     assert view.too_few_line.startswith("4 responses were received.")
     assert "usable" not in view.respondents_line + view.too_few_line
     details = _details(report)
     assert details.too_few and details.sub_issues == []
     # Count only: no breakdown that could point at someone in a tiny group (§3.6).
     assert details.excluded == [] and details.excluded_total == 0 and details.redactions == []
+    assert "no summary was written" in details.how_made  # below the gate the AI may never have run
     assert details.contested_exclusions_line is None
     assert details.leak_replacements == 0 and details.privacy_replacements == 0
 

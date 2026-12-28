@@ -50,11 +50,22 @@ def test_form_shows_question_and_privacy_note(client, new_poll):
     assert page.status_code == 200
     assert "Should dogs be allowed?" in page.text and "Off-lead?" in page.text
     assert "deleted no later than 14 days" in page.text and "AI" in page.text
-    # Honest about counts: with no size gate, a small poll's report can make views guessable.
-    assert "In a small poll, that can make someone's view easy to guess" in page.text
+    # Honest about counts: the size gate helps, but doesn't make views impossible to guess.
+    assert "With fewer than 5 usable responses" in page.text
+    assert "the counts can still make someone's view easy to guess" in page.text
     assert "tell whether you answered" not in page.text
     assert client.cookies.get(csrf.cookie_name(False))
     assert list(client.cookies.keys()) == [csrf.cookie_name(False)]  # the only cookie
+
+
+def test_form_shows_the_number_of_links_issued(client, new_poll):
+    _, tokens = new_poll(n_links=3)
+    assert "This poll has 3 links." in client.get(f"/r/{tokens[0]}").text
+    assert _send(client, tokens[0], "Yes, dogs are fine.").status_code in (200, 303)
+    assert "This poll has 3 links." in client.get(f"/r/{tokens[1]}").text  # issued, not left
+
+    _, (only,) = new_poll(n_links=1)
+    assert "This poll has 1 link." in client.get(f"/r/{only}").text
 
 
 def test_security_headers(client, new_poll):

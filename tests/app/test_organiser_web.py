@@ -242,10 +242,15 @@ def test_hint_when_every_link_is_used(owner, session):
     respond(TestClient(owner.app), tokens[1], SECRETS[1])
     page = owner.get(f"/polls/{poll_id}").text
     assert "Every member link has been used" in page and "Close the poll now" in page
-    assert "With fewer than" not in page  # the size gate is off in config.yaml
+    assert "Only 2 responses. With fewer than 5" in page  # the size gate, from config.yaml
     post(owner, f"/polls/{poll_id}/close")
     page = owner.get(f"/polls/{poll_id}").text
     assert "Every member link has been used" not in page and "Analyse the responses" in page
+
+
+def test_new_poll_page_explains_the_size_gate(owner):
+    page = owner.get("/polls/new").text
+    assert "With fewer than 5 usable responses" in page and "Members see this number" in page
 
 
 def test_no_responses_hint_after_closing(owner, session):

@@ -17,7 +17,7 @@
 
     <label for="links">Number of member links</label>
     <input type="number" id="links" name="links" min="1" max="{{ max_links }}" required value="{{ values.links }}" aria-describedby="links-help">
-    <p class="help" id="links-help">One link per member. Each link works once.</p>
+    <p class="help" id="links-help">One link per member. Each link works once. Members see this number.{% if min_respondents > 1 %} With fewer than {{ min_respondents }} usable responses, the report shows only how many arrived.{% endif %}</p>
 
     <fieldset>
       <legend>Closing time <span class="optional">(optional)</span></legend>

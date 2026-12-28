@@ -107,6 +107,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         csrf_token = csrf.token_for(request.cookies, secure)
         response = templates.TemplateResponse(request, "respond.html", {
             "view": view, "token": token, "text": text, "error": error, "max_chars": max_chars,
+            "min_respondents": settings.config.pipeline.min_respondents,
             "csrf_field": csrf.FIELD, "csrf_token": csrf_token}, status_code=status)
         csrf.set_cookie(response, csrf_token, secure)
         return response
