@@ -24,7 +24,7 @@ An anonymous feedback tool for groups such as HOAs/strata committees, clubs and 
 2. AI pipeline, Milestone 1 (pipeline spec §10)
 3. Web app, built in the order of `Fairtake_app.md` §11 (that list is authoritative for app steps)
 
-Milestone 2 of the pipeline (new polls, locked test set, judge calibration) can come after the app MVP. `STATUS.md` says which steps are done.
+This order is complete. The next step is in "Now and next" at the top of `STATUS.md`, and later ones are in its Roadmap.
 
 To begin a step, use the `start-next-step` skill (`.claude/skills/start-next-step/SKILL.md`).
 
