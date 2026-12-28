@@ -2,6 +2,22 @@
 
 Last updated: 2026-12-28. Update this file at the end of every build step, in the same commit.
 
+## Now and next
+
+To start the next step, open a new chat in this folder and type **start next step**.
+
+- **Just finished:** roadmap item 2, names removed before the writing call (PR #23).
+- **In progress:** nothing.
+- **Next: roadmap item 3, real email sign-in.**
+  - **Why:** organisers can only sign in with a link printed in the server's terminal. The code that sends real email (`app/email.py`) has never been tried against a real server.
+  - **To do:**
+    1. Send a sign-in link through a real SMTP server, and check that it arrives and works once.
+    2. Add automated tests for the SMTP sender, which has none (only its settings are tested).
+    3. Delete organiser rows that never signed in and own no polls, on a schedule in the worker, like the retention clean-up.
+  - **Needed from the project owner:** an SMTP account that can send email, with its details in `.env` under the `FAIRTAKE_SMTP_*` names in `.env.example`. Only part 1 needs it; parts 2 and 3 can be built first.
+  - **Done when:** a sign-in link arrives in a real inbox and works once, and unused rows are deleted on a schedule.
+- **After that:** decide who hands out the member links (app spec §12), which a pilot needs, then roadmap item 4.
+
 ## Done
 
 - **Evaluation set** (`evalset/`): 5 synthetic polls, 40 responses each, with hidden answer keys.
