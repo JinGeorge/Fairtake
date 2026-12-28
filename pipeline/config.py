@@ -39,6 +39,7 @@ class ProviderSettings(_Settings):
 class CallModels(_Settings):
     call3_write: str
     call4_privacy: str
+    find_names: str
     single_group: str
     baseline: str
 

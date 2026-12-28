@@ -16,7 +16,7 @@ LLM summaries tend to under-represent minority views and misstate close splits. 
 
 ```
 responses → scrub contact details → group by view (LLM) → count + majority rules (code)
-          → write summaries (LLM) → leakage checks (code) → privacy review (LLM) → report
+          → remove names (LLM + code) → write summaries (LLM) → leakage checks (code) → privacy review (LLM) → report
 ```
 
 ## Results
@@ -79,7 +79,7 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
    python -m app.worker
    ```
 
-Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 3 or 4 calls to the AI provider, which are billed to your key.
+Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key.
 
 ## Tests and evaluation
 

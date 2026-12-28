@@ -1,0 +1,37 @@
+{
+  "notes": "SCORER SIDE ONLY: never shown to the pipeline or its prompts. People named in each poll's responses, listed by hand on 2026-12-28, before the first live run. A poll that isn't listed names nobody. `optional` names count neither way. `made_up` are extra responses for lower-case names and names that are also words, which the polls barely have.",
+  "polls": {
+    "poll5_security_cameras": ["Daniel Kovac"],
+    "u01_community_garden": ["Leonard"],
+    "u02_chess_night": ["Pell", "Ivor"],
+    "u04_gym_hours": ["Gordon"],
+    "u05_choir_merger": ["Marjorie", "Joan"],
+    "u08_tennis_coach": ["Derek"],
+    "u09_short_lets": ["Tamblyn", "Petra"],
+    "u10_quiet_hours": ["Tomasz", "Aldous"],
+    "u11_long_shifts": ["Yusuf", "Barry"],
+    "u12_surplus": ["Garrick"],
+    "v2_street_party": ["Merriva"],
+    "v4_laundry": ["Orvella", "Iverne"],
+    "v5_winter_meetings": ["Tovelin", "Elveth", "Ossira"]
+  },
+  "optional": {"u05_choir_merger": ["Fauré"]},
+  "made_up": {
+    "question": "Should the shared workshop stay open until 10pm?",
+    "expected": ["Will", "dave", "Nguyen", "Priya", "Mary-Ann O'Rourke", "Rose", "mark", "Jo"],
+    "responses": [
+      "Yes, it will help people who work late. Will from the top floor would be there every night.",
+      "dave leaves the saw running, so no.",
+      "I agree with Mrs Nguyen, nine is late enough.",
+      "Priya's idea of a rota would make this work.",
+      "Mary-Ann O'Rourke already locks up at ten most nights, so why not.",
+      "Rose complained about the noise, and the rose beds got trampled last time.",
+      "ask mark, he has the key. I would mark the quiet hours on the door.",
+      "Jo and I would both use it after dinner.",
+      "No. The noise carries into Elm Court.",
+      "Fine by me in summer, not in January.",
+      "Yes, open it later on Fridays.",
+      "I don't mind either way."
+    ]
+  }
+}

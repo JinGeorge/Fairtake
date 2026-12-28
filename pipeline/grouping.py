@@ -13,7 +13,7 @@ location only, never by content.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from pipeline.config import Settings
@@ -186,6 +186,22 @@ def group_and_count(poll: PollInput, prepared: PreparedPoll, settings: Settings,
     user = user_message(prepared, poll.sub_questions, seed, settings.pipeline.shuffle)
     context = {"n_sub_questions": len(poll.sub_questions) if poll.sub_questions else None}
     out = client.call_json(CALL, system_prompt(settings), user, StrongBaselineOutput, usage, seed=seed, context=context)
+    return count_groups(prepared, out, settings)
+
+
+def without_names_in_ids(out: StrongBaselineOutput, names_someone: Callable[[str], bool]) -> StrongBaselineOutput:
+    """Blank every id built from a person's name; ``clean_id`` then gives it a neutral one."""
+    def blank(raw: str) -> str:
+        return "" if names_someone(raw) else raw
+
+    return out.model_copy(update={"sub_issues": [
+        sub.model_copy(update={"id": blank(sub.id), "themes": [
+            t.model_copy(update={"id": blank(t.id)}) for t in sub.themes]})
+        for sub in out.sub_issues]})
+
+
+def count_groups(prepared: PreparedPoll, out: StrongBaselineOutput, settings: Settings) -> Grouped:
+    """The repairs, counts and majority calls for one grouping answer. No LLM."""
     placement = place(prepared, out.exclusions, out.sub_issues)
     codebook = codebook_for(out.sub_issues, placement)
     coded = [rid for rid in prepared.kept_ids if rid not in placement.exclusions]

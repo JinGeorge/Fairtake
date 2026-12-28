@@ -50,10 +50,10 @@ SYSTEMS: dict[str, SystemFn] = {
     "naive": single_call_naive.run,
     "double": double_call.run,
 }
-MODEL_SLOTS = {"single": ("single_group", "call3_write", "call4_privacy"), "strong": ("single_group",),
+MODEL_SLOTS = {"single": ("single_group", "find_names", "call3_write", "call4_privacy"), "strong": ("single_group",),
                "naive": ("baseline",), "double": ("single_group",)}
 DEFAULT_SYSTEMS = "single,strong"  # the naive baseline runs only when asked for (spec §7)
-RUN_SEED_STEP = 10  # one run uses base, base+5 and base+6 (single), or base and base+5 (double); runs must not overlap
+RUN_SEED_STEP = 10  # one run uses base and base+5 to base+7 (single), or base and base+5 (double); runs must not overlap
 
 SUMMARY_METRICS = [
     ("stance_macro_f1", "macro-F1"),

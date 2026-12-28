@@ -2,11 +2,13 @@
 
 1. ``pipeline.grouping``: one LLM call groups the responses, exactly as in the
    unseen-poll test; code counts and makes the majority calls.
-2. Call 3 writes the summaries and the common ground, with one regeneration if
+2. ``pipeline.find_names``: one call lists the people named in the responses;
+   code removes them from what Call 3 sees and blocks them in the report.
+3. Call 3 writes the summaries and the common ground, with one regeneration if
    anything leaks.
-3. Call 4 reviews the finished text for identifying details.
+4. Call 4 reviews the finished text for identifying details.
 
-Three calls, or four when leaked wording has to be rewritten. Each response is
+Four calls, or five when leaked wording has to be rewritten. Each response is
 read once, so there is no check on how settled a result is: ``robust`` is null.
 
 The returned trace holds each call's parsed output. It is for error analysis on
@@ -18,10 +20,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from pipeline import call3_write, call4_privacy
+from pipeline import call3_write, call4_privacy, find_names
 from pipeline.config import Settings
 from pipeline.finalize import LeakChecker, find_leaks, finalize, too_few_report, user_visible_strings
-from pipeline.grouping import group_and_count, response_texts
+from pipeline.grouping import count_groups, group_and_count, response_texts, without_names_in_ids
 from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import prepare
 from pipeline.seeds import base_seed_for
@@ -30,6 +32,7 @@ from schema.report import Excluded, Meta, PollInput, Report
 # Added to the base seed, and unchanged since the unseen-poll tests, so their cached answers can be replayed.
 WRITE_SEED_OFFSET = 5
 PRIVACY_SEED_OFFSET = 6
+NAMES_SEED_OFFSET = 7
 
 
 @dataclass
@@ -50,25 +53,34 @@ def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
     usage = Usage()
     g = group_and_count(poll, prepared, settings, client, usage, seed)
     trace: dict[str, Any] = {"group": g.output.model_dump(mode="json")}
+    names = None
+    if g.count.status == "ok":  # below the size gate nothing is written, so there is nothing to protect
+        names = find_names.run(client, usage, prepared=prepared, seed=seed + NAMES_SEED_OFFSET)
+        if names:
+            g = count_groups(prepared, without_names_in_ids(g.output, names.in_id), settings)
     meta.notes = list(g.placement.notes)
     all_texts = response_texts(prepared)
     final_args = dict(
         poll_id=poll.poll_id, question=poll.question, count=g.count, sub_issues=g.placement.sub_issues,
         codebook=g.codebook, response_texts=all_texts, roster_names=prepared.roster_names,
-        n_invited=poll.n_invited, settings=p, meta=meta,
+        n_invited=poll.n_invited, settings=p, meta=meta, names=names,
     )
 
     if g.count.status != "ok":
         report = finalize(written=None, **final_args)
     else:
-        # Call 3: write, with one regeneration if anything leaks
-        write_args = dict(question=poll.question, sub_issues=g.placement.sub_issues, codebook=g.codebook,
-                          count=g.count, texts=prepared.scrubbed, seed=seed + WRITE_SEED_OFFSET)
+        # Call 3: write, without the names, with one regeneration if anything leaks
+        texts, sub_issues, codebook, n_removed = find_names.clean_for_writing(
+            names, prepared.scrubbed, g.placement.sub_issues, g.codebook)
+        if n_removed:
+            meta.redactions = {"names": n_removed}
+        write_args = dict(question=poll.question, sub_issues=sub_issues, codebook=codebook,
+                          count=g.count, texts=texts, seed=seed + WRITE_SEED_OFFSET)
         written = call3_write.run(client, usage, **write_args)
-        leaks = find_leaks(written, LeakChecker(all_texts, poll.question, prepared.roster_names, p.leak_ngram))
+        leaks = find_leaks(written, LeakChecker(all_texts, poll.question, prepared.roster_names, p.leak_ngram, names))
         if leaks:
             trace["write_first"] = written.model_dump(mode="json")
-            written = call3_write.run(client, usage, offending=leaks, **write_args)
+            written = call3_write.run(client, usage, offending=[names.clean(s) for s in leaks], **write_args)
         trace["write"] = written.model_dump(mode="json")
         report = finalize(written=written, **final_args)
 

@@ -575,6 +575,7 @@ Fairtakev1/
     call3_write.py
     finalize.py               # common ground, leakage, small-group rule, template summary
     call4_privacy.py
+    find_names.py             # lists people named in the responses; code removes them (§16)
     render.py                 # JSON → text/HTML, strips internal fields
     grouping.py               # the one grouping call and its counts (also the strong baseline)
     single.py                 # run_analysis(poll, settings, client) -> what the app runs (§16)
@@ -723,13 +724,19 @@ The v2 → v2.1 change list is in `FAIRTAKE_PIPELINE.md` §12.
 1. **Prepare** (4.1), unchanged.
 2. **Group** (LLM, `pipeline/grouping.py`, prompt `single_group.md`). This is the strong baseline's call (§7), so the unseen-poll result covers it. A test pins the prompt text and checks that both send the same request. Responses the model leaves out go to `other`; if sub-questions were given, there must be one sub-issue for each.
 3. **Count** (4.7), with one set of labels. Nothing measures how settled a result is, so `robust`, `contested_count` and `contested` are null.
-4. **Write** (Call 3, 4.8), **finalize** (4.9) and **privacy review** (Call 4, 4.10), unchanged. The summaries drafted by the grouping call are not used.
+4. **Remove names** (LLM and code, `pipeline/find_names.py`, prompt `find_names.md`; added 2026-12-28). Skipped below the size gate.
+   - One call lists the people named in the kept responses. Code ignores a name that isn't in them, and keeps one that is in the poll's question.
+   - Code replaces the rest, as full names and as single words, with `[removed]` in the responses, sub-issue descriptions, labels and definitions Call 3 sees. A stance or sub-issue id built from a name gets a neutral id.
+   - The leakage check (4.9) rejects report text holding one of them. Single words are matched by case, so a person named Will doesn't block "will".
+   - If the call fails, the analysis fails; it never goes on with names left in. The names are held in memory only; `meta.redactions.names` counts the mentions removed.
+   - It is a separate call so that the tested grouping request stays as it was.
+5. **Write** (Call 3, 4.8), **finalize** (4.9) and **privacy review** (Call 4, 4.10). The summaries drafted by the grouping call are not used.
 
-Three LLM calls, or four when leaked wording is rewritten. `meta.mode` is `single`; older reports have `full` or null, and baselines null.
+Four LLM calls, or five when leaked wording is rewritten. `meta.mode` is `single`; older reports have `full` or null, and baselines null.
 
 **What it does not have, compared with the removed pipeline**
 - **No warning on doubtful results.** In the unseen test 3 of 69 calls were wrong with no warning (the full pipeline: 1 of 69). The report pages say each response was read once and the sorting wasn't double-checked.
-- **No removal of identifying details before writing.** The removed Call 1 redacted names, abuse and injected instructions. Here Call 3 sees the scrubbed text (emails, phone and unit patterns removed), so names are kept out by its instructions, the leakage check and Call 4.
+- **Only names, contacts and unit numbers are removed before writing.** The removed Call 1 also redacted other identifying details, abuse and injected instructions. A name the names call misses, or a description such as "the man in the corner flat", is kept out only by Call 3's instructions and Call 4.
 - **No evidence quotes, second pass on `other`, or variant links.**
 
 **Known limit: grouping varies between runs.** The call sometimes gives each condition its own one-person view instead of one conditional group. Side totals (for, against, conditional) are not affected.
