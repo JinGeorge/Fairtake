@@ -6,14 +6,14 @@ Last updated: 2026-12-28. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**.
 
-- **Just finished:** roadmap item 2, names removed before the writing call (PR #23).
-- **In progress: roadmap item 3, real email sign-in.** The code and tests are built; only the live check is left.
-  - **Why:** organisers can only sign in with a link printed in the server's terminal. The code that sends real email (`app/email.py`) has only been tested against a mail server on the same machine.
-  - **Built:** tests for the SMTP sender (`tests/app/test_email.py`), `Date` and `Message-ID` headers, and a clean-up of unused organiser rows that the worker runs each round (`prune_organisers` in `app/auth.py`).
-  - **To do:** send a sign-in link through a real SMTP server, and check that it arrives, signs in, and is refused the second time. Set `email_backend: smtp` for the check only; the committed default stays `console`.
-  - **Needed from the project owner:** an SMTP account that supports STARTTLS (usually port 587), with its details in `.env` under the `FAIRTAKE_SMTP_*` names in `.env.example`.
-  - **Done when:** a sign-in link arrives in a real inbox and works once.
-- **After that:** decide who hands out the member links (app spec §12), which a pilot needs, then roadmap item 4.
+- **Just finished:** roadmap item 3, real email sign-in.
+- **In progress:** nothing.
+- **Next: decide who hands out the member links** (app spec §12).
+  - **Why:** an organiser who holds every link can fill some in with known answers and work out other people's views from the counts. A pilot (roadmap item 9) needs a decision on this, and now that email works, the app could send the links itself.
+  - **To do:** write a short comparison of the options and recommend one: the app emails the links to a member list, someone other than the organiser hands them out, or things stay as they are with the limit stated. Say what each stops, what it doesn't, and what it would store about members. Then record the decision in the app spec.
+  - **Needed from the project owner:** the decision. Nothing is built until it is made.
+  - **Done when:** the choice and its reasons are in the app spec, and any building it needs is a roadmap item.
+- **After that:** roadmap item 4, a warning on doubtful results.
 
 ## Done
 
@@ -46,16 +46,19 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Analysis check** (5 dev polls, once each, with the grouping answers replayed from cache): no leakage, minority recall 1.00. Poll 4's fines result was wrong again, as in every earlier single-call run; the grouping causes that, not this change.
   - **Limits:** 21 names is a small sample, and all responses are synthetic.
 
+- **Real email sign-in (2026-12-28):** sign-in links work through a real mail server, and the worker deletes unused organiser rows each round (no polls, no live session, no unexpired link; `prune_organisers` in `app/auth.py`). The SMTP sender has tests against a local mail server and now adds `Date` and `Message-ID` headers.
+  - **Live check** (once, through Resend on port 587): the email arrived, the link signed in, and a second use was refused. It used Resend's shared test sender, which only delivers to the account's own address. Real use needs a verified domain with SPF and DKIM.
+  - The committed default stays `email_backend: console`.
+
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 and 2 are done and item 3 is in progress; nothing else below is started. Each item gets its own plan and PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 3 are done; nothing else below is started. Each item gets its own plan and PR.
 
 ### 1. Before real use
 
 1. ~~**Small-poll anonymity and link stuffing.**~~ Done 2026-12-28, see above. Link stuffing is made easier to notice, not prevented.
 2. ~~**Remove names before the writing call.**~~ Done 2026-12-28, see above.
-3. **Real email sign-in.** Test the SMTP sender against a real server, and prune unused organiser rows. *In progress:* the pruning and the sender's tests are built; the live check is left.
-   - *Done when:* a sign-in link arrives in a real inbox and works once, and unused rows are deleted on a schedule.
+3. ~~**Real email sign-in.**~~ Done 2026-12-28, see above.
 
 ### 2. Better reports
 
@@ -170,7 +173,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test).
-- App: the SMTP sender is untested against a real server.
+- App: sign-in email has been sent only through a shared test sender, never from our own domain.
 - **A name the names call misses** is kept out of the report only by the writing instructions and the privacy review, as are descriptions that point to someone without a name.
 - **Link stuffing is not prevented:** an organiser can fill in links with known answers and work out views from the counts (app spec §12).
 
