@@ -6,13 +6,13 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** the full test of the LLM judge (roadmap item 7, spec §22). **Both measures passed, so its scores may be used, reported as unconfirmed.** Item 7 stays open for one thing: labels by a person.
+- **Just finished:** the first part of roadmap item 6 (spec §23): a written standard for useful common ground, a judge for it that passed its test, and scores of today's reports. **The points that appear are mostly useful, but 35 of 51 reports have none.**
 - **In progress:** nothing.
-- **Next: roadmap item 6, more useful common ground.**
-  - **Why:** some common-ground points are generic or only restate the result, and nothing checks them yet.
-  - **To do:** write a standard for a useful point, turn it into a judge question, and test that question as in spec §21 and §22 (rules first, planted errors, labels before the judge answers). Then score today's reports against it, and only then change the writing prompt.
-  - **Needed from the project owner:** agreement on what makes a point useful, and the number of LLM calls. The judge is `gpt-6-luna` and Claude labels (decided 2026-12-29).
-  - **Done when:** there is a written standard, and reports are scored against it.
+- **Next: the second part of item 6, find common ground that reports miss.**
+  - **Why:** the writing call returned no point in 30 of 51 reports, and code dropped 13 of the 33 points it wrote. Some of the empty reports are misses: older reports held useful points on the same polls.
+  - **To do:** first find out why code drops points (too few ids, one side only, or leaked wording). Then put the standard of §23 into the writing prompt, or give common ground its own call. Tune on the 5 dev polls only, and compare with the scores in §23.
+  - **Needed from the project owner:** approval of the plan, the number of LLM calls, and whether one more call per analysis is acceptable.
+  - **Done when:** on the dev polls, more reports have a useful point than today's 4 of 15, the share of useful points is no lower than 6 of 10, and summaries, counts and leakage are no worse. A check on new polls belongs to item 8.
 - **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
@@ -75,6 +75,10 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Scores of today's summaries (unconfirmed):** 248 of 255 claims are supported by the responses; 32 of 41 reasons given by at least 2 people are stated. Smaller views are not covered worse than the largest ones (18 of 20 against 14 of 21).
   - **Limits:** two AI models agreeing, not a person; the judge also writes the summaries; and no real claim was labelled wrong, so catching subtle mistakes is untested.
   - **Seen in the same reports:** 2 majority calls were wrong and unwarned, both on the holiday-let fee (u09), as in one run of the unseen test.
+- **Standard and judge for common ground (2026-12-29):** a point is useful if it is shared by two sides, specific, and new (`python -m eval.common_ground`, spec §23). The judge was tested on 40 items labelled by Claude beforehand. 89 of 120 LLM calls used; no prompt or pipeline code changed.
+  - **Judge:** passed, 35 of 40 agreed (34 needed), 0 of 16 planted errors missed.
+  - **Today's points (unconfirmed):** 6 of 10 useful on the dev polls, 10 of 10 on the 12 polls of `evalset_unseen/`. But only 12 of 51 reports have a useful point, and 35 have none.
+  - **Limits:** the planted errors were easy to recognise, only 20 points were scored, and two AI models agree, not a person.
 
 ## Roadmap
 
@@ -95,6 +99,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
 
 6. **More useful common ground.** Some points are generic or only restate the result.
    - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
+   - *So far:* both done 2026-12-29, see above. The scores show that most reports have no point at all, so a second part follows: finding the ones that are missed.
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
    - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.

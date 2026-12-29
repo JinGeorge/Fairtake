@@ -914,3 +914,54 @@ A planted item that the labeller finds supported or stated is not an error. Cohe
   - Two AI models agree here; no person labelled anything, and the judge also wrote the summaries.
   - The polls are synthetic, and some unsupported claims come from the split call, not the summary (poll u06: "home practice spaces are costly").
 - **Decision:** the judge may be used for both measures, always reported as unconfirmed and with this agreement beside it.
+
+---
+
+## 23. Common ground: a standard, and a judge for it
+
+Written on 2026-12-29, before any call. Some common-ground points are vague or only restate the result, and code checks only that their response ids span two sides, not that those people said it.
+
+### The standard
+
+A common-ground point is **useful** if all three hold:
+
+1. **Shared:** at least one person on each of two different sides says it or clearly implies it. The sides are the ones the pipeline uses (§4.9): group types, or views if the question has no groups.
+2. **Specific:** it names a concrete concern or preference that the group could discuss or act on. "Noise matters" fails; "set quiet rules for the evening" passes.
+3. **New:** it adds something beyond the question and the result. "Pets should be allowed, though members differ on restrictions" fails.
+
+No common ground is an acceptable result, and better than filler.
+
+### The judge
+
+`gpt-6-luna`, which also writes the points. For each point it sees the question, the names of the views, and the cited responses, without their sides. It lists the cited responses that really say it, and answers yes or no to specific and new. **Code decides "shared"** from the listed ids, ignoring any that the point didn't cite, and calls a point useful only if all three hold.
+
+### The test
+
+- **Tuning:** the prompt may be changed on dev poll points only, never after a test answer.
+- **Items:** 40, from the 18 other polls. 24 are real points from saved reports of the single call and the former full pipeline (same writing prompt); near-repeats are skipped. 16 are planted errors: 6 one-sided, 5 vague, 5 restating the result. An LLM call writes them and code gives them response ids from two sides.
+- **Labeller:** Claude (Opus 5.6), which also wrote the standard's wording and the prompts. It isn't shown which items are planted, and saves all its labels before the judge answers.
+- **Pass mark:** at least 34 of 40 agree on useful, and the judge misses at most 2 planted errors. A planted point that the labeller finds useful is not an error. Inconclusive if fewer than 12 errors remain, or if the labeller finds fewer than 8 items useful, since a judge that always says no would then pass too easily.
+- Agreement on each of the three parts and Cohen's kappa are reported, but decide nothing.
+
+### Scoring today's writing
+
+Only if the test passes. The writing call runs twice more on the 5 dev polls and the 12 polls of `evalset_unseen/`, with the saved groupings and names; the judge scores those points and the 6 points in the saved reports. The privacy review is left out, so a point it would drop is still scored. Nothing is changed because of the scores on the 12 polls: any prompt work uses the dev polls.
+
+**Limits:** at most 120 LLM calls in all. The test runs once and is reported whatever the result. A pass shows that two AI models agree, so scores are **unconfirmed**. Nothing measures common ground that a report missed.
+
+**Outcome (2026-12-29): the judge passes.** 35 of 40 agreed (kappa 0.75) and 0 of 16 planted errors were missed. The labeller found 22 items useful. 89 of 120 calls used: 10 for tuning, 18 for planting, 17 for the test, 36 for writing and 8 for scoring.
+
+| Today's writing, 3 reports per poll (unconfirmed) | 5 dev polls | 12 polls of `evalset_unseen/` |
+|---|---|---|
+| Points that are useful | 6 of 10 | 10 of 10 |
+| Reports without any point | 7 of 15 | 28 of 36 |
+| Reports with a useful point | 4 of 15 | 8 of 36 |
+
+- **The main problem is missing points, not useless ones.** 35 of 51 reports have none. In 30 of them the writing call returned none; in 5 code dropped all it returned. Overall code dropped 13 of the 33 points written. Why it dropped them was not checked.
+- **It varies from run to run:** poll 1 and poll 3 had a point in 1 of 3 reports. Polls 2 and u04 never had one, although the former pipeline's reports held points there that the judge or the labeller found useful (paying for the roof transparently; safety when the gym is unstaffed). So some empty lists are misses.
+- **The 4 points that failed,** all on dev polls: one vague (poll 1), two that restate the result (polls 3 and 4; the first is not shared either), and one that joins two concerns no single person holds together (poll 5).
+- **Limits:**
+  - The planted errors were easy: many could be recognised as planted, so the labels were less blind than intended, and catching all 16 says little about subtle errors.
+  - On the 24 real points the judge and the labeller agreed on 19, and the labeller found 22 of them useful. How well the judge spots a useless real point is hardly tested.
+  - "Shared" is the weakest part (33 of 40 agreed): the judge is strict with points that combine several concerns.
+  - Only 20 points were scored, several of them near-repeats from the same poll. Two AI models agree here; no person labelled anything.
