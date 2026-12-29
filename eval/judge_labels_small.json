@@ -1,0 +1,14 @@
+{
+  "poll2_dues_increase:c1": false,
+  "poll2_dues_increase:c2": true,
+  "poll2_dues_increase:c3": true,
+  "poll2_dues_increase:c4": false,
+  "poll2_dues_increase:c5": true,
+  "poll2_dues_increase:c6": true,
+  "poll5_security_cameras:c1": false,
+  "poll5_security_cameras:c2": false,
+  "poll5_security_cameras:c3": true,
+  "poll5_security_cameras:c4": true,
+  "poll5_security_cameras:c5": true,
+  "poll5_security_cameras:c6": true
+}

@@ -47,14 +47,21 @@ llm:
   # - Nemotron (NIM, same endpoint and key): every model nvidia/nemotron-3-ultra-550b-a55b,
   #   temperature 1, top_p 0.95, extra_body {chat_template_kwargs: {enable_thinking: true}}.
 
-# LLM judge for the evaluation. Should be a different model family from `llm`.
+# LLM judge for the evaluation (spec §20). Same model as `llm`, chosen for cost: it may
+# share the writer's blind spots, so its scores need the hand labels behind them.
 judge:
   provider: openai
   api_key_env: OPENAI_API_KEY
   base_url: null
-  timeout_s: 300
-  max_retries: 3
-  model: gpt-6-luna    # same model as `llm` for now; switch to another family before judge results count
+  timeout_s: 120
+  max_retries: 0                # the provider library's silent retries would not be counted in max_calls
+  model: gpt-6-luna
+  temperature: null
+  max_output_tokens: 16000
+  max_tokens_param: max_completion_tokens
+  structured_output: json_schema
+  extra_body: {reasoning_effort: low}
+  max_calls: 60                 # limit for the whole pilot, over all commands; counted in its results folder
 
 # ---------------------------------------------------------------------------
 # Pipeline (spec §4 and §16)
