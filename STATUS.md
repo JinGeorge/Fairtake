@@ -6,12 +6,12 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** roadmap item 5, one-person conditional views are combined (spec §19). This completes the stage "Better reports": **open the PR from `dev` to main** (merge commit, keep `dev`).
+- **Just finished:** a pilot of roadmap item 7, the LLM judge (spec §20). **The judge did not pass, so its scores are not used.** Item 7 stays open.
 - **In progress:** nothing.
 - **Next: roadmap item 7, score summary quality.** It starts the stage "Stronger evidence" and comes before item 6, which needs it.
   - **Why:** counts and grouping are measured, but nothing checks whether the written summaries are faithful, complete and fair to every view.
-  - **To do:** build the LLM judge (spec §8.4, `eval/judge.py`) for faithfulness, coverage and fair treatment, and compare it with hand labels. The `judge` settings are already in `config.yaml`, but still name the pipeline's own model.
-  - **Needed from the project owner:** a judge model from a different family, with an API key in `.env`; about 100 hand labels; approval of the plan and the number of LLM calls.
+  - **To do:** the judge, label page and comparison exist (`eval/judge.py`, `eval/label_page.py`). Give coverage a clearer question, then test faithfulness and coverage separately, each with its own pass mark, on items not used in the pilot. Fair treatment and common ground are not judged yet.
+  - **Needed from the project owner:** a decision on the judge model (`gpt-6-luna` now, the same model as the writer; `gpt-6.2-sol` costs more; Kimi timed out through NVIDIA and is untested through Ollama), who labels, and the number of LLM calls.
   - **Done when:** judge scores are reported with their agreement with the hand labels.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
@@ -62,6 +62,10 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Replay of 74 saved groupings** (no LLM calls): only the 3 affected reports changed; majority calls and side totals the same, minority recall 1.00.
   - **Those 3 reports written 3 times each** (27 calls): no leakage, every condition mentioned in all 9. One text dropped a detail (how long the levy would last).
   - **Not changed:** two one-person conditional views stay separate, and so do larger splits, such as the street party's 5, 4, 3 and 2.
+- **LLM judge pilot (2026-12-29):** can `gpt-6-luna` score the summaries it writes? Tested on 6 saved second-writer reports, with planted errors and a pass mark set before each round (spec §20).
+  - **Round 1, labelled by the project owner:** inconclusive. Only 2 of 8 planted errors counted, and 20 of 30 items agreed.
+  - **Round 2, 30 new items labelled blind by Claude:** failed by one item, 24 of 30 (25 needed). Faithfulness 18 of 20, with 7 of 8 planted errors caught; coverage 6 of 10.
+  - **Limits:** round 2 compares two AI models, not a model with a person. The test reports are older than name removal. 49 of 60 calls used, 5 of them timeouts.
 
 ## Roadmap
 
@@ -180,7 +184,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 
 - Majority calls are not all correct, mostly when a count sits on a threshold (poll 4 fines).
 - The 12 unseen polls have been used once, so there is no unseen set left.
-- Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
+- Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge did not pass its pilot (spec §20).
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test). Two count-only rules were tested and rejected (spec §18).
 - App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.

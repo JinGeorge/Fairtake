@@ -509,6 +509,8 @@ Pipeline stance IDs are invented by Call 1, so they must be mapped to key views 
 
 ### 8.4 LLM judge (`eval/judge.py`)
 
+*A small pilot comes first; its rules are in §20.*
+
 Used only where code cannot decide: `must_mention` items about reasons and concerns, and faithfulness of summaries. `must_mention` items about counts or majority calls are checked from the JSON by code.
 - Prefer a **different model family** from the pipeline's (open decision, §12).
 - One yes/no question per item or claim, with a required supporting quote from the report. No quote counts as "no".
@@ -590,7 +592,8 @@ Fairtakev1/
     keys.py                   # key + overlay adapter; scorer only
     match.py
     score.py
-    judge.py
+    judge.py                  # LLM judge pilot (20); prompts in judge_prompts/
+    label_page.py             # local page for the hand labels (20)
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
     check_doubt.py            # rejected rules for warning on doubtful results (18)
@@ -798,3 +801,50 @@ Written on 2026-12-29, before the check below was run. The grouping call sometim
 **Outcome (2026-12-29): both pass; the rule is in the app.**
 1. 74 saved groupings replayed, 3 changed, with the same group totals and majority calls and minority recall still 1.00. Label accuracy rose in all three (0.85 to 0.93, 0.93 to 1.00, 0.88 to 1.00).
 2. 27 LLM calls, no leakage, no replaced text, and every condition mentioned in all 9. Detail can still be lost: one text named the detailed budget a respondent asked for but not the duration they also wanted. Some texts join the conditions with "and", which can read as if everyone wanted all of them.
+
+---
+
+## 20. Judge pilot
+
+Written on 2026-12-29, before any judge call. A small test of one question: can an LLM judge be trusted to score the summaries? It is not a score of the app.
+
+**Judge:** `gpt-6-luna`, the same model that writes the summaries, chosen for cost. It may share the writer's blind spots, so a pass here supports this judge only as far as the hand labels do, and a check with another model family is still needed before roadmap item 7 is finished. The first choice was `moonshotai/kimi-k3.1-pro` through NVIDIA; its first 5 calls all timed out with no answer, and the judge was changed before any answer was seen. At most 60 calls for the whole pilot, counting failed calls and repairs (`judge.max_calls`).
+
+**Reports:** saved ones only. The 5 dev polls (`results/20261228-043218`) are for tuning the prompts. The 6 second-writer polls (`results/second-20261222`, single call, run 1) are the test. The test reports are older than name removal and §19, so their scores don't describe today's app. Views with fewer than 3 members have no written summary and are left out; so is common ground.
+
+**Three calls per report**
+1. *Split:* list the separate claims in each view's summary, without the view's position.
+2. *Faithfulness:* for each claim, is it supported by the responses behind that view? A "yes" must name at least one response of that view; otherwise code changes it to "no".
+3. *Coverage:* for each response, is its main reason on the view's topic in the view's summary: `covered`, `not_covered` or `no_reason` (none given; left out of the score)? `covered` must quote the summary; otherwise code changes it to `not_covered`.
+
+**Planted errors:** code adds claims taken from another view of the same sub-issue: 8 in the test reports, 5 in the dev reports. The judge isn't told that any are planted, or which system wrote the report.
+
+**Hand labels:** 30 items from the test reports: the 8 planted claims, 12 real ones and 10 coverage items. The project owner labels them without seeing which are planted. The code refuses to judge the test reports until the labels are saved.
+
+**Pass mark**, both needed:
+1. The judge misses at most 1 planted error. A planted claim that the labeller finds supported is not an error and is left out; at least 6 must remain, or the test is inconclusive.
+2. The judge agrees with the labeller on at least 25 of the 30 items.
+
+The prompts may be changed after dev results, never after test results. With 30 labels only raw counts are reported, not kappa.
+
+**Outcome (2026-12-29): inconclusive.** The labeller found 6 of the 8 planted claims supported, so only 2 counted as errors and at least 6 were needed. The judge caught both. It agreed with the labeller on 20 of 30 items (planted claims 4 of 8, real claims 9 of 12, coverage 7 of 10), below the 25 needed.
+- The labels may be unreliable: all 10 coverage items were labelled `covered`. One labeller can't show whether the judge or the labels are at fault.
+- One coverage disagreement comes from the code: the judge shortened its quote with "...", so the exact-words rule changed `covered` to `not_covered`.
+- On the dev polls, after one change to the coverage prompt: 83 of 85 real claims supported, 4 of 5 planted caught, 148 of 182 reasons covered.
+- 43 of 60 calls used, 5 of them the timeouts. No judge score may be used until a labelling passes; any repeat is reported beside this result, not instead of it.
+
+### Round 2: labels by Claude
+
+Written on 2026-12-29, after round 1 and before any round 2 item was drawn. The project owner asked for the labelling to be done without a person.
+
+- **Labeller:** Claude (Opus 5.6), the assistant that built this test. It is a different model family from the judge, but it is not a person, and it wrote the judge's prompts. The result is agreement between two AI models, not agreement with hand labels.
+- **Items:** 30 new ones from the same 6 test reports, with 8 newly planted errors. Nothing labelled or planted in round 1 is used again.
+- **Blind both ways:** the labels are saved before the judge sees the new claims, and the labeller isn't shown which are planted. The judge had already answered the coverage items in round 1; the labeller has seen only the totals.
+- **Unchanged:** the judge, its prompts, the code rules and the pass mark.
+- Round 1 stays on record as inconclusive. A pass here allows the judge to be used only as an unconfirmed measure, with this limit stated beside its scores.
+
+**Outcome (2026-12-29): fail, by one item.** All 8 planted errors counted and the judge missed 1, which is allowed. It agreed with the labeller on 24 of 30 items; 25 were needed.
+- *Faithfulness:* 18 of 20 agreed (planted 7 of 8, real 11 of 12). Of 122 real claims judged in both rounds, the judge changed its answer on 3.
+- *Coverage:* 6 of 10 agreed. The disagreements are about how general a summary may be and whether a remark counts as a reason, so the question itself is not clear enough.
+- All 6 disagreements were among 8 items the labeller had listed as close calls before the judge ran.
+- **Decision:** the judge's scores are not used. Coverage needs a clearer question before another test. Faithfulness looks promising, but was not a separate pass mark, so it needs its own test on new items. 49 of 60 calls used.

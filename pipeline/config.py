@@ -81,7 +81,21 @@ class LLMSettings(ProviderSettings):
 
 
 class JudgeSettings(ProviderSettings):
+    """The evaluation's judge (spec §20). The app never uses it."""
+
     model: str
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_output_tokens: int = Field(default=16000, ge=256)
+    max_tokens_param: Literal["max_completion_tokens", "max_tokens"] = "max_completion_tokens"
+    structured_output: Literal["json_schema", "guided_json", "prompt"] = "json_schema"
+    extra_body: dict[str, Any] = Field(default_factory=dict)
+    max_calls: int = Field(default=60, ge=1)
+
+    def as_llm(self, llm: LLMSettings) -> LLMSettings:
+        """Settings for ``LLMClient`` with the judge's model in every slot."""
+        own = self.model_dump(exclude={"model", "max_calls"})
+        models = CallModels(**dict.fromkeys(CallModels.model_fields, self.model))
+        return LLMSettings(**own, models=models, cache_dir=llm.cache_dir)
 
 
 class PipelineSettings(_Settings):
