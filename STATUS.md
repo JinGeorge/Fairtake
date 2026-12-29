@@ -7,11 +7,14 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
 - **Just finished:** roadmap item 6b (spec §25). When a summary repeats a respondent's wording, only that text is now reworded, with the repeated words named. No dev report loses a summary to the leak check any more (0 of 45, was 4 of 15).
-- **In progress:** nothing.
-- **Next: roadmap item 8, a fresh locked test set.**
+- **In progress: roadmap item 8** (spec §26). The fresh set (`evalset_unseen3/`, 6 polls, 244 answers) is written, labelled and locked. Nothing has run on it yet.
+  - Written by Gemini; one answer in poll 1 was replaced by the writer before import, because a planned shared concern was one answer short. Labelled by a separate Claude session without the intended views, since the project owner chose not to label. **No person checked the labels.**
+  - Writer and labeller agree on 243 of 244 answers, and on 61 of the 62 marked hard, so the set is again clearer than intended. Every question has one acceptable majority result.
+  - **Next:** once the locked set is committed, `python -m eval.fresh_test run`, then `score`: once, at most 220 LLM calls. Report the result whatever it is.
+  - Until then, change no prompt, rule or threshold in the pipeline.
+- **About item 8, a fresh locked test set:**
   - **Why:** every existing poll has been used. Combined conditional views (§19), the new writing prompt (§24) and the targeted rewrite (§25) have only dev results.
-  - **To do:** first write the rules: how many polls, what they test, what is scored (grouping and majority calls, leakage, summaries and common ground) and what counts as worse. Then write the polls and keys, lock them, and run today's version once. `evalset_unseen/` and `evalset_unseen2/` show how the earlier sets were made. Change no prompt or rule until the run is reported.
-  - **Needed from the project owner:** who writes the responses, a person to check the labels, and the number of LLM calls.
+  - **Decided 2026-12-29:** the writer is Gemini, a separate Claude session labels, and the limit is 220 LLM calls.
   - **Done when:** the changed version is run once on the new set and reported, whatever the result.
 - **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.

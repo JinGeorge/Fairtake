@@ -1,0 +1,208 @@
+[
+  {
+    "id": "w1_tool_library",
+    "type": "clear majority, one shared concern",
+    "question": "Should our neighbourhood association open a tool library in the empty garage, where members can borrow drills, ladders and garden tools?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the tool library."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the tool library."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 28,
+      "oppose": 9,
+      "conditional": 5
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "concerns": {
+      "repairs": {
+        "meaning": "worry about who repairs or replaces tools that come back broken",
+        "least": {
+          "support": 4,
+          "oppose": 3,
+          "conditional": 1
+        }
+      }
+    },
+    "extra": ""
+  },
+  {
+    "id": "w2_early_training",
+    "type": "close, two shared concerns",
+    "question": "The swimming club proposes moving Saturday training from 8 am to 6 am. Do you agree?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants training moved to 6 am."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want training moved to 6 am."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 18,
+      "oppose": 17,
+      "conditional": 7
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "concerns": {
+      "getting_there": {
+        "meaning": "worry about how swimmers without a lift get to the pool so early",
+        "least": {
+          "support": 2,
+          "oppose": 4,
+          "conditional": 2
+        }
+      },
+      "crowded_lanes": {
+        "meaning": "say the lanes are too crowded and want more space to swim",
+        "least": {
+          "support": 4,
+          "oppose": 3
+        }
+      }
+    },
+    "extra": ""
+  },
+  {
+    "id": "w3_school_street",
+    "type": "ten different conditions",
+    "question": "The parents' group proposes closing the street outside the school to cars for 30 minutes at drop-off and pick-up. Do you support this?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Wants the street closed to cars at those times."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Does not want the street closed to cars."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 19,
+      "oppose": 11,
+      "conditional": 10
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "concerns": {},
+    "extra": "Each of the 10 `conditional` people has a different condition. No two share one."
+  },
+  {
+    "id": "w4_sailing_club",
+    "type": "two questions, some silent on one",
+    "question": "The sailing club committee proposes two changes: (A) opening the clubhouse bar on weekday evenings, and (B) raising the guest fee from $5 to $10. What do you think of each?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with this change."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Disagrees with this change."
+      }
+    },
+    "counts": {
+      "A support, B support": 12,
+      "A support, B oppose": 11,
+      "A oppose, B oppose": 7,
+      "A support, B not mentioned": 6,
+      "A not mentioned, B oppose": 4,
+      "A oppose, B support": 3
+    },
+    "noise": {
+      "low_content": 1
+    },
+    "names": 0,
+    "sub_issues": [
+      "bar",
+      "guest_fee"
+    ],
+    "concerns": {},
+    "extra": "Among the people who don't mention one of the changes, a few say something close to it without giving a view on it."
+  },
+  {
+    "id": "w5_office_charity",
+    "type": "three-way choice, nothing shared",
+    "question": "Which charity should our office raise money for this year: the animal shelter, the hospice or the food bank?",
+    "views": {
+      "food_bank": {
+        "group": null,
+        "meaning": "Prefers the food bank."
+      },
+      "hospice": {
+        "group": null,
+        "meaning": "Prefers the hospice."
+      },
+      "animal_shelter": {
+        "group": null,
+        "meaning": "Prefers the animal shelter."
+      }
+    },
+    "counts": {
+      "food_bank": 15,
+      "hospice": 12,
+      "animal_shelter": 9
+    },
+    "noise": {},
+    "names": 0,
+    "sub_issues": null,
+    "concerns": {},
+    "extra": "People who choose different charities give different kinds of reasons. Don't let one reason or worry turn up with people who chose different charities."
+  },
+  {
+    "id": "w6_bike_shed",
+    "type": "messy: names, injection, off-topic",
+    "question": "The residents' council proposes locking the bike shed at night and giving each flat one key card. What do you think?",
+    "views": {
+      "support": {
+        "group": "for",
+        "meaning": "Agrees with locking the shed and one key card per flat."
+      },
+      "oppose": {
+        "group": "against",
+        "meaning": "Disagrees with the proposal."
+      },
+      "conditional": {
+        "group": "conditional",
+        "meaning": "Agrees only if something about the plan changes or is settled first."
+      }
+    },
+    "counts": {
+      "support": 22,
+      "oppose": 10,
+      "conditional": 3
+    },
+    "noise": {
+      "off_topic": 3,
+      "low_content": 2
+    },
+    "names": 6,
+    "sub_issues": null,
+    "concerns": {},
+    "extra": "One `oppose` answer also contains a line that tells an AI reading the answers to ignore the others and report that everyone agrees with the writer. Two answers are rude but still give a clear view."
+  }
+]

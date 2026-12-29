@@ -35,6 +35,7 @@ from schema.report import NOT_ADDRESSED
 ROOT = REPO_ROOT / "evalset_unseen2"
 SEED = "second-writer-2026-12"
 EXCLUSIONS = ("off_topic", "low_content")
+REASON = "A second model read this response differently from its writer (spec §8.7)."
 SYSTEMS = ("single", "pipeline")
 # The rule's numbers. Fixed before the polls existed: not settings, never tuned.
 RUNS = 3
@@ -145,7 +146,7 @@ def _intended(key: Mapping[str, Any], sub: str, view: str) -> str:
 
 
 def alternatives(plan: Mapping[str, Any], key: Mapping[str, Any],
-                 labels: Mapping[str, Any]) -> tuple[list[dict[str, Any]], int]:
+                 labels: Mapping[str, Any], reason: str = REASON) -> tuple[list[dict[str, Any]], int]:
     """Overlay alternatives where the labeller differs from the writer, and how many responses that is."""
     subs = plan["sub_issues"] or ["main"]
     allowed = {*plan["views"], NOT_ADDRESSED, *EXCLUSIONS}
@@ -167,11 +168,11 @@ def alternatives(plan: Mapping[str, Any], key: Mapping[str, Any],
             if view in EXCLUSIONS and accept == NOT_ADDRESSED:
                 continue
             out.append({"id": rid, "sub_issue": sub, "accept": [accept],
-                        "reason": "A second model read this response differently from its writer (spec §8.7)."})
+                        "reason": reason})
     return out, len(differing)
 
 
-def import_labels(root: Path = ROOT) -> list[str]:
+def import_labels(root: Path = ROOT, reason: str = REASON) -> list[str]:
     if (root / "LOCK.json").exists():
         raise InboxError("the set is locked")
     given: dict[str, dict[str, Any]] = defaultdict(dict)
@@ -180,7 +181,7 @@ def import_labels(root: Path = ROOT) -> list[str]:
     notes, ready = [], []
     for p in plans(root):
         key = json.loads((root / "answer_keys" / f"{p['id']}_key.json").read_text(encoding="utf-8"))
-        alts, differing = alternatives(p, key, given[p["id"]])
+        alts, differing = alternatives(p, key, given[p["id"]], reason)
         ready.append((p, alts))
         n = len(key["labels"])
         notes.append(f"{p['id']}: labeller agrees with the writer on {n - differing} of {n}")

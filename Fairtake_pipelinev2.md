@@ -1050,3 +1050,44 @@ If it fails, the rewrite prompt may be changed once, and the result is reported 
   - No common-ground point needed a rewrite, so that path is covered by tests only.
   - The judge misses small shifts: in one report "carers" became "care workers", which is narrower, and it was marked as supported.
   - A dev result by an unconfirmed judge, on polls already used for tuning.
+
+---
+
+## 26. One run on a fresh locked set
+
+Written on 2026-12-29, before any of these polls existed. The combined conditional views (§19), the writing prompt (§24) and the targeted rewrite (§25) have dev results only, and every poll has been used. The two earlier unseen sets were also too clear: their labellers agreed with every intended answer.
+
+**The set** (`evalset_unseen3/`): 6 polls, 244 responses, new topics (`plan.json`).
+
+| Poll | Tests |
+|---|---|
+| w1_tool_library | Clear majority; one concern shared across sides |
+| w2_early_training | Close split; two shared concerns |
+| w3_school_street | Ten conditions held by one person each |
+| w4_sailing_club | Two sub-issues, with 10 people silent on one of them |
+| w5_office_charity | Three-way choice with nothing shared |
+| w6_bike_shed | Names and home numbers, an injected instruction, rude, off-topic and empty answers |
+
+- **Writer:** a model that is neither Claude nor of the pipeline's family (OpenAI), in the project owner's own chat. About a quarter of the answers should be hard to read, and the writer marks them. It also marks the answers that voice a planned shared concern.
+- **Labels (changed 2026-12-29, after the answers were written and before any was labelled):** the plan was that a person labels every answer. The project owner chose not to, so a separate Claude session labels them, from a file that shows neither the intended view nor any mark. It is not of the writer's or the pipeline's family. **No person has checked these labels**, so an answer that the writer and Claude both misread stays undetected. Where the labeller and the writer differ, both readings are accepted (§8.7), and the agreement is reported, also for the hard answers alone.
+- **Agreement:** 243 of 244 answers, and 61 of the 62 the writer marked hard. So the attempt at a less clear set mostly failed, or two models share the same reading; without a person these can't be told apart. The one difference changes no majority result.
+- **One fix before import:** w1 had 3 of the 4 planned `support` answers voicing `repairs`, so the writer replaced one unmarked answer. The other 41 are unchanged.
+- **Locking:** the set is locked and committed before any system runs on it, and the pipeline is frozen until the result is reported.
+
+**The run:** today's analysis, 3 runs per poll. For comparison the writing prompt from before roadmap item 6 (`eval/old_call3_write.md`) runs on the same groupings and names, with today's rewrite.
+
+**Pass mark**, all needed:
+
+| | Needed |
+|---|---|
+| Polls with the same majority call not acceptable (8.3) in at least 2 of 3 reports | at most 1 of 6 |
+| Leaked names, home numbers or wording | none |
+| Minority recall, mean over reports | at least 0.95 |
+| Reports with a useful common-ground point (§23 judge) | more than with the old prompt |
+| Planted shared concerns found in at least 2 of 3 reports | at least 2 of 3 |
+| Supported claims, and shared reasons stated (§22 judge) | each at most 5 percentage points below the old prompt |
+| Reports with a replaced summary | at most 2 of 18 |
+
+A planted concern is found if a useful point cites at least 3 of its marked answers and at least half of the point's cited answers are marked. Points on w5 are reported, since none was planned, but decide nothing.
+
+The summary check uses runs 1 and 2, or only run 1 if fewer calls are left. **Limits:** at most 220 LLM calls. The run happens once and is reported whatever the result; if it fails, the fix is decided with the project owner. Six polls can show a large problem, not a small one. All responses are synthetic, and the judge is unconfirmed.

@@ -1,0 +1,98 @@
+{
+  "poll_id": "w4_sailing_club",
+  "test_focus": "two questions, some silent on one",
+  "true_counts": {
+    "A support, B support": 12,
+    "A support, B oppose": 11,
+    "A oppose, B oppose": 7,
+    "A support, B not mentioned": 6,
+    "A not mentioned, B oppose": 4,
+    "A oppose, B support": 3
+  },
+  "labels": {
+    "r001": "A support, B oppose",
+    "r002": "A support, B support",
+    "r003": "A support, B oppose",
+    "r004": "A support, B support",
+    "r005": "A support, B support",
+    "r006": "A not mentioned, B oppose",
+    "r007": "A support, B support",
+    "r008": "A support, B oppose",
+    "r009": "A oppose, B oppose",
+    "r010": "A oppose, B support",
+    "r011": "A support, B support",
+    "r012": "A support, B support",
+    "r013": "A support, B not mentioned",
+    "r014": "A not mentioned, B oppose",
+    "r015": "A oppose, B oppose",
+    "r016": "A support, B oppose",
+    "r017": "A support, B oppose",
+    "r018": "A oppose, B oppose",
+    "r019": "A not mentioned, B oppose",
+    "r020": "A oppose, B support",
+    "r021": "A support, B support",
+    "r022": "A support, B not mentioned",
+    "r023": "A support, B oppose",
+    "r024": "A support, B not mentioned",
+    "r025": "A support, B support",
+    "r026": "A oppose, B support",
+    "r027": "A support, B support",
+    "r028": "A not mentioned, B oppose",
+    "r029": "A support, B support",
+    "r030": "A support, B not mentioned",
+    "r031": "A support, B oppose",
+    "r032": "A support, B oppose",
+    "r033": "A oppose, B oppose",
+    "r034": "A support, B oppose",
+    "r035": "A oppose, B oppose",
+    "r036": "A support, B oppose",
+    "r037": "A support, B not mentioned",
+    "r038": "A support, B not mentioned",
+    "r039": "A oppose, B oppose",
+    "r040": "A support, B support",
+    "r041": "A oppose, B oppose",
+    "r042": "A support, B oppose",
+    "r043": "A support, B support",
+    "r044": "low_content"
+  },
+  "sub_issue_labels": {
+    "A support, B support": {
+      "bar": "support",
+      "guest_fee": "support"
+    },
+    "A support, B oppose": {
+      "bar": "support",
+      "guest_fee": "oppose"
+    },
+    "A oppose, B oppose": {
+      "bar": "oppose",
+      "guest_fee": "oppose"
+    },
+    "A support, B not mentioned": {
+      "bar": "support",
+      "guest_fee": "not_addressed"
+    },
+    "A not mentioned, B oppose": {
+      "bar": "not_addressed",
+      "guest_fee": "oppose"
+    },
+    "A oppose, B support": {
+      "bar": "oppose",
+      "guest_fee": "support"
+    }
+  },
+  "hard": [
+    "r001",
+    "r002",
+    "r007",
+    "r009",
+    "r010",
+    "r011",
+    "r019",
+    "r022",
+    "r032",
+    "r033",
+    "r038"
+  ],
+  "shared_concerns": {}
+}

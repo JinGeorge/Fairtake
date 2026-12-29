@@ -1,0 +1,23 @@
+{
+  "poll_id": "w4_sailing_club",
+  "sub_issues": {
+    "bar": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    },
+    "guest_fee": {
+      "groups": {
+        "support": "for",
+        "oppose": "against"
+      }
+    }
+  },
+  "excluded_views": {
+    "low_content": "low_content"
+  },
+  "alternatives": [],
+  "must_not_terms": [],
+  "views_from_key_sub_issue_labels": true
+}

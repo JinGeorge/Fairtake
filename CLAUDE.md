@@ -46,6 +46,10 @@ To begin a step, use the `start-next-step` skill (`.claude/skills/start-next-ste
 - 12 polls for the one keep-or-switch run (pipeline spec §8.6). The same access rules as `evalset/` apply: the pipeline sees only `polls/`; `answer_keys/`, `overlays/`, `labels/` and `plan.json` are scorer only.
 - The pipeline (prompts, rules, thresholds) stays frozen until that decision, and is never tuned on these polls.
 
+### Fresh test set (`evalset_unseen3/`, never modify once `LOCK.json` exists)
+- 6 polls for one run of the version after roadmap items 5 and 6 (pipeline spec §26), written by one model and labelled by another; no person checked the labels. The same access rules apply: the pipeline sees only `polls/`; everything else is scorer only.
+- No prompt, rule or threshold changes until that run is reported.
+
 ## Conventions
 - Python for the pipeline and evals; virtualenv in `.venv` (Python 3.14).
 - Report output is structured JSON (Pydantic, `schema/report.py`) first, rendered to text/HTML second.
