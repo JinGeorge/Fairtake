@@ -848,3 +848,30 @@ Written on 2026-12-29, after round 1 and before any round 2 item was drawn. The 
 - *Coverage:* 6 of 10 agreed. The disagreements are about how general a summary may be and whether a remark counts as a reason, so the question itself is not clear enough.
 - All 6 disagreements were among 8 items the labeller had listed as close calls before the judge ran.
 - **Decision:** the judge's scores are not used. Coverage needs a clearer question before another test. Faithfulness looks promising, but was not a separate pass mark, so it needs its own test on new items. 49 of 60 calls used.
+
+---
+
+## 21. Judge: a clearer coverage question
+
+Written on 2026-12-29, before any call. In §20 the judge and the labeller agreed on only 6 of 10 coverage items, because it was unclear how general a summary may be and whether a passing remark is a reason. The new question is about reasons, not people:
+
+1. *Reasons:* the judge lists each reason that at least two people in a view gave, with their response ids. It doesn't see the summary. Code drops ids from other views, and then any reason with fewer than two people left.
+2. *Stated:* for each reason, would someone who reads only the summary learn it? Yes or no. A slightly more general wording counts; a catch-all such as "practical concerns" doesn't. A "yes" must quote the summary, otherwise code changes it to "no"; a quote shortened with "..." is accepted if every part is in the summary.
+
+Reasons given by one person are not checked, and nothing checks whether the list of reasons is complete.
+
+### Small test
+
+It only asks whether the new question is clear enough for a full test. It can't show that the judge is reliable.
+
+- **Judge:** `gpt-6-luna`, which also wrote the summaries. At most 8 calls, counted apart from §20.
+- **Reports:** two saved dev reports (`results/20261228-043218`), polls 2 and 5.
+- **Items:** 12, of which 4 are planted: a reason from another view of the same sub-issue.
+- **Labeller:** Claude (Opus 5.6), which also wrote the prompts. It isn't shown which items are planted, and its labels are saved before the judge answers. This measures agreement between two AI models, not with a person.
+- **Go on to a full test if** at least 10 of 12 items agree and the judge misses at most 1 planted error. A planted reason that the labeller finds stated is not an error; if fewer than 3 errors remain, the test is inconclusive.
+
+**Outcome (2026-12-29): go on to a full test.** The judge and the labeller agreed on all 12 items. Of the 4 planted reasons, the labeller found 1 stated, so 3 counted as errors, the fewest allowed; the judge missed none. 4 of 8 calls used, and code changed no answer.
+- **Easy items:** several real reasons nearly repeat the summary's words. The labeller had marked 3 of the 12 as close calls, and the judge agreed on those too.
+- **Weaker blinding than planned:** 3 of the 4 planted reasons were also drawn as real items for the view they came from, so a labeller could guess which copy was planted. A full test must not draw the same reason twice.
+- One reason was labelled missing from its own view's summary: poll 5, cameras to identify people dumping rubbish. The judge agreed.
+- **Next:** separate full tests of coverage and faithfulness on new reports. No judge score is used until one passes.

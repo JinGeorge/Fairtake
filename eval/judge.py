@@ -8,7 +8,12 @@
 
 Round 2 (new items, labelled by Claude) adds ``--round 2`` to the test commands.
 
-Everything is kept in ``results/judge-pilot``. Answers are cached, so a stopped
+The small test of the clearer coverage question (spec §21), at most 8 calls, kept in ``results/judge-small``:
+
+    python -m eval.judge small-items     # list the reasons, draw 12 items and print them for labelling
+    python -m eval.judge small-test      # judge and compare; refused until every item is labelled
+
+The pilot is kept in ``results/judge-pilot``. Answers are cached, so a stopped
 command continues where it left off. The judge sees the poll, the scrubbed
 responses and the summaries: never a key, which system wrote the report, or
 which claims are planted.
@@ -49,6 +54,14 @@ PLANTED = {"dev": 5, "test": 8}
 MIN_MEMBERS = 3  # smaller views have no written summary
 REAL_CLAIMS, COVERAGE_ITEMS = 12, 10  # hand-label sample, beside the planted claims
 MAX_MISSED, MIN_VALID_PLANTED, MIN_AGREED = 1, 6, 25  # pass mark, set before the first call
+
+# Small test of the clearer coverage question (spec §21). Its rules, fixed before the first call.
+SMALL_OUT = REPO_ROOT / "results" / "judge-small"
+SMALL_LABELS = REPO_ROOT / "eval" / "judge_labels_small.json"
+SMALL_POLLS = ("poll2_dues_increase", "poll5_security_cameras")
+SMALL_REAL, SMALL_PLANTED, SMALL_MAX_CALLS = 8, 4, 8
+SMALL_MAX_MISSED, SMALL_MIN_VALID, SMALL_MIN_AGREED = 1, 3, 10
+MIN_SHARED = 2  # people who must give a reason before it is checked
 
 
 # ---------------------------------------------------------------------------
@@ -285,6 +298,154 @@ def checked_coverage(answer: CoverageAnswer, summary: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Coverage by reason (spec §21)
+# ---------------------------------------------------------------------------
+
+
+class Reason(BaseModel):
+    reason: str
+    response_ids: list[str]
+
+
+class ViewReasons(BaseModel):
+    view: str
+    reasons: list[Reason]
+
+
+class ReasonsOutput(BaseModel):
+    views: list[ViewReasons]
+
+    @model_validator(mode="after")
+    def _all_views(self, info: ValidationInfo):
+        _check_ids([v.view for v in self.views], info)
+        return self
+
+
+class StatedAnswer(BaseModel):
+    reason_id: str
+    stated: bool
+    quote: str
+
+
+class StatedOutput(BaseModel):
+    answers: list[StatedAnswer]
+
+    @model_validator(mode="after")
+    def _all_reasons(self, info: ValidationInfo):
+        _check_ids([a.reason_id for a in self.answers], info)
+        return self
+
+
+def reasons_call(client: LLMClient, poll: PollInput, views: Sequence[View]) -> dict[str, list[str]]:
+    """The shared reasons of each view, from the responses alone: the summary is not shown."""
+    parts = [f"Question: {poll.question}"]
+    for v in views:
+        parts.append("\n".join([_heading(v), "Responses:", *(wrap(r, t) for r, t in v.responses.items())]))
+    out = _ask(client, "reasons", "\n\n".join(parts), ReasonsOutput, [v.id for v in views])
+    members = {v.id: v.responses for v in views}
+    return {v.view: [r.reason for r in v.reasons if len(set(r.response_ids) & set(members[v.view])) >= MIN_SHARED]
+            for v in out.views}
+
+
+def stated_call(client: LLMClient, views: Sequence[View], rows: Sequence[dict]) -> dict[str, dict]:
+    """The view's label is left out, because it could give a planted reason away."""
+    parts = ["\n".join([f"## View `{v.id}`\nTopic: {v.topic}", _summary(v), "Reasons:",
+                        *(f"- `{r['id']}`: {r['claim']}" for r in rows if r["view"] == v.id)]) for v in views]
+    out = _ask(client, "stated", "\n\n".join(parts), StatedOutput, [r["id"] for r in rows])
+    summary = {r["id"]: next(v.summary for v in views if v.id == r["view"]) for r in rows}
+    return {a.reason_id: checked_stated(a, summary[a.reason_id]) for a in out.answers}
+
+
+def checked_stated(answer: StatedAnswer, summary: str) -> dict:
+    """A "yes" needs words of the summary; every part of a quote shortened with "..." must be there."""
+    parts = [p for p in (_plain(part) for part in re.split(r"\.{3}|\u2026", answer.quote)) if p]
+    found = bool(parts) and all(p in _plain(summary) for p in parts)
+    return {"stated": answer.stated and found, "quote": answer.quote, "changed_by_code": answer.stated and not found}
+
+
+def small_items(rows: dict[str, list[dict]]) -> list[dict]:
+    """Every planted reason, plus real ones spread over the views."""
+    rng = random.Random(SEED)
+    items = [{"key": f"{pid}:{r['id']}", "poll": pid, **r} for pid, part in rows.items() for r in part]
+    by_view: dict[tuple[str, str], list[dict]] = {}
+    for item in rng.sample(items, len(items)):
+        if not item["planted"]:
+            by_view.setdefault((item["poll"], item["view"]), []).append(item)
+    picked: list[dict] = []
+    while len(picked) < SMALL_REAL and any(by_view.values()):
+        picked += [group.pop() for group in by_view.values() if group][: SMALL_REAL - len(picked)]
+    if len(picked) < SMALL_REAL:
+        raise ValueError(f"only {len(picked)} of {SMALL_REAL} real reasons to label")
+    chosen = {i["key"] for i in picked} | {i["key"] for i in items if i["planted"]}
+    return [i for i in items if i["key"] in chosen]
+
+
+def labelling_text(items: Sequence[dict], data: dict[str, tuple[PollInput, list[View]]]) -> str:
+    """What the labeller reads. Never says which items are planted."""
+    out = []
+    for i in items:
+        view = next(v for v in data[i["poll"]][1] if v.id == i["view"])
+        out.append(f"{i['key']}\n  Topic: {view.topic}\n  Summary: {view.summary}\n  Reason: {i['claim']}")
+    return "\n\n".join(out)
+
+
+def small_compare(items: Sequence[dict], labels: dict[str, bool], answers: dict[str, dict[str, dict]]) -> dict:
+    rows = [{**i, "label": labels[i["key"]], "judge": answers[i["poll"]][i["id"]]["stated"],
+             "quote": answers[i["poll"]][i["id"]]["quote"]} for i in items]
+    errors = [r for r in rows if r["planted"] and not r["label"]]
+    missed = sum(r["judge"] for r in errors)
+    agreed = sum(r["judge"] == r["label"] for r in rows)
+    go_on = missed <= SMALL_MAX_MISSED and agreed >= SMALL_MIN_AGREED
+    return {"result": "inconclusive" if len(errors) < SMALL_MIN_VALID else "go on" if go_on else "stop",
+            "agreed": agreed, "items": len(rows), "planted_errors": len(errors), "planted_missed": missed,
+            "labelled_stated": sum(r["label"] for r in rows),
+            "disagreements": [r for r in rows if r["judge"] != r["label"]]}
+
+
+def small(command: str, settings: Settings, transport: Transport | None = None) -> int:
+    def path(name: str) -> Path:
+        return SMALL_OUT / name
+
+    def load(p: Path) -> Any:
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    def save(name: str, value: Any) -> None:
+        SMALL_OUT.mkdir(parents=True, exist_ok=True)
+        path(name).write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    if command == "small-test":
+        labels = load(SMALL_LABELS) if SMALL_LABELS.exists() else {}
+        items = load(path("items.json")) if path("items.json").exists() else []
+        if not items or {i["key"] for i in items} != set(labels):
+            print("error: label exactly the drawn items first", file=sys.stderr)
+            return 2
+    llm = settings.judge.as_llm(settings.llm)
+    data = {pid: pair for pid, pair in load_views("dev", settings).items() if pid in SMALL_POLLS}
+    counted = CountedTransport(transport or make_transport(llm), path("calls.jsonl"), SMALL_MAX_CALLS)
+    client = LLMClient(llm, counted, cache_dir=path(".llm_cache"))
+    try:
+        if command == "small-items":
+            reasons = _each(lambda pid: reasons_call(client, *data[pid]), list(data), len(data))
+            planted = planted_per_poll(list(data), SMALL_PLANTED)
+            rows = {pid: with_planted(pid, reasons[pid], data[pid][1], planted[pid]) for pid in data}
+            items = small_items(rows)
+            save("reasons.json", rows)
+            save("items.json", items)
+            print(labelling_text(items, data))
+            return 0
+        rows = load(path("reasons.json"))
+        answers = _each(lambda pid: stated_call(client, data[pid][1], rows[pid]), list(data), len(data))
+    except LLMError as err:
+        print(f"stopped: {err}", file=sys.stderr)
+        return 1
+    save("answers.json", answers)
+    result = small_compare(items, labels, answers)
+    save("comparison.json", result)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
 
@@ -387,11 +548,13 @@ def print_scores(claims: dict[str, list[dict]], answers: dict) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("dev", "split-test", "test", "compare"))
+    parser.add_argument("command", choices=("dev", "split-test", "test", "compare", "small-items", "small-test"))
     parser.add_argument("--max-calls", type=int, default=None, help="stop after this many new calls")
     parser.add_argument("--workers", type=int, default=3, help="polls at the same time")
     parser.add_argument("--round", type=int, choices=sorted(LABELS), default=1, help="labelling round of the test reports")
     args = parser.parse_args(argv)
+    if args.command.startswith("small-"):
+        return small(args.command, load_config())
     labels, prefix, seed = LABELS[args.round], f"round{args.round}_" if args.round > 1 else "", SEED + args.round - 1
     if args.command in ("test", "compare") and not labels.exists():
         print(f"error: label the items first; {labels.relative_to(REPO_ROOT)} is missing", file=sys.stderr)

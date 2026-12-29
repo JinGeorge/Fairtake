@@ -6,13 +6,14 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** a pilot of roadmap item 7, the LLM judge (spec §20). **The judge did not pass, so its scores are not used.** Item 7 stays open.
+- **Just finished:** a small test of a clearer coverage question for the LLM judge (spec §21): 12 of 12 items agreed, so it is ready for a full test. **No judge score is used yet.** Roadmap item 7 stays open.
 - **In progress:** nothing.
 - **Next: roadmap item 7, score summary quality.** It starts the stage "Stronger evidence" and comes before item 6, which needs it.
   - **Why:** counts and grouping are measured, but nothing checks whether the written summaries are faithful, complete and fair to every view.
-  - **To do:** the judge, label page and comparison exist (`eval/judge.py`, `eval/label_page.py`). Give coverage a clearer question, then test faithfulness and coverage separately, each with its own pass mark, on items not used in the pilot. Fair treatment and common ground are not judged yet.
-  - **Needed from the project owner:** a decision on the judge model (`gpt-6-luna` now, the same model as the writer; `gpt-6.2-sol` costs more; Kimi timed out through NVIDIA and is untested through Ollama), who labels, and the number of LLM calls.
-  - **Done when:** judge scores are reported with their agreement with the hand labels.
+  - **To do:** run the full test. Write its rules in the spec first, make fresh reports with today's app on the 12 polls in `evalset_unseen/`, then test faithfulness and coverage (the new question) separately, each with its own pass mark. Suggested: 40 faithfulness items (12 planted; at least 34 agree) and 30 coverage items (10 planted; at least 25 agree), at most 2 planted errors missed in each, and never the same reason twice. Fair treatment and common ground are not judged yet.
+  - **Decided by the project owner (2026-12-29):** the judge stays `gpt-6-luna` (Kimi through Ollama can't be used yet), and Claude labels. So the result shows agreement between two AI models, and its scores must be reported as unconfirmed.
+  - **Needed from the project owner:** approval of the number of LLM calls (about 60 for the reports and up to 120 for the judge).
+  - **Done when:** judge scores are reported with their agreement with the hand labels. Labels by a person are still missing for this.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -66,6 +67,9 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Round 1, labelled by the project owner:** inconclusive. Only 2 of 8 planted errors counted, and 20 of 30 items agreed.
   - **Round 2, 30 new items labelled blind by Claude:** failed by one item, 24 of 30 (25 needed). Faithfulness 18 of 20, with 7 of 8 planted errors caught; coverage 6 of 10.
   - **Limits:** round 2 compares two AI models, not a model with a person. The test reports are older than name removal. 49 of 60 calls used, 5 of them timeouts.
+- **Clearer coverage question, small test (2026-12-29):** the judge now lists the reasons at least 2 people gave, then says for each whether the summary states it (`python -m eval.judge small-items` and `small-test`, spec §21). Tested on 12 items from 2 saved dev reports, labelled by Claude before the judge answered.
+  - **Result:** 12 of 12 agreed, no planted error missed, 4 calls. It passes the mark for going on to a full test.
+  - **Limits:** 12 mostly easy items, only 3 valid planted errors, weaker blinding than planned (3 planted reasons were also drawn as real items), and two AI models agreeing, not a person.
 
 ## Roadmap
 
@@ -184,7 +188,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 
 - Majority calls are not all correct, mostly when a count sits on a threshold (poll 4 fines).
 - The 12 unseen polls have been used once, so there is no unseen set left.
-- Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge did not pass its pilot (spec §20).
+- Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge did not pass its pilot (spec §20), and its new coverage question has only had a small test (spec §21).
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test). Two count-only rules were tested and rejected (spec §18).
 - App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.

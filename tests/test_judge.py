@@ -1,4 +1,4 @@
-"""Judge pilot (spec §20). No network: the judge here is a fake."""
+"""Judge pilot and small test (spec §20, §21). No network: the judge here is a fake."""
 
 import json
 
@@ -7,7 +7,8 @@ import pytest
 from eval import judge
 from eval.judge import (
     ClaimAnswer, CountedTransport, CoverageAnswer, FaithfulnessOutput, View, checked_claim, checked_coverage, compare,
-    judge_poll, planted_per_poll, sample_items, split_poll, used_items, with_planted,
+    StatedAnswer, checked_stated, judge_poll, labelling_text, planted_per_poll, reasons_call, sample_items, small_compare,
+    small_items, split_poll, stated_call, used_items, with_planted,
 )
 from eval.label_page import page_items, render
 from pipeline.config import load_config
@@ -224,3 +225,99 @@ def test_test_reports_are_not_judged_before_the_labels_exist(command, monkeypatc
     monkeypatch.setattr(judge, "LABELS", {n: judge.REPO_ROOT / "eval" / "no_such_labels.json" for n in (1, 2)})
     assert judge.main([command]) == judge.main([command, "--round", "2"]) == 2
     assert "label the items first" in capsys.readouterr().err
+
+
+# --- Coverage by reason (spec §21) ---
+
+
+@pytest.mark.parametrize("said, quote, stated, changed", [
+    (True, "Noise and cost", True, False), (True, "They worry ... cost", True, False),
+    (True, "They worry \u2026 parking", False, True), (True, "", False, True), (True, "...", False, True),
+    (False, "noise", False, False),
+])
+def test_stated_needs_words_of_the_summary(said, quote, stated, changed):
+    got = checked_stated(StatedAnswer(reason_id="c1", stated=said, quote=quote), VIEWS[1].summary)
+    assert (got["stated"], got["changed_by_code"]) == (stated, changed)
+
+
+class FakeReasons:
+    provider = "fake"
+
+    def __init__(self):
+        self.requests = []
+
+    def complete(self, **request):
+        self.requests.append(request)
+        if request["schema_name"] == "ReasonsOutput":
+            out = {"views": [
+                {"view": "v1", "reasons": [{"reason": "Some people work late.", "response_ids": ["r1", "r2"]},
+                                           {"reason": "One person.", "response_ids": ["r1", "r1"]},
+                                           {"reason": "Another view.", "response_ids": ["r1", "r4"]}]},
+                {"view": "v2", "reasons": [{"reason": "Some people dislike noise.", "response_ids": ["r4", "r5"]}]}]}
+        else:
+            ids = [line.split("`")[1] for line in request["user"].splitlines() if line.startswith("- `c")]
+            out = {"answers": [{"reason_id": i, "stated": True, "quote": "noise"} for i in ids]}
+        return Completion(json.dumps(out), 10, 5)
+
+
+def test_only_shared_reasons_are_kept_and_nothing_gives_a_planted_one_away(tmp_path):
+    fake = FakeReasons()
+    llm = client(tmp_path, fake)
+    reasons = reasons_call(llm, POLL, VIEWS)
+    assert reasons == {"v1": ["Some people work late."], "v2": ["Some people dislike noise."]}
+    rows = with_planted("p1", reasons, VIEWS, 1)
+    stated_call(llm, VIEWS, rows)
+    first, second = (r["user"] for r in fake.requests)
+    assert not any(v.summary in first for v in VIEWS)
+    assert "<b>" not in first
+    for word in ("planted", "Extend", "Keep"):
+        assert word not in fake.requests[1]["system"] + second
+
+
+def small_sample():
+    reasons = {"v1": [f"Reason a{i}." for i in range(5)], "v2": [f"Reason b{i}." for i in range(5)]}
+    rows = {pid: with_planted(pid, reasons, VIEWS, 2) for pid in ("p1", "p2")}
+    return small_items(rows)
+
+
+def test_small_sample_mix_and_labelling_text():
+    items = small_sample()
+    assert items == small_sample()
+    assert len({i["key"] for i in items}) == 12 and sum(i["planted"] for i in items) == 4
+    real = [(i["poll"], i["view"]) for i in items if not i["planted"]]
+    assert all(real.count(v) == 2 for v in set(real)) and len(set(real)) == 4
+    text = labelling_text(items, {pid: (POLL, VIEWS) for pid in ("p1", "p2")})
+    assert "planted" not in text.lower()
+    assert all(i["key"] in text for i in items)
+
+
+@pytest.mark.parametrize("missed, wrong_real, not_errors, result", [
+    (0, 0, 0, "go on"), (1, 1, 0, "go on"), (2, 0, 0, "stop"), (0, 3, 0, "stop"), (0, 0, 1, "go on"),
+    (0, 0, 2, "inconclusive"),
+])
+def test_small_test_mark(missed, wrong_real, not_errors, result):
+    items, labels, answers = small_sample(), {}, {"p1": {}, "p2": {}}
+    for i in items:
+        label = said = not i["planted"]
+        if i["planted"] and not_errors:
+            label = said = True
+            not_errors -= 1
+        elif i["planted"] and missed:
+            said, missed = True, missed - 1
+        elif not i["planted"] and wrong_real:
+            said, wrong_real = False, wrong_real - 1
+        labels[i["key"]] = label
+        answers[i["poll"]][i["id"]] = {"stated": said, "quote": ""}
+    assert small_compare(items, labels, answers)["result"] == result
+
+
+def test_small_test_is_refused_until_every_item_is_labelled(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(judge, "SMALL_OUT", tmp_path)
+    monkeypatch.setattr(judge, "SMALL_LABELS", tmp_path / "labels.json")
+    (tmp_path / "items.json").write_text(json.dumps(small_sample()))
+    fake = FakeReasons()
+    assert judge.small("small-test", load_config(), fake) == 2
+    (tmp_path / "labels.json").write_text(json.dumps({small_sample()[0]["key"]: True}))
+    assert judge.small("small-test", load_config(), fake) == 2
+    assert not fake.requests
+    assert "label exactly" in capsys.readouterr().err
