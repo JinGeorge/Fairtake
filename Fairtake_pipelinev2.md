@@ -740,7 +740,7 @@ Four LLM calls, or five when leaked wording is rewritten. `meta.mode` is `single
 - **Only names, contacts and unit numbers are removed before writing.** The removed Call 1 also redacted other identifying details, abuse and injected instructions. A name the names call misses, or a description such as "the man in the corner flat", is kept out only by Call 3's instructions and Call 4.
 - **No evidence quotes, second pass on `other`, or variant links.**
 
-**Known limit: grouping varies between runs.** The call sometimes gives each condition its own one-person view instead of one conditional group. Side totals (for, against, conditional) are not affected.
+**Known limit: grouping varies between runs.** The call sometimes gives each condition its own one-person view instead of one conditional group. Three or more of these are now combined in code (§19); two, or a split into larger groups, are left as they are. Side totals (for, against, conditional) are not affected.
 
 ---
 
@@ -778,3 +778,23 @@ A **call** is a stance- or group-level majority result (4.7). A rule warns on a 
 | Rule B | 10 of 12 | 2 | 51 of 105 (49%) | fails 2 |
 
 Many correct results sit within one vote of a threshold, so closeness alone doesn't tell a wrong call from a right one. Both rules missed two wrong calls (chess night run 3, pool hours run 3). The rules stay in `eval/check_doubt.py` as the record of the test.
+
+---
+
+## 19. Combining one-person conditional views
+
+Written on 2026-12-29, before the check below was run. The grouping call sometimes gives each condition its own one-person view (§16). In the saved single-call reports this happened, with 3 or more such views on one sub-issue, in 1 of 24 runs of poll 2, 2 of 18 second-writer reports and 0 of 36 unseen-poll reports. That is too rare for repeated runs to show whether a fix works, and a new grouping prompt would lose the evidence behind the present one, so the fix is a rule in code.
+
+**Rule** (`combine_single_conditions` in `pipeline/grouping.py`, after the names call and before Count is final). When a `stance` sub-issue has at least `MIN_GROUP` (default 3) `conditional` views held by one person each, they become one view, "Support with conditions" ("Support with other conditions" if a larger conditional view stays beside it).
+- Its definition names each condition, using the views' labels. Call 3 sees it, and it is the text shown if the written summary can't be used. A label that fails the leakage check is left out.
+- Views held by two or more people stay separate, as do one-person views of any other group type, and two one-person conditional views: two people are too few for a written summary, so combining them would only hide what each asked for.
+- Group totals can't change. The stance-level call can, since a combined view is larger.
+- The grouping request is unchanged, and the strong baseline doesn't use the rule.
+
+**Check and pass mark**
+1. Replaying every saved grouping of the unseen, second-writer and dev runs (§18) with no LLM call: only the 3 reports named above change; group totals and majority calls stay the same; minority recall doesn't drop.
+2. The 3 reports are written again three times each (at most 36 LLM calls): no leakage, and every condition is mentioned in all 9, checked by reading.
+
+**Outcome (2026-12-29): both pass; the rule is in the app.**
+1. 74 saved groupings replayed, 3 changed, with the same group totals and majority calls and minority recall still 1.00. Label accuracy rose in all three (0.85 to 0.93, 0.93 to 1.00, 0.88 to 1.00).
+2. 27 LLM calls, no leakage, no replaced text, and every condition mentioned in all 9. Detail can still be lost: one text named the detailed budget a respondent asked for but not the duration they also wanted. Some texts join the conditions with "and", which can read as if everyone wanted all of them.

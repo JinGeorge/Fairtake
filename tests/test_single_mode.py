@@ -212,3 +212,94 @@ def test_the_group_definitions_say_safeguards_stay_for():
     assert "good practice in how it is run" in text
     assert "before it goes ahead" in text
     assert "Any condition attached to support" not in text
+
+
+# ---------------------------------------------------------------------------
+# One-person conditional views (spec §19)
+# ---------------------------------------------------------------------------
+
+CONDITIONS = ["Cap the cost", "Phase it in", "Get quotes first", "Help with hardship", "Add an end date", "Report costs"]
+
+
+def split_conditions(*sizes, labels=CONDITIONS):
+    """Poll 2's six conditional answers, spread over views of these sizes."""
+    def change(answer):
+        themes = answer["sub_issues"][0]["themes"]
+        whole = next(t for t in themes if t["group"] == "conditional")
+        ids, at = whole["response_ids"], themes.index(whole)
+        assert sum(sizes) == len(ids) == 6
+        parts, start = [], 0
+        for i, size in enumerate(sizes):
+            parts.append({**whole, "id": f"cond_{i}", "label": labels[i], "response_ids": ids[start:start + size]})
+            start += size
+        themes[at:at + 1] = parts
+    return change
+
+
+def conditional_views(sizes, **kw):
+    model = SingleModel("poll2_dues_increase", change=split_conditions(*sizes, **kw))
+    report = run("poll2_dues_increase", model)[0].report
+    return report, [t for t in report.sub_issues[0].themes if t.group == "conditional"], model
+
+
+def test_one_person_conditions_become_one_view():
+    whole = run("poll2_dues_increase")[0].report
+    report, views, model = conditional_views([1] * 6)
+    assert [(v.label, v.count) for v in views] == [("Support with conditions", 6)]
+    assert "explained their conditional" in views[0].summary
+    write = next(c for c in model.calls if c["schema_name"] == "WriteWire")["user"]
+    assert all(label in write for label in CONDITIONS)
+    a, b = report.sub_issues[0], whole.sub_issues[0]
+    assert (a.group_result, a.stance_result) == (b.group_result, b.stance_result)
+    assert report.n_respondents == whole.n_respondents and score_report(report, CFG)["stance_accuracy"] == 1.0
+
+
+@pytest.mark.parametrize("sizes, expected", [
+    ([6], [6]),
+    ([2, 2, 2], [2, 2, 2]),
+    ([3, 2, 1], [3, 2, 1]),
+    ([4, 1, 1], [4, 1, 1]),  # only two people alone: too few for a summary
+    ([3, 1, 1, 1], [3, 3]),  # the larger view stays separate
+])
+def test_other_splits(sizes, expected):
+    _, views, _ = conditional_views(sizes)
+    assert sorted((v.count for v in views), reverse=True) == expected
+    if sizes == [3, 1, 1, 1]:
+        assert {v.label for v in views} == {CONDITIONS[0], "Support with other conditions"}
+
+
+def test_every_condition_is_named_when_the_summary_cannot_be_used():
+    model = SingleModel("poll2_dues_increase", change=split_conditions(*[1] * 6), leak_always=True)
+    model._WriteWire = lambda kw: {"summaries": [], "common_ground": []}
+    report = run("poll2_dues_increase", model)[0].report
+    view = next(t for t in report.sub_issues[0].themes if t.group == "conditional")
+    assert all(label in view.summary for label in CONDITIONS)
+
+
+def test_a_condition_label_that_quotes_is_left_out():
+    text = load_poll("poll2_dues_increase", CFG).responses[0].text
+    labels = [" ".join(text.split()[:8]), *CONDITIONS[1:]]
+    _, views, model = conditional_views([1] * 6, labels=labels)
+    write = next(c for c in model.calls if c["schema_name"] == "WriteWire")["user"]
+    assert f"condition: {'; '.join(CONDITIONS[1:])}." in write
+
+
+def test_one_person_views_that_are_not_conditional_stay_separate():
+    def change(answer):
+        split_conditions(*[1] * 6)(answer)
+        for t in answer["sub_issues"][0]["themes"]:
+            if t["id"].startswith("cond_"):
+                t["group"] = "alternative"
+    report = run("poll2_dues_increase", SingleModel("poll2_dues_increase", change=change))[0].report
+    assert sum(t.count == 1 for t in report.sub_issues[0].themes) == 6
+
+
+def test_a_response_listed_twice_stays_where_the_repair_put_it():
+    def change(answer):
+        split_conditions(*[1] * 6)(answer)
+        themes = answer["sub_issues"][0]["themes"]
+        repeated = next(t for t in themes if t["id"] == "cond_0")["response_ids"][0]
+        themes.append({**themes[0], "id": "later", "group": "against", "response_ids": [repeated]})
+    report = run("poll2_dues_increase", SingleModel("poll2_dues_increase", change=change))[0].report
+    assert report.sub_issues[0].group_result.conditional == 6
+    assert any("duplicate id" in note for note in report.meta.notes)

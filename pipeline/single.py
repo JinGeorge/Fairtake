@@ -1,7 +1,8 @@
 """The analysis the app runs (spec §16): group with one call, write, review.
 
 1. ``pipeline.grouping``: one LLM call groups the responses, exactly as in the
-   unseen-poll test; code counts and makes the majority calls.
+   unseen-poll test; code counts and makes the majority calls. Conditional views
+   held by one person each are combined when there are several (spec §19).
 2. ``pipeline.find_names``: one call lists the people named in the responses;
    code removes them from what Call 3 sees and blocks them in the report.
 3. Call 3 writes the summaries and the common ground, with one regeneration if
@@ -23,7 +24,9 @@ from typing import Any
 from pipeline import call3_write, call4_privacy, find_names
 from pipeline.config import Settings
 from pipeline.finalize import LeakChecker, find_leaks, finalize, too_few_report, user_visible_strings
-from pipeline.grouping import count_groups, group_and_count, response_texts, without_names_in_ids
+from pipeline.grouping import (
+    combine_single_conditions, count_groups, group_and_count, response_texts, without_names_in_ids,
+)
 from pipeline.llm import LLMClient, Usage
 from pipeline.prepare import prepare
 from pipeline.seeds import base_seed_for
@@ -53,13 +56,19 @@ def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
     usage = Usage()
     g = group_and_count(poll, prepared, settings, client, usage, seed)
     trace: dict[str, Any] = {"group": g.output.model_dump(mode="json")}
-    names = None
+    all_texts = response_texts(prepared)
+    names, checker = None, None
     if g.count.status == "ok":  # below the size gate nothing is written, so there is nothing to protect
         names = find_names.run(client, usage, prepared=prepared, seed=seed + NAMES_SEED_OFFSET)
         if names:
             g = count_groups(prepared, without_names_in_ids(g.output, names.in_id), settings)
+        checker = LeakChecker(all_texts, poll.question, prepared.roster_names, p.leak_ngram, names)
+        notes = g.placement.notes  # combining views starts from the repaired answer, but the repairs are still noted
+        combined = combine_single_conditions(g, p.min_group, checker.leaks)
+        if combined.sub_issues != g.output.sub_issues:
+            g = count_groups(prepared, combined, settings)
+            g.placement.notes = notes
     meta.notes = list(g.placement.notes)
-    all_texts = response_texts(prepared)
     final_args = dict(
         poll_id=poll.poll_id, question=poll.question, count=g.count, sub_issues=g.placement.sub_issues,
         codebook=g.codebook, response_texts=all_texts, roster_names=prepared.roster_names,
@@ -77,7 +86,7 @@ def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
         write_args = dict(question=poll.question, sub_issues=sub_issues, codebook=codebook,
                           count=g.count, texts=texts, seed=seed + WRITE_SEED_OFFSET)
         written = call3_write.run(client, usage, **write_args)
-        leaks = find_leaks(written, LeakChecker(all_texts, poll.question, prepared.roster_names, p.leak_ngram, names))
+        leaks = find_leaks(written, checker)
         if leaks:
             trace["write_first"] = written.model_dump(mode="json")
             written = call3_write.run(client, usage, offending=[names.clean(s) for s in leaks], **write_args)

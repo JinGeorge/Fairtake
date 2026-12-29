@@ -6,13 +6,13 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** roadmap item 4, warning on doubtful results. Both rules tested failed the pass mark, so the app is unchanged (spec §18).
-- **In progress:** stage "Better reports" on `dev`. Item 5 is its last step; the PR comes after it.
-- **Next: roadmap item 5, steadier grouping of conditional views.**
-  - **Why:** the single call sometimes gives each condition its own one-person view, so a report can list six one-person views instead of one conditional group. Side totals are right when this happens.
-  - **To do:** first count how often it happens in the saved single-call reports (no LLM calls). Then try a fix, in code or in the grouping prompt, and compare it with the current version on the dev polls only. A test pins the prompt text, and the baseline shares the prompt.
-  - **Needed from the project owner:** approval of the plan, the pass mark and the number of LLM calls, before measuring.
-  - **Done when:** repeated runs on the dev polls stop producing sets of one-person conditional views, with minority recall still 1.00.
+- **Just finished:** roadmap item 5, one-person conditional views are combined (spec §19). This completes the stage "Better reports": **open the PR from `dev` to main** (merge commit, keep `dev`).
+- **In progress:** nothing.
+- **Next: roadmap item 7, score summary quality.** It starts the stage "Stronger evidence" and comes before item 6, which needs it.
+  - **Why:** counts and grouping are measured, but nothing checks whether the written summaries are faithful, complete and fair to every view.
+  - **To do:** build the LLM judge (spec §8.4, `eval/judge.py`) for faithfulness, coverage and fair treatment, and compare it with hand labels. The `judge` settings are already in `config.yaml`, but still name the pipeline's own model.
+  - **Needed from the project owner:** a judge model from a different family, with an API key in `.env`; about 100 hand labels; approval of the plan and the number of LLM calls.
+  - **Done when:** judge scores are reported with their agreement with the hand labels.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -58,10 +58,14 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Rule A** (the responses in `other` could change the result): caught 2 of 12 wrong calls, on 1 poll; 4% false warnings. Fails.
   - **Rule B** (A, or any one response could): caught 10 of 12, on 2 polls; 49% false warnings. Fails.
   - 8 of the 12 wrong calls are the same poll 4 fines question. Many correct results also sit within one vote of a threshold, so being close doesn't show a result is wrong.
+- **One-person conditional views combined (2026-12-29):** when the grouping call gives 3 or more conditional supporters a view each, code combines them into "Support with conditions", and its text covers each condition (`combine_single_conditions`, spec §19). No prompt changed, and the number of calls is the same. The problem is rare (3 of 78 saved reports checked), so it was tested on the saved cases, not by rerunning polls.
+  - **Replay of 74 saved groupings** (no LLM calls): only the 3 affected reports changed; majority calls and side totals the same, minority recall 1.00.
+  - **Those 3 reports written 3 times each** (27 calls): no leakage, every condition mentioned in all 9. One text dropped a detail (how long the levy would last).
+  - **Not changed:** two one-person conditional views stay separate, and so do larger splits, such as the street party's 5, 4, 3 and 2.
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 4 are done; nothing else below is started. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 5 are done; nothing else below is started. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -72,8 +76,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
 ### 2. Better reports
 
 4. ~~**Warn on doubtful results.**~~ Tested 2026-12-29 and not added, see above.
-5. **Steadier grouping of conditional views.** The single call sometimes gives each condition its own one-person view.
-   - *Done when:* repeated runs on the dev polls stop producing sets of one-person conditional views, with minority recall still 1.00.
+5. ~~**Steadier grouping of conditional views.**~~ Done 2026-12-29, see above.
 
 ### 3. Stronger evidence
 
@@ -81,7 +84,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
    - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
-8. **A fresh locked test set.** Every existing poll has been used. Items 5 and 6 change prompts or rules, so they need new unseen polls, with labels checked by a person.
+8. **A fresh locked test set.** Every existing poll has been used. Item 5 changed a rule and item 6 will change prompts or rules, so they need new unseen polls, with labels checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
