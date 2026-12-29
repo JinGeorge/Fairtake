@@ -6,14 +6,14 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** a small test of a clearer coverage question for the LLM judge (spec §21): 12 of 12 items agreed, so it is ready for a full test. **No judge score is used yet.** Roadmap item 7 stays open.
+- **Just finished:** the full test of the LLM judge (roadmap item 7, spec §22). **Both measures passed, so its scores may be used, reported as unconfirmed.** Item 7 stays open for one thing: labels by a person.
 - **In progress:** nothing.
-- **Next: roadmap item 7, score summary quality.** It starts the stage "Stronger evidence" and comes before item 6, which needs it.
-  - **Why:** counts and grouping are measured, but nothing checks whether the written summaries are faithful, complete and fair to every view.
-  - **To do:** run the full test. Write its rules in the spec first, make fresh reports with today's app on the 12 polls in `evalset_unseen/`, then test faithfulness and coverage (the new question) separately, each with its own pass mark. Suggested: 40 faithfulness items (12 planted; at least 34 agree) and 30 coverage items (10 planted; at least 25 agree), at most 2 planted errors missed in each, and never the same reason twice. Fair treatment and common ground are not judged yet.
-  - **Decided by the project owner (2026-12-29):** the judge stays `gpt-6-luna` (Kimi through Ollama can't be used yet), and Claude labels. So the result shows agreement between two AI models, and its scores must be reported as unconfirmed.
-  - **Needed from the project owner:** approval of the number of LLM calls (about 60 for the reports and up to 120 for the judge).
-  - **Done when:** judge scores are reported with their agreement with the hand labels. Labels by a person are still missing for this.
+- **Next: roadmap item 6, more useful common ground.**
+  - **Why:** some common-ground points are generic or only restate the result, and nothing checks them yet.
+  - **To do:** write a standard for a useful point, turn it into a judge question, and test that question as in spec §21 and §22 (rules first, planted errors, labels before the judge answers). Then score today's reports against it, and only then change the writing prompt.
+  - **Needed from the project owner:** agreement on what makes a point useful, and the number of LLM calls. The judge is `gpt-6-luna` and Claude labels (decided 2026-12-29).
+  - **Done when:** there is a written standard, and reports are scored against it.
+- **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -70,10 +70,15 @@ To start the next step, open a new chat in this folder and type **start next ste
 - **Clearer coverage question, small test (2026-12-29):** the judge now lists the reasons at least 2 people gave, then says for each whether the summary states it (`python -m eval.judge small-items` and `small-test`, spec §21). Tested on 12 items from 2 saved dev reports, labelled by Claude before the judge answered.
   - **Result:** 12 of 12 agreed, no planted error missed, 4 calls. It passes the mark for going on to a full test.
   - **Limits:** 12 mostly easy items, only 3 valid planted errors, weaker blinding than planned (3 planted reasons were also drawn as real items), and two AI models agreeing, not a person.
+- **Full test of the LLM judge (2026-12-29):** today's app analysed the 12 polls of `evalset_unseen/` once, and the judge was compared with 70 items labelled by Claude beforehand (`python -m eval.judge_full`, spec §22). 95 of 180 LLM calls used.
+  - **Agreement:** faithfulness 38 of 40 (34 needed), 1 of 9 planted errors missed; coverage 27 of 30 (25 needed), 0 of 10 missed.
+  - **Scores of today's summaries (unconfirmed):** 248 of 255 claims are supported by the responses; 32 of 41 reasons given by at least 2 people are stated. Smaller views are not covered worse than the largest ones (18 of 20 against 14 of 21).
+  - **Limits:** two AI models agreeing, not a person; the judge also writes the summaries; and no real claim was labelled wrong, so catching subtle mistakes is untested.
+  - **Seen in the same reports:** 2 majority calls were wrong and unwarned, both on the holiday-let fee (u09), as in one run of the unseen test.
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 5 are done; nothing else below is started. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 5 are done, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -92,6 +97,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
    - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
+   - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.
 8. **A fresh locked test set.** Every existing poll has been used. Item 5 changed a rule and item 6 will change prompts or rules, so they need new unseen polls, with labels checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
@@ -188,7 +194,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 
 - Majority calls are not all correct, mostly when a count sits on a threshold (poll 4 fines).
 - The 12 unseen polls have been used once, so there is no unseen set left.
-- Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge did not pass its pilot (spec §20), and its new coverage question has only had a small test (spec §21).
+- Summary quality is scored only by an LLM judge that no person has checked (spec §22). Reasons given by one person, common ground and `must_mention` are not scored.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test). Two count-only rules were tested and rejected (spec §18).
 - App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.

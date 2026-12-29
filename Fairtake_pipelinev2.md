@@ -509,7 +509,7 @@ Pipeline stance IDs are invented by Call 1, so they must be mapped to key views 
 
 ### 8.4 LLM judge (`eval/judge.py`)
 
-*A small pilot comes first; its rules are in §20.*
+*Tested in §20 to §22. Its scores may be used only as unconfirmed ones (§22).*
 
 Used only where code cannot decide: `must_mention` items about reasons and concerns, and faithfulness of summaries. `must_mention` items about counts or majority calls are checked from the JSON by code.
 - Prefer a **different model family** from the pipeline's (open decision, §12).
@@ -592,7 +592,8 @@ Fairtakev1/
     keys.py                   # key + overlay adapter; scorer only
     match.py
     score.py
-    judge.py                  # LLM judge pilot (20); prompts in judge_prompts/
+    judge.py                  # LLM judge pilot (20) and small test (21); prompts in judge_prompts/
+    judge_full.py             # LLM judge full test (22)
     label_page.py             # local page for the hand labels (20)
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
@@ -875,3 +876,41 @@ It only asks whether the new question is clear enough for a full test. It can't 
 - **Weaker blinding than planned:** 3 of the 4 planted reasons were also drawn as real items for the view they came from, so a labeller could guess which copy was planted. A full test must not draw the same reason twice.
 - One reason was labelled missing from its own view's summary: poll 5, cameras to identify people dumping rubbish. The judge agreed.
 - **Next:** separate full tests of coverage and faithfulness on new reports. No judge score is used until one passes.
+
+---
+
+## 22. Judge: full test
+
+Written on 2026-12-29, before the test reports existed. It decides, for each measure separately, whether the judge's scores may be used.
+
+- **Judge:** `gpt-6-luna`, which also writes the summaries. The project owner chose to keep it, since Kimi through Ollama can't be used yet. Prompts and code rules are frozen: split and faithfulness as in §20, reasons and stated as in §21.
+- **Reports:** new ones, made once by today's app analysis (`single`) on the 12 polls of `evalset_unseen/`. Nothing is tuned on them. The judge has not been used on these polls.
+- **Labeller:** Claude (Opus 5.6), chosen by the project owner. It also wrote the prompts. It isn't shown which items are planted, and all its labels are saved before the judge answers. A pass shows agreement between two AI models, not with a person, so scores are reported as **unconfirmed**.
+- **Items:** planted errors are taken from another view of the same sub-issue, spread over the polls. No text is drawn twice within a measure, so a planted copy can't be told from its original. Real items are spread over the views.
+
+| | Items | Planted | Pass mark |
+|---|---|---|---|
+| Faithfulness (claims of the summaries) | 40 | 12 | at least 34 agree and at most 2 planted errors missed; inconclusive if fewer than 9 errors remain |
+| Coverage (reasons given by at least 2 people) | 30 | 10 | at least 25 agree and at most 2 planted errors missed; inconclusive if fewer than 8 errors remain |
+
+A planted item that the labeller finds supported or stated is not an error. Cohen's kappa is reported but decides nothing.
+
+- **If a measure passes,** its score over the 12 reports is reported, without the planted items and with its agreement beside it. If coverage passes, the largest view of each sub-issue is also compared with the smaller ones, as a first look at fair treatment.
+- **If it doesn't,** its scores are not used, and code doesn't print them.
+- **Limits:** at most 180 LLM calls: about 60 for the reports and at most 120 for the judge. The test runs once and is reported whatever the result.
+
+**Outcome (2026-12-29): both measures pass.** 95 of 180 calls used: 48 for the reports, 47 for the judge.
+
+| | Agreed | Kappa | Planted errors missed | Judge's score over the 12 reports (unconfirmed) |
+|---|---|---|---|---|
+| Faithfulness | 38 of 40 | 0.86 | 1 of 9 | 248 of 255 claims supported |
+| Coverage | 27 of 30 | 0.80 | 0 of 10 | 32 of 41 shared reasons stated |
+
+- **Fair treatment, first look:** summaries of the largest views state 14 of 21 shared reasons, the smaller views 18 of 20. Smaller views are not covered worse here. The numbers are small.
+- **What the disagreements show:** all 5 were among the 10 items the labeller had marked as close calls beforehand. In all 3 coverage ones the judge was the stricter, so its coverage score may be a little low.
+- **Limits:**
+  - Only 9 planted faithfulness claims counted, the fewest allowed: the labeller found the other 3 supported.
+  - The labeller found all 28 real claims supported, so the test shows that the judge catches claims from another view, not that it catches the subtler mistakes a writer makes.
+  - Two AI models agree here; no person labelled anything, and the judge also wrote the summaries.
+  - The polls are synthetic, and some unsupported claims come from the split call, not the summary (poll u06: "home practice spaces are costly").
+- **Decision:** the judge may be used for both measures, always reported as unconfirmed and with this agreement beside it.
