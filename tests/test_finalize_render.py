@@ -119,7 +119,8 @@ def test_leak_checker():
 
 def test_find_leaks_lists_offending_strings():
     checker = LeakChecker(camera_texts().values(), QUESTION, [], 5)
-    assert find_leaks(WRITTEN, checker) == [WRITTEN.summaries["main"]["oppose"]]
+    [leak] = find_leaks(WRITTEN, checker)
+    assert (leak.stance, leak.text) == ("oppose", WRITTEN.summaries["main"]["oppose"])
 
 
 # ---------------------------------------------------------------------------

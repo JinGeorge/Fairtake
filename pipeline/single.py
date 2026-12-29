@@ -5,8 +5,8 @@
    held by one person each are combined when there are several (spec §19).
 2. ``pipeline.find_names``: one call lists the people named in the responses;
    code removes them from what Call 3 sees and blocks them in the report.
-3. Call 3 writes the summaries and the common ground, with one regeneration if
-   anything leaks.
+3. Call 3 writes the summaries and the common ground. Texts that repeat a
+   respondent's wording are reworded once, on their own (spec §25).
 4. Call 4 reviews the finished text for identifying details.
 
 Four calls, or five when leaked wording has to be rewritten. Each response is
@@ -78,7 +78,7 @@ def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
     if g.count.status != "ok":
         report = finalize(written=None, **final_args)
     else:
-        # Call 3: write, without the names, with one regeneration if anything leaks
+        # Call 3: write, without the names, then reword what leaks
         texts, sub_issues, codebook, n_removed = find_names.clean_for_writing(
             names, prepared.scrubbed, g.placement.sub_issues, g.codebook)
         if n_removed:
@@ -86,10 +86,11 @@ def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
         write_args = dict(question=poll.question, sub_issues=sub_issues, codebook=codebook,
                           count=g.count, texts=texts, seed=seed + WRITE_SEED_OFFSET, min_group=p.min_group)
         written = call3_write.run(client, usage, **write_args)
-        leaks = find_leaks(written, checker)
+        leaks = find_leaks(written, checker, names.clean)
         if leaks:
             trace["write_first"] = written.model_dump(mode="json")
-            written = call3_write.run(client, usage, offending=[names.clean(s) for s in leaks], **write_args)
+            written = call3_write.rewrite(client, usage, question=poll.question, written=written, leaks=leaks,
+                                          seed=seed + WRITE_SEED_OFFSET)
         trace["write"] = written.model_dump(mode="json")
         report = finalize(written=written, **final_args)
 

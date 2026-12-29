@@ -56,7 +56,7 @@ class SingleModel:
         user = kw["user"]
         summaries, sub = [], None
         texts = [text for _, text in RESPONSE.findall(user)]
-        leak = self.leak_always or (self.leak_once and "Rewrite them" not in user)
+        leak = self.leak_always or self.leak_once
         for line in user.splitlines():
             m = WRITE_SUB.match(line)
             if m:
@@ -70,6 +70,12 @@ class SingleModel:
                     text = "They said: " + " ".join(max(texts, key=len).split()[:8])
                 summaries.append({"sub_issue": sub, "stance": stance, "summary": text})
         return {"summaries": summaries, "common_ground": []}
+
+    # Rewrite of leaking texts: same words again if ``leak_always``
+    def _RewriteWire(self, kw):
+        parts = re.findall(r"## Text `(t\d+)`\n(.*)", kw["user"])
+        return {"texts": [{"id": i, "text": text if self.leak_always else "Members explained their view in varied ways."}
+                          for i, text in parts]}
 
     # Call 4
     def _PrivacyOutput(self, kw):

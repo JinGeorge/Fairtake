@@ -6,13 +6,13 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** roadmap item 6 (spec §23 and §24). A new writing prompt finds more common ground: 10 of 15 dev reports now have a useful point, up from 4. The number of calls per analysis is the same unless wording has to be rewritten.
+- **Just finished:** roadmap item 6b (spec §25). When a summary repeats a respondent's wording, only that text is now reworded, with the repeated words named. No dev report loses a summary to the leak check any more (0 of 45, was 4 of 15).
 - **In progress:** nothing.
-- **Next: fewer summaries lost to the leak check (roadmap item 6b).**
-  - **Why:** with the new prompt, 4 of 15 dev reports had one summary replaced by its plain definition, because it still repeated a respondent's wording after the rewrite (1 of 15 before). Nothing leaked, but that view's reasons are missing. It should be fixed before item 8, which tests a version only once.
-  - **To do:** look at what was repeated in the saved reports (`results/common-ground-2/a2`, dev polls only). Then make the rewrite work better, for example by showing the model the exact repeated words or rewriting only the failing summary. Keep the leak check as strict as it is.
-  - **Needed from the project owner:** approval of the plan and the number of LLM calls.
-  - **Done when:** at most 1 of 15 dev reports has a replaced summary, nothing leaks, and the results of spec §24 are no worse.
+- **Next: roadmap item 8, a fresh locked test set.**
+  - **Why:** every existing poll has been used. Combined conditional views (§19), the new writing prompt (§24) and the targeted rewrite (§25) have only dev results.
+  - **To do:** first write the rules: how many polls, what they test, what is scored (grouping and majority calls, leakage, summaries and common ground) and what counts as worse. Then write the polls and keys, lock them, and run today's version once. `evalset_unseen/` and `evalset_unseen2/` show how the earlier sets were made. Change no prompt or rule until the run is reported.
+  - **Needed from the project owner:** who writes the responses, a person to check the labels, and the number of LLM calls.
+  - **Done when:** the changed version is run once on the new set and reported, whatever the result.
 - **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
@@ -84,10 +84,13 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **A first wording failed** because its summaries left out more reasons.
   - **Side effect:** more summaries are replaced by a definition after the leak check, 4 instead of 1 in 15 reports. See "Now and next".
   - **Limits:** a dev result, tuned on the same polls and scored by an unconfirmed judge. Item 8 has to confirm it.
+- **Only leaking texts are reworded (2026-12-29):** the rewrite call used to redo the whole answer without being told which words were the problem. It now gets only the failing texts and the repeated words, and no responses (`pipeline/prompts/rewrite.md`, `python -m eval.check_rewrite`, spec §25). The leak check is unchanged.
+  - **Result on 45 dev reports:** 16 needed a rewrite, all 16 passed, and no summary was replaced (4 of 15 before). The judge found the meaning kept: 80 of 80 claims supported, 18 of 19 shared reasons stated (17 before). 74 of 110 LLM calls used.
+  - **Limits:** a dev result; the rewrites repeat a few phrases from 4 polls; about a third of the reports need the fifth call; and one rewrite narrowed "carers" to "care workers".
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done except for 6b, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -103,8 +106,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
 ### 3. Stronger evidence
 
 6. ~~**More useful common ground.**~~ Done 2026-12-29, see above.
-   - **6b. Fewer summaries lost to the leak check.** A side effect of item 6.
-     - *Done when:* at most 1 of 15 dev reports has a summary replaced by its definition, and nothing leaks.
+   - ~~**6b. Fewer summaries lost to the leak check.**~~ Done 2026-12-29, see above.
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
    - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.

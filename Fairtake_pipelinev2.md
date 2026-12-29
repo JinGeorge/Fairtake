@@ -317,7 +317,7 @@ Prompt requirements:
 
 1. **Common-ground check:** keep a point only if all its IDs are valid for that sub-issue, there are at least `MIN_GROUP` of them, and they span at least two different non-null groups; if the sub-issue's groups are all `null` (choice question), at least two different stances. Drop it otherwise.
 2. **Leakage check:** normalise text (lowercase, strip punctuation, collapse whitespace). Reject a string if it shares any n-gram of length ≥ `LEAK_NGRAM` (**configurable**, default 5) with any raw or scrubbed response, **ignoring n-grams that also appear in the question**, or if it contains any roster name, `[NAME]`, `[UNIT]` or `[removed]`. **Changed in v2.2:** the check covers every LLM-written string that can reach the report: summaries, common-ground points, stance labels, stance definitions and sub-issue descriptions.
-   - A failing summary or common-ground point: regenerate Call 3 once with the offending strings named. If the summary still fails, replace it with the stance definition; if the point still fails, drop it.
+   - A failing summary or common-ground point: reword it once, on its own, with the repeated words named and no responses shown (**changed in §25**; before, Call 3 was made again in full). If the summary still fails, replace it with the stance definition; if the point still fails, drop it.
    - A failing label, definition or description: replace it with a code-built fallback from the group type ("Supports the proposal", "Opposes the proposal", "Supports with conditions", "Proposes a different approach", or "A distinct view" for `null`).
    - Every replacement is recorded in `meta.leak_replacements`.
 3. **Small-group rule:** stances with fewer than `MIN_GROUP` members (**configurable**, default 3) keep their count, but their summary is replaced by the codebook definition (which has passed the leakage check above). This lowers re-identification risk in small groups.
@@ -1011,3 +1011,42 @@ The summary check compares two reports per poll with two of today's, or one each
   - Tuned and scored on the same 5 polls, with 15 reports, by a judge that is also the writer.
   - The judge is uneven on points that join several concerns: nearly the same point about clear costs on poll 2 was useful in a1 and not shared in a2.
   - Some points still cite people who don't quite say it, so the number shown beside a point on the report page can be too high.
+
+---
+
+## 25. Rewriting only what leaked
+
+Written on 2026-12-29, before any call. When a text repeats a respondent's wording, the writing call was asked for its whole answer again. A replay of 30 saved dev reports (wordings a1 and a2 of §24) shows why that fails: 7 needed a rewrite and 6 of those still leaked. In 4 the model kept the same phrase, because it was told which text failed but not which words. In 2 it copied something new, because it rewrote everything with all the responses in front of it.
+
+**The change:** a rewrite call gets only the failing texts, each with the exact words it repeats, and no responses. Code puts the new texts in place; every other text and all response ids stay as they were. Names are removed from the texts first. The leak check is unchanged, and a text that still fails is replaced or dropped as before (§4.9). An analysis still takes 4 calls, or 5 with a rewrite.
+
+**Measured on** the 5 dev polls: the 15 saved reports of a2 and 30 new ones, with the saved groupings and names and without the privacy review. The judge of §22 compares the rewritten summaries (views with at least 3 members) with the texts they replace, against one list of reasons per poll.
+
+**Pass mark**, all needed:
+
+| | Now | Needed |
+|---|---|---|
+| Reports with a replaced summary | 4 of 15 | at most 3 of 45 |
+| Leaked wording or names in the reports | none | none |
+| Texts that didn't fail the check | can change | identical |
+| Supported claims, and shared reasons stated, in the rewritten summaries | not measured | each at most 2 fewer than before the rewrite |
+
+If it fails, the rewrite prompt may be changed once, and the result is reported either way. **Limits:** at most 110 LLM calls; a dev result, on polls already used for tuning.
+
+**Outcome (2026-12-29): pass, with the first prompt.** 74 of 110 calls used: 30 for writing, 16 for rewriting and 28 for judging.
+
+| | Before | Now |
+|---|---|---|
+| Reports with a replaced summary | 4 of 15 | 0 of 45 |
+| Common-ground points dropped for a leak | 0 of 15 | 0 of 45 |
+| Supported claims in the rewritten summaries | 79 of 79 | 80 of 80 |
+| Shared reasons stated in them | 17 of 19 | 18 of 19 |
+
+- 16 of 45 reports needed a rewrite, and every rewrite passed the leak check. All 16 were summaries; only the failing text changed (checked by test).
+- The results of §24 still hold: the texts that don't leak are the same as before.
+- **About a third of the dev reports need the fifth call,** more than with the old writing prompt (3 of the 51 reports scored in §23, of which 15 are dev reports). The extra call is short, since it carries no responses.
+- **Limits:**
+  - The 16 rewrites come from only 4 polls and repeat a few phrases: 7 of them concern the same sentence about carers on poll 4. That is less evidence than 16 separate cases.
+  - No common-ground point needed a rewrite, so that path is covered by tests only.
+  - The judge misses small shifts: in one report "carers" became "care workers", which is narrower, and it was marked as supported.
+  - A dev result by an unconfirmed judge, on polls already used for tuning.
