@@ -1,18 +1,18 @@
 # Fairtake status
 
-Last updated: 2026-12-28. Update this file at the end of every build step, in the same commit.
+Last updated: 2026-12-29. Update this file at the end of every build step, in the same commit.
 
 ## Now and next
 
-To start the next step, open a new chat in this folder and type **start next step**.
+To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** member links by email and group link (app spec §2.1).
+- **Just finished:** roadmap item 5, one-person conditional views are combined (spec §19). This completes the stage "Better reports": **open the PR from `dev` to main** (merge commit, keep `dev`).
 - **In progress:** nothing.
-- **Next: roadmap item 4, warn on doubtful results.**
-  - **Why:** the app's analysis gives no warning when a result is doubtful; 3 of its 69 majority calls in the unseen test were wrong and unwarned.
-  - **To do:** try a code-only check first, such as flagging a result that a few responses in `other` could change. Measure it on the saved results, counting false warnings as well as caught errors. It needs no new LLM calls.
-  - **Needed from the project owner:** approval of the plan, including what counts as good enough, before measuring.
-  - **Done when:** the check is measured on saved results, and kept only if it catches wrong calls without flagging most correct ones.
+- **Next: roadmap item 7, score summary quality.** It starts the stage "Stronger evidence" and comes before item 6, which needs it.
+  - **Why:** counts and grouping are measured, but nothing checks whether the written summaries are faithful, complete and fair to every view.
+  - **To do:** build the LLM judge (spec §8.4, `eval/judge.py`) for faithfulness, coverage and fair treatment, and compare it with hand labels. The `judge` settings are already in `config.yaml`, but still name the pipeline's own model.
+  - **Needed from the project owner:** a judge model from a different family, with an API key in `.env`; about 100 hand labels; approval of the plan and the number of LLM calls.
+  - **Done when:** judge scores are reported with their agreement with the hand labels.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -54,9 +54,18 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Live check** (once, through Resend, to the account's own address): the email from "Email everyone" and the one from the group link both arrived with the same link; it took one answer, and a second use was refused. A 200-address list also passed, with fake sending.
   - Not tested: real sending to several people, or the group link opened on a phone. Both need a domain and hosting.
 
+- **Warning on doubtful results: tested, not added (2026-12-29):** two rules that use counts only were measured on 74 saved single-call reports, with no LLM calls (`python -m eval.check_doubt`, spec §18). Pass mark, set before the run: catch at least half of the wrong calls, on at least 2 polls, and warn on at most 25% of the correct ones.
+  - **Rule A** (the responses in `other` could change the result): caught 2 of 12 wrong calls, on 1 poll; 4% false warnings. Fails.
+  - **Rule B** (A, or any one response could): caught 10 of 12, on 2 polls; 49% false warnings. Fails.
+  - 8 of the 12 wrong calls are the same poll 4 fines question. Many correct results also sit within one vote of a threshold, so being close doesn't show a result is wrong.
+- **One-person conditional views combined (2026-12-29):** when the grouping call gives 3 or more conditional supporters a view each, code combines them into "Support with conditions", and its text covers each condition (`combine_single_conditions`, spec §19). No prompt changed, and the number of calls is the same. The problem is rare (3 of 78 saved reports checked), so it was tested on the saved cases, not by rerunning polls.
+  - **Replay of 74 saved groupings** (no LLM calls): only the 3 affected reports changed; majority calls and side totals the same, minority recall 1.00.
+  - **Those 3 reports written 3 times each** (27 calls): no leakage, every condition mentioned in all 9. One text dropped a detail (how long the levy would last).
+  - **Not changed:** two one-person conditional views stay separate, and so do larger splits, such as the street party's 5, 4, 3 and 2.
+
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 3 are done; nothing else below is started. Each item gets its own plan and PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 5 are done; nothing else below is started. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -66,19 +75,16 @@ The original build order is complete: the evaluation set, the pipeline and the w
 
 ### 2. Better reports
 
-4. **Warn on doubtful results.** The single call has no warning; 3 of its 69 majority calls in the unseen test were wrong and unwarned.
-   - Try a code-only check first, such as flagging a result that a few responses in `other` could change. Measure false warnings too: a flag on every close poll is useless.
-   - *Done when:* the check is measured on saved results, and kept only if it catches wrong calls without flagging most correct ones.
-5. **Steadier grouping of conditional views.** The single call sometimes gives each condition its own one-person view.
-   - *Done when:* repeated runs on the dev polls stop producing sets of one-person conditional views, with minority recall still 1.00.
-6. **More useful common ground.** Some points are generic or only restate the result.
-   - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
+4. ~~**Warn on doubtful results.**~~ Tested 2026-12-29 and not added, see above.
+5. ~~**Steadier grouping of conditional views.**~~ Done 2026-12-29, see above.
 
 ### 3. Stronger evidence
 
+6. **More useful common ground.** Some points are generic or only restate the result.
+   - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
-8. **A fresh locked test set.** Every existing poll has been used. Items 4 to 6 change prompts or rules, so they need new unseen polls, with labels checked by a person.
+8. **A fresh locked test set.** Every existing poll has been used. Item 5 changed a rule and item 6 will change prompts or rules, so they need new unseen polls, with labels checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
@@ -176,7 +182,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality (faithfulness, fairness, `must_mention`) is not scored; the LLM judge is not built.
 - `prices` in `config.yaml` is empty, so there are no cost figures.
-- **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test).
+- **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test). Two count-only rules were tested and rejected (spec §18).
 - App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.
 - **A name the names call misses** is kept out of the report only by the writing instructions and the privacy review, as are descriptions that point to someone without a name.
 - **Link stuffing is not prevented:** an organiser can fill in links with known answers and work out views from the counts (app spec §12).

@@ -29,6 +29,7 @@ from schema.report import (
     RESERVED_STANCES,
     BaselineExclusion,
     BaselineSubIssue,
+    BaselineTheme,
     Meta,
     PollInput,
     Stance,
@@ -216,3 +217,38 @@ def count_groups(prepared: PreparedPoll, out: StrongBaselineOutput, settings: Se
         settings=settings.pipeline,
     )
     return Grouped(out, placement, codebook, count)
+
+
+def combine_single_conditions(g: Grouped, min_group: int, leaks: Callable[[str], bool]) -> StrongBaselineOutput:
+    """The grouping answer with one-person conditional views combined into one view (spec §19).
+
+    Only where a sub-issue has at least ``min_group`` of them, so the combined view
+    always gets a written summary. Its definition names each condition, for the
+    writing call and in case that summary can't be used; a label that ``leaks`` is left out.
+    """
+    subs = []
+    for sub, count in zip(g.output.sub_issues, g.count.sub_issues):
+        conditional = [(t, count.stance_members[tid]) for t, tid in zip(sub.themes, g.placement.theme_ids[count.id])
+                       if t.group == "conditional" and sub.question_type != "choice"]
+        single = [t for t, members in conditional if len(members) == 1]
+        if len(single) < max(2, min_group):
+            subs.append(sub)
+            continue
+        ids = [rid for t, members in conditional if len(members) == 1 for rid in members]
+        has_larger = any(len(members) > 1 for _, members in conditional)
+        named = "; ".join(dict.fromkeys(t.label for t in single if not leaks(t.label)))
+        combined = BaselineTheme(
+            id="other_conditions" if has_larger else "conditional",
+            label="Support with other conditions" if has_larger else "Support with conditions",
+            group="conditional",
+            definition="Supports the proposal only with a condition" + (f": {named}." if named else "."),
+            summary="",  # Call 3 writes it
+            response_ids=ids,
+        )
+        alone = {id(t) for t in single}
+        # A response the model listed twice stays where the repair in ``place`` put it.
+        others = [t.model_copy(update={"response_ids": [rid for rid in t.response_ids if rid not in ids]})
+                  for t in sub.themes if id(t) not in alone]
+        themes = [*others, combined]
+        subs.append(sub.model_copy(update={"themes": themes}))
+    return g.output.model_copy(update={"sub_issues": subs})

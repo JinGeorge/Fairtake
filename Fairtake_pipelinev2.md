@@ -593,6 +593,7 @@ Fairtakev1/
     judge.py
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
+    check_doubt.py            # rejected rules for warning on doubtful results (18)
     second_writer.py          # imports, locks and decides on the second unseen set (8.7)
   results/
   tests/                      # unit tests for all deterministic code
@@ -735,11 +736,11 @@ The v2 → v2.1 change list is in `FAIRTAKE_PIPELINE.md` §12.
 Four LLM calls, or five when leaked wording is rewritten. `meta.mode` is `single`; older reports have `full` or null, and baselines null.
 
 **What it does not have, compared with the removed pipeline**
-- **No warning on doubtful results.** In the unseen test 3 of 69 calls were wrong with no warning (the full pipeline: 1 of 69). The report pages say each response was read once and the sorting wasn't double-checked.
+- **No warning on doubtful results.** Two rules that use counts only were tested and rejected (§18). In the unseen test 3 of 69 calls were wrong with no warning (the full pipeline: 1 of 69). The report pages say each response was read once and the sorting wasn't double-checked.
 - **Only names, contacts and unit numbers are removed before writing.** The removed Call 1 also redacted other identifying details, abuse and injected instructions. A name the names call misses, or a description such as "the man in the corner flat", is kept out only by Call 3's instructions and Call 4.
 - **No evidence quotes, second pass on `other`, or variant links.**
 
-**Known limit: grouping varies between runs.** The call sometimes gives each condition its own one-person view instead of one conditional group. Side totals (for, against, conditional) are not affected.
+**Known limit: grouping varies between runs.** The call sometimes gives each condition its own one-person view instead of one conditional group. Three or more of these are now combined in code (§19); two, or a split into larger groups, are left as they are. Side totals (for, against, conditional) are not affected.
 
 ---
 
@@ -749,3 +750,51 @@ Four LLM calls, or five when leaked wording is rewritten. `meta.mode` is `single
 - **Settings removed** from `config.yaml`: `pipeline.mode`, `coding_batch`, `other_recode_min`, `sens_max_contested`, `group_mismatch_min`, `double_coding`, `validation_retry`, `other_second_pass`, and the model slots `call1_design`, `call1b_other`, `call2a_code` and `call2b_code`. A config file that still has one is rejected.
 - **Old reports still display.** The report schema keeps every field, and `tests/app/test_two_pass_reports.py` checks five stored two-pass reports against what the pages showed before the removal.
 - **No change to what the app produces.** Replaying 105 cached runs (18 of the app's analysis, 87 of the strong and double calls) gave the same reports before and after, apart from latency.
+
+---
+
+## 18. Warning on doubtful results
+
+Written on 2026-12-29, before either rule was run on any saved result. The rules were chosen knowing which calls had been wrong in earlier tests, so passing is encouraging, not proof; a fresh test set is the real check.
+
+A **call** is a stance- or group-level majority result (4.7). A rule warns on a call when a small change to the labels gives a different `kind` or a different leader. It uses counts only and makes no LLM call.
+
+- **Rule A, unplaced responses.** Each `other` response may stay in `other` or move to any view already in the sub-issue (at group level: to `for` or `against`). Warn if any combination changes the call.
+- **Rule B, one vote.** Warn if rule A does, or if any single response can change the call by moving between views, moving into or out of `other` / `not_addressed`, or being left out of `n_respondents`. At group level the same applies to `for`, `against` and neither.
+
+**Test** (`python -m eval.check_doubt`, saved results only): the single call's reports from the unseen polls (36), the second-writer polls (18), the dev results run (15) and the single-mode check (5), all rescored with the current scorer. The names check run is left out, since its grouping answers were replayed. Choice questions have no group-level call. A call is wrong if it is not acceptable (8.3); calls where the key allows more than one result don't count as false warnings (8.6).
+
+**Pass mark**, both needed:
+1. The rule warns on at least half of all wrong calls, on at least 2 different polls.
+2. It warns on at most 25% of the acceptable calls in the unseen and second-writer sets together.
+
+**Decision:** use A if it passes; otherwise B if it passes; otherwise neither. Neither rule nor the pass mark is adjusted after the run.
+
+**Outcome (2026-12-29): neither rule is used.** The app is unchanged.
+
+| | Wrong calls caught | Polls | False warnings | Result |
+|---|---|---|---|---|
+| Rule A | 2 of 12 | 1 | 4 of 105 (4%) | fails 1 |
+| Rule B | 10 of 12 | 2 | 51 of 105 (49%) | fails 2 |
+
+Many correct results sit within one vote of a threshold, so closeness alone doesn't tell a wrong call from a right one. Both rules missed two wrong calls (chess night run 3, pool hours run 3). The rules stay in `eval/check_doubt.py` as the record of the test.
+
+---
+
+## 19. Combining one-person conditional views
+
+Written on 2026-12-29, before the check below was run. The grouping call sometimes gives each condition its own one-person view (§16). In the saved single-call reports this happened, with 3 or more such views on one sub-issue, in 1 of 24 runs of poll 2, 2 of 18 second-writer reports and 0 of 36 unseen-poll reports. That is too rare for repeated runs to show whether a fix works, and a new grouping prompt would lose the evidence behind the present one, so the fix is a rule in code.
+
+**Rule** (`combine_single_conditions` in `pipeline/grouping.py`, after the names call and before Count is final). When a `stance` sub-issue has at least `MIN_GROUP` (default 3) `conditional` views held by one person each, they become one view, "Support with conditions" ("Support with other conditions" if a larger conditional view stays beside it).
+- Its definition names each condition, using the views' labels. Call 3 sees it, and it is the text shown if the written summary can't be used. A label that fails the leakage check is left out.
+- Views held by two or more people stay separate, as do one-person views of any other group type, and two one-person conditional views: two people are too few for a written summary, so combining them would only hide what each asked for.
+- Group totals can't change. The stance-level call can, since a combined view is larger.
+- The grouping request is unchanged, and the strong baseline doesn't use the rule.
+
+**Check and pass mark**
+1. Replaying every saved grouping of the unseen, second-writer and dev runs (§18) with no LLM call: only the 3 reports named above change; group totals and majority calls stay the same; minority recall doesn't drop.
+2. The 3 reports are written again three times each (at most 36 LLM calls): no leakage, and every condition is mentioned in all 9, checked by reading.
+
+**Outcome (2026-12-29): both pass; the rule is in the app.**
+1. 74 saved groupings replayed, 3 changed, with the same group totals and majority calls and minority recall still 1.00. Label accuracy rose in all three (0.85 to 0.93, 0.93 to 1.00, 0.88 to 1.00).
+2. 27 LLM calls, no leakage, no replaced text, and every condition mentioned in all 9. Detail can still be lost: one text named the detailed budget a respondent asked for but not the duration they also wanted. Some texts join the conditions with "and", which can read as if everyone wanted all of them.
