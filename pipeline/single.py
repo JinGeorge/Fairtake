@@ -84,7 +84,7 @@ def run_analysis(poll: PollInput, settings: Settings, client: LLMClient,
         if n_removed:
             meta.redactions = {"names": n_removed}
         write_args = dict(question=poll.question, sub_issues=sub_issues, codebook=codebook,
-                          count=g.count, texts=texts, seed=seed + WRITE_SEED_OFFSET)
+                          count=g.count, texts=texts, seed=seed + WRITE_SEED_OFFSET, min_group=p.min_group)
         written = call3_write.run(client, usage, **write_args)
         leaks = find_leaks(written, checker)
         if leaks:

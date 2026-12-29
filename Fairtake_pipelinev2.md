@@ -311,6 +311,7 @@ Prompt requirements:
 - No dismissive or minimising language for small groups ("a few complained", "only").
 - Do not restate or change counts.
 - A common-ground point is a concern or preference shared by respondents holding **different stances**. List the supporting IDs. Return an empty list if there is none.
+- **Changed in §24:** the prompt also says how to look for common ground, uses the standard of §23 (shared, specific, new), and states `min_group`, which code enforces below. Each summary covers every reason that at least two members give.
 
 ### 4.9 Finalize (code)
 
@@ -965,3 +966,48 @@ Only if the test passes. The writing call runs twice more on the 5 dev polls and
   - On the 24 real points the judge and the labeller agreed on 19, and the labeller found 22 of them useful. How well the judge spots a useless real point is hardly tested.
   - "Shared" is the weakest part (33 of 40 agreed): the judge is strict with points that combine several concerns.
   - Only 20 points were scored, several of them near-repeats from the same poll. Two AI models agree here; no person labelled anything.
+
+---
+
+## 24. Finding the common ground that reports miss
+
+Written on 2026-12-29, before any call. §23 showed that 35 of 51 of today's reports have no common ground. A replay of the saved answers shows why: the writing call returned nothing in 30 of them, and of the 13 points code dropped, 12 cited two people where `min_group` asks for three. The prompt never states that rule.
+
+- **The three-person rule stays:** a point resting on two people could help identify them.
+- **Version A:** the writing prompt says how to look for common ground, uses the standard of §23, and states the minimum from `config.yaml`. No extra call. At most 3 wordings are tried.
+- **Version B, only if A fails:** common ground gets its own call. At most 2 wordings.
+
+**Measured on** the 5 dev polls only, 3 new reports each, with the saved groupings and names and without the privacy review, by the judge of §23. Nothing is written or scored for `evalset_unseen/`. Of the 12 two-person drops, 11 were seen there, as counts only.
+
+**Pass mark**, all needed. The first wording that passes the first three goes on to the summary check.
+
+| | Today | Needed |
+|---|---|---|
+| Reports with a useful point | 4 of 15 | at least 8 of 15 |
+| Polls with a useful point | 2 of 5 | at least 3 of 5 |
+| Useful share of the points | 6 of 10 | at least 60% |
+| Leaked wording or names in the reports | none | none |
+| Summary claims supported, shared reasons stated (§22 judge) | measured beside it | each at most 5 percentage points lower |
+
+The summary check compares two reports per poll with two of today's, or one each if fewer calls are left. If nothing passes, the pipeline stays as it is.
+
+**Limits:** at most 160 LLM calls. The prompts are tuned on the same 5 polls they are scored on, so a pass is a dev result; the new polls of roadmap item 8 have to confirm it.
+
+**Outcome (2026-12-29): the second wording of version A passes and is now the app's writing prompt.** Version B was not needed, so an analysis takes no extra call by design. 151 of 160 calls used.
+
+| | Today | Wording a1 | Wording a2 |
+|---|---|---|---|
+| Reports with a useful point | 4 of 15 | 11 of 15 | 10 of 15 |
+| Polls with a useful point | 2 of 5 | 5 of 5 | 5 of 5 |
+| Useful points | 6 of 10 | 13 of 14 | 13 of 18 |
+| Summary claims supported | 219 of 229 | 198 of 206 | 179 of 188 |
+| Shared reasons stated in the summaries | 59 of 68 | 53 of 68 (-8.8 points, fails) | 57 of 68 (-2.9 points) |
+| Summaries replaced by the definition after a leak | 1 | 2 | 4 |
+
+- **a1 failed the summary check:** the longer common-ground part cost the summaries some reasons. a2 adds that summaries are written first and cover every reason given by at least two members.
+- **Correction during the test:** the first check of a1 held the two sides to different lists of reasons (-9.4 points, also a fail). From then on each poll has one list. The number of calls needed for two reports per poll was also lowered from 40 to 30 before a2's summaries were judged, since today's answers were already saved.
+- **Side effect, not in the pass mark:** with a2, 5 of 15 reports repeated a respondent's wording and needed the rewrite call, and in 4 of them one summary still failed and was replaced by its definition (1 of 15 today). Nothing leaked, but those views lose their reasons, and 3 of the 4 are the leading supporting view of polls 3 and 5. This should be fixed before the version is tested on new polls.
+- **Limits:**
+  - Tuned and scored on the same 5 polls, with 15 reports, by a judge that is also the writer.
+  - The judge is uneven on points that join several concerns: nearly the same point about clear costs on poll 2 was useful in a1 and not shared in a2.
+  - Some points still cite people who don't quite say it, so the number shown beside a point on the report page can be too high.

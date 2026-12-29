@@ -45,9 +45,9 @@ def _user(question: str, sub_issues: Sequence[SubIssue], codebook: Mapping[str, 
 
 def run(client: LLMClient, usage: Usage, *, question: str, sub_issues: Sequence[SubIssue],
         codebook: Mapping[str, Sequence[Stance]], count: CountResult, texts: Mapping[str, str],
-        seed: int, offending: Sequence[str] = ()) -> WriteOutput:
+        seed: int, min_group: int, offending: Sequence[str] = ()) -> WriteOutput:
     user = _user(question, sub_issues, codebook, count, texts)
     if offending:
         user += REWRITE_NOTE.format(strings="\n".join(f"- {s}" for s in offending))
-    wire = client.call_json(CALL, load_prompt(CALL), user, WriteWire, usage, seed=seed)
+    wire = client.call_json(CALL, load_prompt(CALL, min_group=min_group), user, WriteWire, usage, seed=seed)
     return wire.to_internal()

@@ -6,13 +6,13 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** the first part of roadmap item 6 (spec §23): a written standard for useful common ground, a judge for it that passed its test, and scores of today's reports. **The points that appear are mostly useful, but 35 of 51 reports have none.**
+- **Just finished:** roadmap item 6 (spec §23 and §24). A new writing prompt finds more common ground: 10 of 15 dev reports now have a useful point, up from 4. The number of calls per analysis is the same unless wording has to be rewritten.
 - **In progress:** nothing.
-- **Next: the second part of item 6, find common ground that reports miss.**
-  - **Why:** the writing call returned no point in 30 of 51 reports, and code dropped 13 of the 33 points it wrote. Some of the empty reports are misses: older reports held useful points on the same polls.
-  - **To do:** first find out why code drops points (too few ids, one side only, or leaked wording). Then put the standard of §23 into the writing prompt, or give common ground its own call. Tune on the 5 dev polls only, and compare with the scores in §23.
-  - **Needed from the project owner:** approval of the plan, the number of LLM calls, and whether one more call per analysis is acceptable.
-  - **Done when:** on the dev polls, more reports have a useful point than today's 4 of 15, the share of useful points is no lower than 6 of 10, and summaries, counts and leakage are no worse. A check on new polls belongs to item 8.
+- **Next: fewer summaries lost to the leak check (roadmap item 6b).**
+  - **Why:** with the new prompt, 4 of 15 dev reports had one summary replaced by its plain definition, because it still repeated a respondent's wording after the rewrite (1 of 15 before). Nothing leaked, but that view's reasons are missing. It should be fixed before item 8, which tests a version only once.
+  - **To do:** look at what was repeated in the saved reports (`results/common-ground-2/a2`, dev polls only). Then make the rewrite work better, for example by showing the model the exact repeated words or rewriting only the failing summary. Keep the leak check as strict as it is.
+  - **Needed from the project owner:** approval of the plan and the number of LLM calls.
+  - **Done when:** at most 1 of 15 dev reports has a replaced summary, nothing leaks, and the results of spec §24 are no worse.
 - **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
@@ -79,10 +79,15 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Judge:** passed, 35 of 40 agreed (34 needed), 0 of 16 planted errors missed.
   - **Today's points (unconfirmed):** 6 of 10 useful on the dev polls, 10 of 10 on the 12 polls of `evalset_unseen/`. But only 12 of 51 reports have a useful point, and 35 have none.
   - **Limits:** the planted errors were easy to recognise, only 20 points were scored, and two AI models agree, not a person.
+- **More common ground found (2026-12-29):** the writing prompt now says how to look for shared concerns and states the three-person rule that code enforces (`python -m eval.find_common_ground`, spec §24). Measured on the 5 dev polls, 3 reports each; 151 of 160 LLM calls used.
+  - **Result:** reports with a useful point 10 of 15 (4 before), on all 5 polls (2 before); 13 of 18 points useful. Summaries are about as good: 179 of 188 claims supported, 57 of 68 shared reasons stated (59 before).
+  - **A first wording failed** because its summaries left out more reasons.
+  - **Side effect:** more summaries are replaced by a definition after the leak check, 4 instead of 1 in 15 reports. See "Now and next".
+  - **Limits:** a dev result, tuned on the same polls and scored by an unconfirmed judge. Item 8 has to confirm it.
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 5 are done, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done except for 6b, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -97,9 +102,9 @@ The original build order is complete: the evaluation set, the pipeline and the w
 
 ### 3. Stronger evidence
 
-6. **More useful common ground.** Some points are generic or only restate the result.
-   - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
-   - *So far:* both done 2026-12-29, see above. The scores show that most reports have no point at all, so a second part follows: finding the ones that are missed.
+6. ~~**More useful common ground.**~~ Done 2026-12-29, see above.
+   - **6b. Fewer summaries lost to the leak check.** A side effect of item 6.
+     - *Done when:* at most 1 of 15 dev reports has a summary replaced by its definition, and nothing leaks.
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
    - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.
