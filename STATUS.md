@@ -6,16 +6,14 @@ Last updated: 2026-12-29. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** roadmap item 6b (spec §25). When a summary repeats a respondent's wording, only that text is now reworded, with the repeated words named. No dev report loses a summary to the leak check any more (0 of 45, was 4 of 15).
-- **In progress: roadmap item 8** (spec §26). The fresh set (`evalset_unseen3/`, 6 polls, 244 answers) is written, labelled and locked. Nothing has run on it yet.
-  - Written by Gemini; one answer in poll 1 was replaced by the writer before import, because a planned shared concern was one answer short. Labelled by a separate Claude session without the intended views, since the project owner chose not to label. **No person checked the labels.**
-  - Writer and labeller agree on 243 of 244 answers, and on 61 of the 62 marked hard, so the set is again clearer than intended. Every question has one acceptable majority result.
-  - **Next:** once the locked set is committed, `python -m eval.fresh_test run`, then `score`: once, at most 220 LLM calls. Report the result whatever it is.
-  - Until then, change no prompt, rule or threshold in the pipeline.
-- **About item 8, a fresh locked test set:**
-  - **Why:** every existing poll has been used. Combined conditional views (§19), the new writing prompt (§24) and the targeted rewrite (§25) have only dev results.
-  - **Decided 2026-12-29:** the writer is Gemini, a separate Claude session labels, and the limit is 220 LLM calls.
-  - **Done when:** the changed version is run once on the new set and reported, whatever the result.
+- **Just finished:** roadmap item 8 (spec §26). Today's version ran once on a fresh locked set, and **failed on one of eight checks**: the majority call was wrong on 2 of 6 polls (at most 1 allowed).
+- **Next: decide with the project owner how to deal with majority calls near a cut-off.**
+  - **Why:** in both polls the report names the right leading side, but 1 or 2 misplaced answers put its lead one level too low ("plurality" instead of "narrow majority", "narrow majority" instead of "majority"), in all 3 reports and without a warning.
+  - **Already ruled out:** warnings based on counts (spec §18, too many false alarms). The full pipeline makes more calls and was not shown to help enough (spec §8.7).
+  - **Options:** lead with the exact counts and soften the level words, so one answer changes less of what readers see; improve the grouping prompt; or accept it and state the limit in the report.
+  - **Needed from the project owner:** which option. A changed prompt or rule needs another unseen set to be confirmed.
+  - **Done when:** the choice is made, built if needed, and its effect on saved reports is measured.
+- **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
 - **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
@@ -90,10 +88,15 @@ To start the next step, open a new chat in this folder and type **start next ste
 - **Only leaking texts are reworded (2026-12-29):** the rewrite call used to redo the whole answer without being told which words were the problem. It now gets only the failing texts and the repeated words, and no responses (`pipeline/prompts/rewrite.md`, `python -m eval.check_rewrite`, spec §25). The leak check is unchanged.
   - **Result on 45 dev reports:** 16 needed a rewrite, all 16 passed, and no summary was replaced (4 of 15 before). The judge found the meaning kept: 80 of 80 claims supported, 18 of 19 shared reasons stated (17 before). 74 of 110 LLM calls used.
   - **Limits:** a dev result; the rewrites repeat a few phrases from 4 polls; about a third of the reports need the fifth call; and one rewrite narrowed "carers" to "care workers".
+- **Fresh locked test set, one run (2026-12-29):** 6 new polls, 244 answers (`evalset_unseen3/`, `python -m eval.fresh_test`, spec §26), written by Gemini and labelled by a separate Claude session without the intended views. 203 of 220 LLM calls used.
+  - **Result: failed**, on majority calls only: 14 of 21 right, and wrong in all 3 reports on w4 (guest fee) and w6. The leading side was right each time.
+  - **Passed:** no leaks, minority recall 1.00, no replaced summaries, 2 of 3 planted shared concerns found, and summaries within 5 points of the old writing prompt.
+  - **Common ground gained little here:** 9 of 18 reports with a useful point, 8 with the old prompt. The dev gain (4 to 10 of 15) did not repeat.
+  - **Limits:** the project owner chose not to label, so no person checked the labels. Writer and labeller agree on 243 of 244 answers, so the set is clearer than intended.
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, item 7 except for labels by a person, and item 8, whose run failed on one check. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -113,7 +116,7 @@ The original build order is complete: the evaluation set, the pipeline and the w
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
    - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.
-8. **A fresh locked test set.** Every existing poll has been used. Item 5 changed a rule and item 6 will change prompts or rules, so they need new unseen polls, with labels checked by a person.
+8. ~~**A fresh locked test set.**~~ Run once on 2026-12-29 and failed on majority calls, see above. Its labels were not checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.

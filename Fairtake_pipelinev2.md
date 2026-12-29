@@ -1091,3 +1091,28 @@ Written on 2026-12-29, before any of these polls existed. The combined condition
 A planted concern is found if a useful point cites at least 3 of its marked answers and at least half of the point's cited answers are marked. Points on w5 are reported, since none was planned, but decide nothing.
 
 The summary check uses runs 1 and 2, or only run 1 if fewer calls are left. **Limits:** at most 220 LLM calls. The run happens once and is reported whatever the result; if it fails, the fix is decided with the project owner. Six polls can show a large problem, not a small one. All responses are synthetic, and the judge is unconfirmed.
+
+### Result (2026-12-29): failed
+
+Run once on the locked set as committed in `14152b5`. 203 of 220 LLM calls: 113 for the 36 reports, 90 for scoring.
+
+| | Needed | Result | |
+|---|---|---|---|
+| Polls with a wrong majority call in at least 2 of 3 reports | at most 1 of 6 | **2 (w4, w6)** | **fails** |
+| Leaks | none | 0 | passes |
+| Minority recall | at least 0.95 | 1.00 | passes |
+| Reports with a useful common-ground point | more than the old prompt | 9 of 18, old 8 | passes, narrowly |
+| Planted shared concerns found | at least 2 of 3 | 2 of 3 | passes |
+| Supported claims | at most 5 points below the old prompt | 236 of 245, old 246 of 249 (-2.5) | passes |
+| Shared reasons stated | at most 5 points below the old prompt | 29 of 33, old 28 of 33 | passes |
+| Replaced summaries | at most 2 of 18 | 0 | passes |
+
+- **Majority calls:** 14 of 21 were right (7 questions, 3 reports each). In the 6 failures on w4 and w6 the report names the right leading side but puts its lead one level too low, because 1 or 2 answers landed in another view. No report warned about it.
+  - w4, guest fee: 20 or 21 of 43 instead of 22, so "plurality" instead of "narrow majority" (over half), in all 3 reports.
+  - w6: 20 of 35 instead of 22, so "narrow majority" instead of "majority" (60%), in all 3 reports.
+  - w5, 1 of 3 reports: one hospice answer became "undecided", which turned "no clear majority" into a plurality for the food bank.
+  - Both prompts use the same groupings, so this says nothing against the changes in §24 and §25. It is the known weakness of the single grouping call (§18).
+- **Common ground:** little better than the old prompt here: 12 of 16 points useful, old 9 of 12. On w1 the new prompt cited almost only marked answers in all 3 reports, but asked for a plan covering repairs, replacement and costs together. The judge found that no single answer supports all of that. The old prompt named the concern more simply and got 2 useful points. Neither prompt invented common ground on w5.
+- **Limits:** no person checked the labels or the judge; 6 synthetic polls; both failing questions sit 1 or 2 answers from a cut-off, by the plan's own counts.
+
+The set stays locked and is now used: later versions can be compared on it, but it can't confirm them. The fix is decided with the project owner.

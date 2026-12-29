@@ -48,7 +48,7 @@ To begin a step, use the `start-next-step` skill (`.claude/skills/start-next-ste
 
 ### Fresh test set (`evalset_unseen3/`, never modify once `LOCK.json` exists)
 - 6 polls for one run of the version after roadmap items 5 and 6 (pipeline spec §26), written by one model and labelled by another; no person checked the labels. The same access rules apply: the pipeline sees only `polls/`; everything else is scorer only.
-- No prompt, rule or threshold changes until that run is reported.
+- The run is done and reported (it failed on majority calls). The set is used: never tune on it, and it can't confirm a later version.
 
 ## Conventions
 - Python for the pipeline and evals; virtualenv in `.venv` (Python 3.14).
