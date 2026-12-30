@@ -133,3 +133,25 @@ def test_labels_come_first_and_a_failed_measure_shows_no_scores(tmp_path, monkey
     assert "scores_unconfirmed" not in json.dumps(got)
     for r in fake.requests:
         assert not any(word in r["system"] + r["user"] for word in ("planted", "gpt", "p0"))
+
+
+def test_agree_compares_new_labels_with_the_first_ones_and_the_judge(tmp_path, monkeypatch, capsys):
+    items = [{"key": f"p:{m[0]}{i}", "poll": "p", "id": f"{m[0]}{i}", "measure": m} for m in RULES for i in range(4)]
+    first = {i["key"]: True for i in items}
+    new = {**first, "p:f1": False, "p:c2": False}
+    judge = {**first, "p:f1": False}
+    (tmp_path / "items.json").write_text(json.dumps(items))
+    for measure, field in (("faithfulness", "supported"), ("coverage", "stated")):
+        (tmp_path / f"{measure}_answers.json").write_text(json.dumps(
+            {"p": {i["id"]: {field: judge[i["key"]]} for i in items if i["measure"] == measure}}))
+    for name, labels in (("first.json", first), ("new.json", new), ("short.json", {"p:f1": True})):
+        (tmp_path / name).write_text(json.dumps(labels))
+    monkeypatch.setattr(judge_full, "OUT", tmp_path)
+    monkeypatch.setattr(judge_full, "LABELS", tmp_path / "first.json")
+
+    assert judge_full.main(["agree", "--labels", str(tmp_path / "new.json")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["with the first labels"]["faithfulness"]["agreed"] == "3 of 4"
+    assert out["with the first labels"]["coverage"]["differ"] == {"p:c2": False}
+    assert out["with the judge"]["faithfulness"] == {"agreed": "4 of 4", "kappa": 1.0, "differ": {}}
+    assert judge_full.main(["agree", "--labels", str(tmp_path / "short.json")]) == 2

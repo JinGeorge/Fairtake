@@ -82,7 +82,9 @@ POLL_METRICS = [
     ("flag_rate", "flag rate"),
     ("leakage_total", "leakage"),
     ("llm_calls", "LLM calls"),
+    ("cost_usd", "cost (USD)"),
 ]
+DECIMALS = {"cost_usd": 5}  # one analysis costs a fraction of a cent; every other metric shows 3
 
 
 def run_seed(poll_id: str, run_index: int) -> int:
@@ -96,12 +98,12 @@ def _value(score: dict[str, Any], key: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def _mean_sd(values: Sequence[float]) -> str:
+def _mean_sd(values: Sequence[float], digits: int = 3) -> str:
     if not values:
         return "-"
     if len(values) == 1:
-        return f"{values[0]:.3f}"
-    return f"{mean(values):.3f} ± {stdev(values):.3f}"
+        return f"{values[0]:.{digits}f}"
+    return f"{mean(values):.{digits}f} ± {stdev(values):.{digits}f}"
 
 
 def summarise(scores: Sequence[dict[str, Any]], systems: Sequence[str]) -> str:
@@ -112,7 +114,7 @@ def summarise(scores: Sequence[dict[str, Any]], systems: Sequence[str]) -> str:
         for system in systems:
             values = [v for s in scores if s["system"] == system and s.get("scored")
                       for v in [_value(s, key)] if v is not None]
-            cells.append(_mean_sd(values))
+            cells.append(_mean_sd(values, DECIMALS.get(key, 3)))
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
     lines.append("")
     for system in systems:
@@ -125,7 +127,8 @@ def summarise(scores: Sequence[dict[str, Any]], systems: Sequence[str]) -> str:
     for poll_id in sorted({s["poll_id"] for s in scores}):
         for system in systems:
             rows = [s for s in scores if s["system"] == system and s["poll_id"] == poll_id and s.get("scored")]
-            cells = [_mean_sd([v for s in rows for v in [_value(s, key)] if v is not None]) for key, _ in POLL_METRICS]
+            cells = [_mean_sd([v for s in rows for v in [_value(s, key)] if v is not None],
+                              DECIMALS.get(key, 3)) for key, _ in POLL_METRICS]
             lines.append(f"| {poll_id} | {system} | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 

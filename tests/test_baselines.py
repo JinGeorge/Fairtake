@@ -298,3 +298,11 @@ def test_strong_prompt_counts_a_no_with_a_suggestion_as_against():
     client = client_for([poll_id])
     single_call.run(load_poll(poll_id, CFG), SETTINGS, client, base_seed=1)
     assert "suggests what to do instead is `against`" in client.transport.calls[0]["system"]
+
+
+def test_summary_shows_a_cost_of_a_fraction_of_a_cent():
+    rows = [{"system": "single", "poll_id": "p", "scored": True, "leakage": {"total": 0}, "cost_usd": c}
+            for c in (0.0021, 0.0023)]
+    lines = summarise(rows, ["single"]).splitlines()
+    assert "| cost (USD) | 0.00220 ± 0.00014 |" in lines
+    assert next(x for x in lines if x.startswith("| p | single")).endswith("| 0.00220 ± 0.00014 |")

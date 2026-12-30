@@ -6,15 +6,14 @@ Last updated: 2026-12-30. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** results now lead with exact counts, and the majority level is a label on the details page (spec §27). It makes a wrong level less visible; it doesn't make the grouping more accurate.
-- **Next: roadmap item 10, cost per poll.**
-  - **Why:** there are no cost figures, because `prices` in `config.yaml` is empty.
-  - **What to do:** fill in the current price of `gpt-6-luna` from the provider's price page, with the date, and show the cost per poll in the eval results.
-  - **Needed from the project owner:** nothing, unless a new paid run is wanted.
-  - **Done when:** eval results show a cost per poll.
+- **Just finished:** cost per poll (item 10, spec §28), and a second blind AI labelling of the 70 judge items (item 7, spec §22).
+- **Next: a PR from `dev` to `main`** for the "Better reports" and "Stronger evidence" stages.
+  - **Needed from the project owner:** approval, and whether the PR waits for the labels by a person below.
+  - **Done when:** the PR is merged and `dev` is up to date with `main`.
+- **After that: roadmap item 9, the pilot.** It needs a group that agrees to take part, hosting, and a verified email domain.
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
 - **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
-- **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
+- **Still open in item 7: labels by a person.** Two Claude labellings exist; neither counts as a person's. Someone reads `results/judge-full/labelling.txt` (not tracked) without looking at the existing labels, and writes `{item key: true or false}` to a JSON file. `python -m eval.judge_full agree --labels <file>` then reports the agreement.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -97,10 +96,13 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Measured on 92 saved single-call reports (105 results):** the old headline was wrong in 14, the new one in 1, where it calls a 19 to 17 lead level. No leaks.
   - **A first version was wrong in 3,** because it named a largest view in close splits. The fix was made after seeing those cases, so 1 is not an independent result.
   - **Limits:** the counts themselves are exact in only 62 of 105 results, 1 or 2 off in 28, and 3 to 6 off in 15. Whether readers judge results better is untested.
+- **Cost per poll (2026-12-30):** `prices` in `config.yaml` holds OpenAI's standard price for `gpt-6-luna`, and eval summaries show the cost, also per poll. Replaying the 18 fresh-set analyses from cache (`python -m eval.check_cost`, spec §28) gives **about $0.002 per analysis** of 36 to 44 responses (0.0014 to 0.0026), for 4 or 5 calls. No LLM calls.
+- **Second blind labelling of the judge items (2026-12-30):** the project owner asked Claude to label the 70 items again, without seeing the first labels. It agrees with the first labels on 69 of 70, and with the judge on 38 of 40 (faithfulness) and 28 of 30 (coverage).
+  - **What it shows:** the labels are repeatable. **It isn't the check by a person** that item 7 asks for: both labellers are the same Claude model.
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, item 7 except for labels by a person, and item 8, whose run failed on one check. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, item 7 except for labels by a person, item 8, whose run failed on one check, and item 10. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -119,13 +121,12 @@ The original build order is complete: the evaluation set, the pipeline and the w
    - ~~**6b. Fewer summaries lost to the leak check.**~~ Done 2026-12-29, see above.
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
-   - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.
+   - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labelled again by Claude on 2026-12-30. Labels by a person are missing.
 8. ~~**A fresh locked test set.**~~ Run once on 2026-12-29 and failed on majority calls, see above. Its labels were not checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
-10. **Cost per poll.** Fill in `prices` in `config.yaml`.
-    - *Done when:* eval results show a cost per poll.
+10. ~~**Cost per poll.**~~ Done 2026-12-30, see above.
 
 ## Step 6 notes (end-to-end check)
 
@@ -210,14 +211,14 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - **Poll 5, 1 wrong call (run 2).** Call 1 split `support` into 17 + 3 (`support_with_safeguards`), giving a plurality instead of a narrow majority. The v2.4 variant check flagged it, its first catch in a live run.
 - **Labels wrong in all 3 runs:** poll 3 r25, r28 and r34 (allow, with a mild suggestion, read as allow with restrictions) and poll 4 r03 (supports both, after a warning period, read as conditional on fines). Both passes agreed, so none was contested. None changed a call.
 - The v2.4 check of 2026-12-10 had 20 of 20 calls correct over 2 runs per poll. No prompt or pipeline change since then explains the drop; poll 4 fines sits on the threshold, and 2 runs were too few to show it.
-- Tokens for all 30 runs: about 192k input, 85k output. No cost figure (`prices` is empty).
+- Tokens for all 30 runs: about 192k input, 85k output. No cost figure (`prices` was empty then).
 
 ## Known gaps (deferred)
 
 - Majority calls are not all correct, mostly when a count sits near a threshold (poll 4 fines, w4, w6). The report page no longer states the level, but the counts can be a few responses off too (spec §27).
 - The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality is scored only by an LLM judge that no person has checked (spec §22). Reasons given by one person, common ground and `must_mention` are not scored.
-- `prices` in `config.yaml` is empty, so there are no cost figures.
+- Cost figures use the standard token price only. Results from before 2026-12-30 have none, and polls much larger than 44 responses were not costed.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test). Two count-only rules were tested and rejected (spec §18).
 - App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.
 - **A name the names call misses** is kept out of the report only by the writing instructions and the privacy review, as are descriptions that point to someone without a name.

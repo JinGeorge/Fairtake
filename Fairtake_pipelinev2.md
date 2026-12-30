@@ -600,6 +600,7 @@ Fairtakev1/
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
     check_doubt.py            # rejected rules for warning on doubtful results (18)
+    check_cost.py             # cost per analysis, replayed from cache (28)
     check_wording.py          # level wording against count wording, on saved results (27)
     second_writer.py          # imports, locks and decides on the second unseen set (8.7)
   results/
@@ -918,6 +919,16 @@ A planted item that the labeller finds supported or stated is not an error. Cohe
   - The polls are synthetic, and some unsupported claims come from the split call, not the summary (poll u06: "home practice spaces are costly").
 - **Decision:** the judge may be used for both measures, always reported as unconfirmed and with this agreement beside it.
 
+**Labelled again (2026-12-30).** The project owner asked Claude (Opus 5.6) to label the 70 items in place of a person. It worked from `labelling.txt` alone and saved its labels (`eval/judge_labels_full_second.json`) before any comparison. It hadn't seen the first labels, but had read this section's totals before saving.
+
+| Agreement of the second labels | Faithfulness | Coverage |
+|---|---|---|
+| With the first labels | 40 of 40 | 29 of 30 (kappa 0.93) |
+| With the judge | 38 of 40 (kappa 0.86) | 28 of 30 (kappa 0.87) |
+
+- The one changed label is whether "grow food, herbs and flowers" states that people lack space of their own (u01 c2).
+- **This shows the labels are repeatable, not that they are right.** Both labellers are the same model, so they share blind spots. The judge's scores stay **unconfirmed** until a person labels the items: `python -m eval.judge_full agree --labels <file>`.
+
 ---
 
 ## 23. Common ground: a standard, and a judge for it
@@ -1149,3 +1160,23 @@ Written on 2026-12-30, after §26. Most wrong majority calls name the right lead
 - **No leaks** in the rebuilt headlines.
 
 **Limits:** the two headlines make different claims, so 14 against 1 shows that the new one claims less, not that the analysis is better. The strict majority score is unchanged and stays the reported metric (14 of 21 on the fresh set). Whether readers understand results better needs people. A lead of about 10 points can still move between the close-split wording and the largest view.
+
+---
+
+## 28. Cost per analysis
+
+Added on 2026-12-30. `llm.prices` holds the standard price of `gpt-6-luna` on that date: $0.10 per million input tokens and $0.50 per million output tokens (OpenAI's model page). Every report's `meta.cost_usd` and the summaries of `eval.run_all`, overall and per poll, now carry a cost.
+
+`python -m eval.check_cost` replays the 18 analyses of §26 from their cache and makes no LLM call. It checks that each replay gives the saved report's results.
+
+| Poll | Responses | LLM calls | Cost per analysis (USD) |
+|---|---|---|---|
+| w1_tool_library | 42 | 4.0 | 0.00200 |
+| w2_early_training | 42 | 4.0 | 0.00204 |
+| w3_school_street | 40 | 4.3 | 0.00203 |
+| w4_sailing_club | 44 | 4.3 | 0.00255 |
+| w5_office_charity | 36 | 4.0 | 0.00158 |
+| w6_bike_shed | 40 | 4.3 | 0.00197 |
+| **All 18** | 41 | 4.2 | **0.00203** (0.00142 to 0.00264) |
+
+**Limits:** token cost only, without hosting or email. The provider's discount for cached input and its charge for cache writes aren't counted. Larger polls cost more and were not measured. The price has to be updated by hand when it changes.
