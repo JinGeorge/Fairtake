@@ -24,7 +24,7 @@
     <div class="only-email">
       <label for="addresses">Members' email addresses</label>
       <textarea id="addresses" name="addresses" rows="6" aria-describedby="addresses-help" autocomplete="off" spellcheck="false">{{ values.addresses }}</textarea>
-      <p class="help" id="addresses-help">Paste up to {{ max_links }}, separated by commas, spaces or new lines. Each person can answer once. The list is stored encrypted and deleted when the poll closes.</p>
+      <p class="help" id="addresses-help">Paste {{ min_links }} to {{ max_links }}, separated by commas, spaces or new lines. Each person can answer once. The list is stored encrypted and deleted when the poll closes.</p>
       <label class="check"><input type="checkbox" name="email_now" value="yes" {% if email_now %}checked{% endif %}> Email everyone their link now</label>
       <p class="help">You'll also get one group link to share in a chat such as WhatsApp. Members enter their email address there, and we email them their link.</p>
     </div>
@@ -32,7 +32,7 @@
     <div class="only-links">
     <label for="links">Number of member links</label>
     <input type="number" id="links" name="links" min="1" max="{{ max_links }}" value="{{ values.links }}" aria-describedby="links-help">
-    <p class="help" id="links-help">One link per member. Each link works once.</p>
+    <p class="help" id="links-help">One link per member, at least {{ min_links }}. Each link works once. They're shown once, right after creating, so save them then.</p>
     </div>
     <p class="help">Members see how many links there are.{% if min_respondents > 1 %} With fewer than {{ min_respondents }} usable responses, the report shows only how many arrived.{% endif %}</p>
 
@@ -49,14 +49,9 @@
       <p class="help">Leave empty to close the poll yourself.</p>
     </fieldset>
 
-    <div class="actions only-email">
-      <button type="submit" name="output" value="page">Create the poll</button>
+    <div class="actions">
+      <button type="submit">Create the poll</button>
     </div>
-    <div class="actions only-links">
-      <button type="submit" name="output" value="page">Create and show links</button>
-      <button type="submit" name="output" value="csv" class="secondary">Create and download links (CSV)</button>
-    </div>
-    <p class="help only-links">The links are shown once, right after creating. Only scrambled versions are stored, so they can't be shown again.</p>
   </form>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('js/tz.js') }}" defer></script>{% endblock %}

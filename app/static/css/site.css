@@ -245,7 +245,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .row button[hidden] { display: none; }
 .stack > input + button { margin-top: 0.75rem; }
 .panel label { font-weight: 600; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 0.25rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1rem 0 0.25rem; }
 .actions form { margin: 0; }
 .callout {
   background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 8px;

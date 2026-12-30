@@ -42,7 +42,7 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 | **Reader** (anyone with the report link) | Read the report: the simple view and the details view | See response text, ids or labels |
 
 **Flows:**
-1. **Create.** The organiser enters a question, optional sub-questions, the number of links needed and an optional closing time. The organiser must be signed in (§9). The app then shows the member links (copy, or download as CSV) and adds the poll to "My polls".
+1. **Create.** The organiser enters a question, optional sub-questions, the number of links needed and an optional closing time. The organiser must be signed in (§9). The poll needs at least 5 links or addresses (`app.min_links_per_poll`). A "Poll created" page then shows the member links (copy, or download as CSV) and adds the poll to "My polls".
 2. **Respond.** A member opens their link, reads the question and a short privacy note (which says how many links were issued), writes a response and submits. The link is then used up. Reopening it shows "already used or not valid" and no content.
 3. **Watch.** The organiser's page shows "N responses received" and nothing else.
 4. **Close.** At the closing time, or when the organiser chooses, the poll stops accepting responses.
@@ -98,9 +98,12 @@ Even the organiser can't learn whether a given person answered; they only see ho
    - **Hosting logs:** before deploying, check whether the host or a proxy logs request paths. If those logs can't be turned off or filtered, switch member links to a URL fragment (`/r#<token>`, sent with the form by a few lines of JavaScript).
    - **Residual risk:** a logged copy of a link is worthless once used, because tokens are single-use. Only a link that is logged and still unused could be misused, and only by someone with log access who submits before the member does.
 5. **The organiser sees counts only.** No organiser page or endpoint returns response text, labels or response ids. A test checks every organiser route against the stored response text.
-6. **Small polls get no views.** The pipeline's size gate (`too_few_responses`, fewer than 5) must be honoured: the report shows the count only (pipeline §6.3).
-   - It applies to responses received and again to usable responses. It was off (`pipeline.min_respondents: 1`) from 2026-12-10 to 2026-12-28; reports made then keep what they showed.
-   - It protects honest small polls. It does not stop link stuffing (§12).
+6. **Very small polls get no views.** Changed 2026-12-30:
+   - **A poll can't be created with fewer than 5 links or email addresses** (`app.min_links_per_poll`).
+   - **A poll with 3 or more usable responses gets a full report, even when fewer than 5 people answer.** Low turnout is common, and a count alone is of no use to the group. Below 3, the pipeline's size gate (`too_few_responses`, `pipeline.min_respondents`) is honoured: the report shows the count only (pipeline §6.3).
+   - **The cost:** with 3 or 4 respondents, the counts make views easier to guess. The response form tells members the rule before they answer.
+   - It applies to responses received and again to usable responses. It was off (1) from 2026-12-10 to 2026-12-28, then 5 until 2026-12-30; reports made then keep what they showed.
+   - It does not stop link stuffing (§12).
 7. **Members see how many links were issued,** on the response form and on both report pages, so they can notice a poll with more links than the group has people. The number is fixed when the poll is created, so it says nothing about who has answered.
 
 ---
@@ -379,7 +382,7 @@ The app is built as a thin end-to-end slice, then filled out:
 - **Link stuffing.** An organiser can fill in links themselves with known answers, then work out the real members' views from the counts. No size gate stops this.
   - Showing the number of links lets members notice when there are more links than people. It doesn't expose an organiser who keeps a real member's link and uses it, because the total still looks right; that member would only notice that they never got a working link.
   - With an email list the organiser never sees the links, but still chooses the addresses. For a pilot, the group should agree on who runs the poll.
-- **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12).
+- **Counts can identify people in small or lopsided groups.** This is inherited from the pipeline, which reduces it with the size gate and the small-group rule (pipeline §12). It is strongest with 3 or 4 respondents, which get a full report since 2026-12-30 (§3).
 
 ---
 

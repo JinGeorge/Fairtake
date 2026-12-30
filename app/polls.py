@@ -115,8 +115,12 @@ def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id
     subs = [_clean_text(s, "A sub-question", cfg.max_question_chars) for s in (sub_questions or [])]
     if len(subs) > cfg.max_sub_questions:
         raise PollError(f"at most {cfg.max_sub_questions} sub-questions")
-    if not 1 <= n_links <= cfg.max_links_per_poll:
-        raise PollError(f"the number of links must be between 1 and {cfg.max_links_per_poll}")
+    needed = "email addresses" if addresses is not None else "member links"
+    if n_links < cfg.min_links_per_poll:
+        raise PollError(f"it needs at least {cfg.min_links_per_poll} {needed}, because in a smaller group "
+                        "the counts could show who said what")
+    if n_links > cfg.max_links_per_poll:
+        raise PollError(f"it can have at most {cfg.max_links_per_poll} {needed}")
     if closes_at is not None:
         if closes_at.tzinfo is None:
             raise PollError("the closing time needs a time zone")

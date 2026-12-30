@@ -6,12 +6,10 @@ Last updated: 2026-12-30. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** the "Better reports" and "Stronger evidence" stages, merged to `main` in PR #29 (2026-12-30).
-- **Next: roadmap item 9, a pilot with a real group.**
-  - **Why:** all responses so far are synthetic, and no person has checked the evaluation labels.
-  - **What to do:** choose hosting, verify an email domain, and prepare the app for real use.
-  - **Needed from the project owner:** a group that agrees to take part and to who runs the poll, a hosting account, and a domain.
-  - **Done when:** one real poll has run from invite to report, with members' feedback on whether it was fair.
+- **Just finished:** four fixes from the project owner's own testing of the app (2026-12-30), see Done.
+- **Now:** the project owner keeps testing the app locally. Fix what they find.
+- **Next: a demo site for recruiters.** A static site on GitHub Pages: the problem, one eval poll's made-up responses beside its report, more reports, and the honest results. Needs a detailed plan and the owner's approval first.
+- **On hold (owner's choice, 2026-12-30): roadmap item 9, a pilot with a real group.**
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
 - **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
@@ -100,6 +98,12 @@ To start the next step, open a new chat in this folder and type **start next ste
 - **Second blind labelling of the judge items (2026-12-30):** the project owner asked Claude to label the 70 items again, without seeing the first labels. It agrees with the first labels on 69 of 70, and with the judge on 38 of 40 (faithfulness) and 28 of 30 (coverage).
   - **What it shows:** the labels are repeatable. **It isn't a check by a person:** both labellers are the same Claude model.
   - **A flaw found afterwards:** the coverage labels followed the marking rule of the older judge prompt (§20), not the stricter one the judge uses (§21).
+
+- **Fixes from the owner's testing (2026-12-30):**
+  - Creating a poll always ends on a "Poll created" page, with the links, a CSV download and a link to the poll. The old CSV button downloaded a file and left the filled-in form open.
+  - A poll needs at least 5 links or email addresses (`app.min_links_per_poll`), checked for the web form and the command line.
+  - A poll with 3 or more usable responses gets a full report (`pipeline.min_respondents: 3`, was 5), because low turnout is common (app spec §3).
+  - My polls shows only who is signed in. The poll page explains that responses are anonymous.
 
 ## Roadmap
 

@@ -3,11 +3,16 @@
 {% block content %}
   <p class="eyebrow">Poll created</p>
   <h1>{{ question }}</h1>
+  <p>Your poll is open and ready for responses.</p>
   <p class="callout"><strong>Save these {{ links|length }} links now.</strong> They can't be shown again. Give one link to each member; each works once.</p>
 
   <label for="links">Member links</label>
   <textarea id="links" class="links" rows="{{ [links|length, 12]|min }}" readonly>{{ links|join('\n') }}</textarea>
-  <p class="help">Select all the text above and copy it into a spreadsheet or message.</p>
+  <div class="actions">
+    <a class="button" href="{{ csv_href }}" download="{{ csv_name }}">Download as CSV</a>
+    <button type="button" class="secondary" data-copy="links" hidden>Copy</button>
+  </div>
 
   <p class="more"><a href="/polls/{{ poll_id }}">Go to the poll page</a></p>
 {% endblock %}
+{% block scripts %}<script src="{{ static_url('js/copy.js') }}" defer></script>{% endblock %}

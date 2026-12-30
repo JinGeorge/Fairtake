@@ -70,8 +70,8 @@ judge:
 # Pipeline (spec §4 and §16)
 # ---------------------------------------------------------------------------
 pipeline:
-  min_respondents: 5        # size gate, before and after exclusions: below it the report shows the count only. It protects
-                            # honest small polls; it can't stop an organiser filling in links (Fairtake_app.md §3).
+  min_respondents: 3        # size gate, before and after exclusions: below it the report shows the count only. A poll also
+                            # needs app.min_links_per_poll links to be created (Fairtake_app.md §3).
   min_words: 1              # shorter responses are excluded as no_content; 1 keeps one-word votes ("Yes, definitely." is a vote)
   max_stances: 8            # per sub-issue, excluding other / not_addressed
   clear_majority: 0.60      # top share >= this -> majority
@@ -103,6 +103,7 @@ app:
   max_response_chars: 1000   # checked on the server when a response is submitted (app spec §10)
   max_question_chars: 500    # question and each sub-question
   max_sub_questions: 5
+  min_links_per_poll: 5      # fewer links or email addresses than this and the poll isn't created
   max_links_per_poll: 200    # member links per poll; the largest poll tested had 180 responses
   base_url: http://127.0.0.1:8010  # start of every link the app makes; `python -m app.serve` listens on this port
   rate_limit_per_minute: 30  # requests per client to /r/ routes; counted in memory only, never stored

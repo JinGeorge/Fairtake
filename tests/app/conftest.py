@@ -88,7 +88,8 @@ def sessions(engine):
 
 @pytest.fixture
 def app_cfg():
-    return load_config().app
+    """The app settings, but polls may be small: most tests need only a link or two."""
+    return load_config().app.model_copy(update={"min_links_per_poll": 1})
 
 
 @pytest.fixture
