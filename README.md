@@ -8,7 +8,7 @@ Members say what they think in their own words, through single-use links. Nobody
 |---|---|
 | <img src="docs/images/response-form.png" alt="Response form with one text box and a privacy summary" width="400"> | <img src="docs/images/report.png" alt="Report showing five views with counts, and no majority" width="400"> |
 
-*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out.*
+*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out; since then, the result line has changed to lead with exact counts.*
 
 ## The idea
 
@@ -33,6 +33,7 @@ The version the app uses was tested on two sets of polls it had not been tuned o
 
 **Limits:**
 - All responses are synthetic, and no person checked the labels. No real group has used Fairtake yet.
+- A later test on 6 new polls got 14 of 21 majority calls right: a few misread answers can move a result across a cut-off. Reports now lead with exact counts and show the majority level as a label in the details, but the counts can be a few answers off too.
 - The 3 wrong majority calls came with no specific warning. Reports only carry a general note that responses were read once.
 - In a small poll, the counts can make someone's view easy to guess.
 
@@ -79,7 +80,7 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
    python -m app.worker
    ```
 
-Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key.
+Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key: about $0.002 for a poll of 40 responses, at the price on 2026-12-30.
 
 When you create a poll with an email list, the worker sends the member links. With the default settings they are printed in the worker's terminal, not emailed.
 

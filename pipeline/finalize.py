@@ -2,7 +2,7 @@
 
 No LLM calls. The orchestrator uses it like this:
 
-1. ``find_leaks()`` on Call 3's output; if anything leaks, regenerate Call 3 once.
+1. ``find_leaks()`` on Call 3's output; if anything leaks, reword those texts once.
 2. ``finalize()`` builds the report, applying code fallbacks to whatever still fails.
 3. ``user_visible_strings()`` goes to Call 4; ``finalize()`` runs again with the
    strings Call 4 flagged, so the headline is rebuilt from the replaced labels.
@@ -14,7 +14,8 @@ content, because the content is what failed the check.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 
 from pipeline.config import PipelineSettings
 from pipeline.count import CountResult, SubIssueCount
@@ -23,8 +24,9 @@ from pipeline.prepare import SCRUB_TOKENS
 from pipeline.wording import (
     GROUP_FALLBACK,
     group_sentence,
+    lead_sentence,
+    level_sentence,
     respondents,
-    stance_sentence,
 )
 from schema.report import (
     NOT_ADDRESSED,
@@ -74,6 +76,18 @@ class LeakChecker:
         self._names = [tuple(tokens(name)) for name in roster_names if tokens(name)]
         self._name_parts = {w for name in self._names for w in name if len(w) >= _MIN_NAME_PART}
 
+    def repeated(self, text: str) -> list[str]:
+        """The runs of words that ``text`` shares with a response, joined where they overlap."""
+        words, runs = tokens(text), []
+        for i in range(len(words) - self.n + 1):
+            if tuple(words[i : i + self.n]) not in self._source:
+                continue
+            if runs and i <= runs[-1][1]:
+                runs[-1][1] = i + self.n
+            else:
+                runs.append([i, i + self.n])
+        return list(dict.fromkeys(" ".join(words[a:b]) for a, b in runs))
+
     def leaks(self, text: str) -> bool:
         lowered = text.lower()
         if any(marker in lowered for marker in _FORBIDDEN_MARKERS):
@@ -89,10 +103,26 @@ class LeakChecker:
         return any(" ".join(name) in joined for name in self._names)
 
 
-def find_leaks(written: WriteOutput, checker: LeakChecker) -> list[str]:
-    """Strings in Call 3's output that fail the check, for one regeneration."""
-    out = [s for per_sub in written.summaries.values() for s in per_sub.values() if checker.leaks(s)]
-    out += [cg.point for points in written.common_ground.values() for cg in points if checker.leaks(cg.point)]
+@dataclass(frozen=True)
+class Leak:
+    """One text of Call 3 that fails the check: the summary of ``stance``, or common-ground point number ``point``."""
+
+    sub_issue: str
+    stance: str | None
+    point: int | None
+    text: str
+    phrases: list[str]  # the words it repeats; empty if it only names someone
+
+
+def find_leaks(written: WriteOutput, checker: LeakChecker, clean: Callable[[str], str] = str) -> list[Leak]:
+    """Texts in Call 3's output that fail the check, for one rewrite. ``clean`` takes the names out of them."""
+    found = [(sid, stance, None, text) for sid, texts in written.summaries.items() for stance, text in texts.items()]
+    found += [(sid, None, i, cg.point) for sid, points in written.common_ground.items() for i, cg in enumerate(points)]
+    out = []
+    for sid, stance, i, text in found:
+        if checker.leaks(text):
+            text = clean(text)
+            out.append(Leak(sid, stance, i, text, checker.repeated(text)))
     return out
 
 
@@ -244,9 +274,9 @@ def headline(
         parts.append(f"{prefix}{listing}." if listing else f"{prefix}no views were expressed.")
 
         result = sub.stance_result
-        lead_id = result.stance_id or (sub.themes[0].stance_id if sub.themes else None)
-        lead = labels[sub.id].get(lead_id) if lead_id else None
-        parts.append(stance_sentence(result.kind, lead))
+        if sub.themes:
+            views = [(labels[sub.id].get(t.stance_id, t.label), t.count) for t in sub.themes]
+            parts.append(f"{lead_sentence(views, n, result.kind)} {level_sentence(result.kind)}")
 
         g = sub.group_result
         if g is not None:
@@ -255,7 +285,7 @@ def headline(
                 counts += f", {g.conditional} in favour only with conditions"
             if g.alternative:
                 counts += f", {g.alternative} proposing a different approach"
-            parts.append(f"In total: {counts}. {group_sentence(g.kind, g.group, g.robust)}")
+            parts.append(f"In total: {counts}. {group_sentence(g.kind, g.for_, g.against, n, g.robust)}")
         if sub.other_count:
             parts.append(f"{sub.other_count} {respondents(sub.other_count)} gave a view that fits none of the groups above.")
         if sub.not_addressed:

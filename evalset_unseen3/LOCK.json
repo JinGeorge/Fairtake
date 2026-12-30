@@ -1,0 +1,20 @@
+{
+  "polls/w1_tool_library.json": "0f9bc8bb05da82ee715917e7f68f7b7ea8271c04db0478337eac161392a21586",
+  "polls/w2_early_training.json": "802dc6e68b9fd2f769e5f23488dd7dc23be2c02668ea9e44c3bd622a360b4db4",
+  "polls/w3_school_street.json": "5f94fc72d387eb41c36e25b6ae74afdd333b337ad26c861cde3e9758bdc22262",
+  "polls/w4_sailing_club.json": "b18fa7db98de588cc53a83be6de79851e6ad10cf95583c52018f8fce7bd69225",
+  "polls/w5_office_charity.json": "115fa881949cae8f97b03f312383e9ec2e3d5e7339cc0c837ebe8a2dc65ed5e8",
+  "polls/w6_bike_shed.json": "b459810163c58e855c7da3bc936dc92689e69f4dd4be4ff6476dbb3fa6d4b7f6",
+  "answer_keys/w1_tool_library_key.json": "08ecac8f379206597be36ac678e0875ef3e8d4e05aab68b39e0f6d29370894b7",
+  "answer_keys/w2_early_training_key.json": "923166092751abdc791ea48ff774a5d7c3edee192869a6775ec54b351682e7eb",
+  "answer_keys/w3_school_street_key.json": "749d82f877fb23584c0958684f1fa329ad07c470ed22868673ee968c4b5d22ca",
+  "answer_keys/w4_sailing_club_key.json": "245bd3c3c341b2f51f9b354bea39c9cf813cd106335f16e0531126002821f194",
+  "answer_keys/w5_office_charity_key.json": "04b81b9ca48975597df009904f34b6eefd90a2596951bff1cf89d068390d9488",
+  "answer_keys/w6_bike_shed_key.json": "983f7ad69dec5b6db6c6b6439bd82d400adc54f6f36980807981257bc35f649f",
+  "overlays/w1_tool_library.json": "45c7012712b7ef403e8da6ce60bb860659eecb6f448da0152d9ff6379b1bfba9",
+  "overlays/w2_early_training.json": "41c3a7ff03c48a864bcdb2d107c99dc968cc9f4f2237aa336418c28035c4b113",
+  "overlays/w3_school_street.json": "aa21cbdcf09fa46d5e2c8f18907842fde717d6b2c393fb0050909eb91564a0b7",
+  "overlays/w4_sailing_club.json": "23bb97ae6cd7d7fe49de30f91bb26f0fc8ed61e010bc4454765c6203b6e95599",
+  "overlays/w5_office_charity.json": "28930c626573952a847fbd5d89ac205be1ad547b4a1d9d662d9ce4b639673e6b",
+  "overlays/w6_bike_shed.json": "6c2cc3ee72d6edcbff9b40304942a8c6d6c86bf83f49f78c8d4d9a6112ec6d8c"
+}

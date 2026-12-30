@@ -1,0 +1,15 @@
+{
+  "poll_id": "w5_office_charity",
+  "sub_issues": {
+    "main": {
+      "groups": {
+        "food_bank": null,
+        "hospice": null,
+        "animal_shelter": null
+      }
+    }
+  },
+  "excluded_views": {},
+  "alternatives": [],
+  "must_not_terms": []
+}

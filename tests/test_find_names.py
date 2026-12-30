@@ -56,12 +56,16 @@ def test_poll5_names_never_reach_the_writing_call():
     assert [t.count for t in result.report.sub_issues[0].themes] == [20, 10, 4]  # counts are untouched
 
 
-def test_a_name_in_a_summary_is_rewritten_then_replaced():
-    result, model = run(POLL5, Finder(POLL5, ["Daniel Kovac"], summary="Several people agree with Daniel."))
-    first, second = call(model, "WriteWire")
-    assert "Rewrite them" in second["user"] and "Daniel" not in second["user"]
-    assert "Daniel" not in result.report.model_dump_json()
-    assert len(result.report.meta.leak_replacements) == 1
+@pytest.mark.parametrize("still_there", [False, True])
+def test_a_name_in_a_summary_is_rewritten_then_replaced(still_there):
+    finder = Finder(POLL5, ["Daniel Kovac"], summary="Several people agree with Daniel.")
+    finder.leak_always = still_there  # the rewrite then returns the text it was given
+    result, model = run(POLL5, finder)
+    [_], [second] = call(model, "WriteWire"), call(model, "RewriteWire")
+    assert "agree with [removed]" in second["user"] and "Daniel" not in second["user"]
+    report = result.report.model_dump_json()
+    assert "Daniel" not in report and "[removed]" not in report
+    assert bool(result.report.meta.leak_replacements) is still_there
 
 
 def test_a_poll_with_no_names_sends_the_same_writing_request():

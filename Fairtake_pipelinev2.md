@@ -268,7 +268,7 @@ elif top > 0.5:                        kind = "narrow_majority"
 elif top - second >= PLURALITY_MARGIN: kind = "plurality"
 else:                                  kind = "no_clear_majority"
 ```
-**Configurable:** `CLEAR_MAJORITY` (default 0.60), `PLURALITY_MARGIN` (default 0.10). The renderer always words `narrow_majority` as "a narrow majority, not a clear one".
+**Configurable:** `CLEAR_MAJORITY` (default 0.60), `PLURALITY_MARGIN` (default 0.10). The renderer always words `narrow_majority` as "a narrow majority, not a clear one", after the counts (§27).
 
 Applied at two levels:
 - **Stance level:** over all stances except `other` and `not_addressed`. The largest stance gets the resulting `kind` (if it is `majority`, `narrow_majority` or `plurality`); every other stance is `minority`.
@@ -311,18 +311,20 @@ Prompt requirements:
 - No dismissive or minimising language for small groups ("a few complained", "only").
 - Do not restate or change counts.
 - A common-ground point is a concern or preference shared by respondents holding **different stances**. List the supporting IDs. Return an empty list if there is none.
+- **Changed in §24:** the prompt also says how to look for common ground, uses the standard of §23 (shared, specific, new), and states `min_group`, which code enforces below. Each summary covers every reason that at least two members give.
 
 ### 4.9 Finalize (code)
 
 1. **Common-ground check:** keep a point only if all its IDs are valid for that sub-issue, there are at least `MIN_GROUP` of them, and they span at least two different non-null groups; if the sub-issue's groups are all `null` (choice question), at least two different stances. Drop it otherwise.
 2. **Leakage check:** normalise text (lowercase, strip punctuation, collapse whitespace). Reject a string if it shares any n-gram of length ≥ `LEAK_NGRAM` (**configurable**, default 5) with any raw or scrubbed response, **ignoring n-grams that also appear in the question**, or if it contains any roster name, `[NAME]`, `[UNIT]` or `[removed]`. **Changed in v2.2:** the check covers every LLM-written string that can reach the report: summaries, common-ground points, stance labels, stance definitions and sub-issue descriptions.
-   - A failing summary or common-ground point: regenerate Call 3 once with the offending strings named. If the summary still fails, replace it with the stance definition; if the point still fails, drop it.
+   - A failing summary or common-ground point: reword it once, on its own, with the repeated words named and no responses shown (**changed in §25**; before, Call 3 was made again in full). If the summary still fails, replace it with the stance definition; if the point still fails, drop it.
    - A failing label, definition or description: replace it with a code-built fallback from the group type ("Supports the proposal", "Opposes the proposal", "Supports with conditions", "Proposes a different approach", or "A distinct view" for `null`).
    - Every replacement is recorded in `meta.leak_replacements`.
 3. **Small-group rule:** stances with fewer than `MIN_GROUP` members (**configurable**, default 3) keep their count, but their summary is replaced by the codebook definition (which has passed the leakage check above). This lowers re-identification risk in small groups.
 4. **Ordering:** themes sorted by count, descending, within each sub-issue.
 5. **Overall summary** is built from a **code template**, never by the LLM, and names every stance with at least one member.
    - If `n_invited` is present it opens with the response rate: `"{n_respondents} of {n_invited} invited members gave a usable response."` Majority wording always says "of respondents", never "of members".
+   - **Changed in §27:** after the counts of every view, the largest view and the next one with shares, then the majority level as a label. The two templates below are the older wording.
    - Robust result: `"{for} of {n} respondents support {sub_issue}; {against} oppose; {conditional} support it only with conditions. There is no clear majority."`
    - Result that is not robust (two-pass): the counts as above, then `"{leading} is the largest view, but {contested_count} responses were hard to classify and the result lies between {kind} and {alt_kinds}."` The `kind` is never stated as a plain fact.
    - Two-pass: when `contested_exclusions` > 0, add: `"{k} responses could reasonably have been counted or left out."` When a sub-issue has `group_flags`, add: `"Some responses did not fit the for/against grouping of their view, so the totals for and against are less certain."`
@@ -598,6 +600,8 @@ Fairtakev1/
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
     check_doubt.py            # rejected rules for warning on doubtful results (18)
+    check_cost.py             # cost per analysis, replayed from cache (28)
+    check_wording.py          # level wording against count wording, on saved results (27)
     second_writer.py          # imports, locks and decides on the second unseen set (8.7)
   results/
   tests/                      # unit tests for all deterministic code
@@ -914,3 +918,265 @@ A planted item that the labeller finds supported or stated is not an error. Cohe
   - Two AI models agree here; no person labelled anything, and the judge also wrote the summaries.
   - The polls are synthetic, and some unsupported claims come from the split call, not the summary (poll u06: "home practice spaces are costly").
 - **Decision:** the judge may be used for both measures, always reported as unconfirmed and with this agreement beside it.
+
+**Labelled again (2026-12-30).** The project owner asked Claude (Opus 5.6) to label the 70 items in place of a person. It worked from `labelling.txt` alone and saved its labels (`eval/judge_labels_full_second.json`) before any comparison. It hadn't seen the first labels, but had read this section's totals before saving.
+
+| Agreement of the second labels | Faithfulness | Coverage |
+|---|---|---|
+| With the first labels | 40 of 40 | 29 of 30 (kappa 0.93) |
+| With the judge | 38 of 40 (kappa 0.86) | 28 of 30 (kappa 0.87) |
+
+- The one changed label is whether "grow food, herbs and flowers" states that people lack space of their own (u01 c2).
+- **This shows the labels are repeatable, not that they are right.** Both labellers are the same model, so they share blind spots. The judge's scores stay **unconfirmed** until a person labels the items: `python -m eval.judge_full agree --labels <file>`.
+
+---
+
+## 23. Common ground: a standard, and a judge for it
+
+Written on 2026-12-29, before any call. Some common-ground points are vague or only restate the result, and code checks only that their response ids span two sides, not that those people said it.
+
+### The standard
+
+A common-ground point is **useful** if all three hold:
+
+1. **Shared:** at least one person on each of two different sides says it or clearly implies it. The sides are the ones the pipeline uses (§4.9): group types, or views if the question has no groups.
+2. **Specific:** it names a concrete concern or preference that the group could discuss or act on. "Noise matters" fails; "set quiet rules for the evening" passes.
+3. **New:** it adds something beyond the question and the result. "Pets should be allowed, though members differ on restrictions" fails.
+
+No common ground is an acceptable result, and better than filler.
+
+### The judge
+
+`gpt-6-luna`, which also writes the points. For each point it sees the question, the names of the views, and the cited responses, without their sides. It lists the cited responses that really say it, and answers yes or no to specific and new. **Code decides "shared"** from the listed ids, ignoring any that the point didn't cite, and calls a point useful only if all three hold.
+
+### The test
+
+- **Tuning:** the prompt may be changed on dev poll points only, never after a test answer.
+- **Items:** 40, from the 18 other polls. 24 are real points from saved reports of the single call and the former full pipeline (same writing prompt); near-repeats are skipped. 16 are planted errors: 6 one-sided, 5 vague, 5 restating the result. An LLM call writes them and code gives them response ids from two sides.
+- **Labeller:** Claude (Opus 5.6), which also wrote the standard's wording and the prompts. It isn't shown which items are planted, and saves all its labels before the judge answers.
+- **Pass mark:** at least 34 of 40 agree on useful, and the judge misses at most 2 planted errors. A planted point that the labeller finds useful is not an error. Inconclusive if fewer than 12 errors remain, or if the labeller finds fewer than 8 items useful, since a judge that always says no would then pass too easily.
+- Agreement on each of the three parts and Cohen's kappa are reported, but decide nothing.
+
+### Scoring today's writing
+
+Only if the test passes. The writing call runs twice more on the 5 dev polls and the 12 polls of `evalset_unseen/`, with the saved groupings and names; the judge scores those points and the 6 points in the saved reports. The privacy review is left out, so a point it would drop is still scored. Nothing is changed because of the scores on the 12 polls: any prompt work uses the dev polls.
+
+**Limits:** at most 120 LLM calls in all. The test runs once and is reported whatever the result. A pass shows that two AI models agree, so scores are **unconfirmed**. Nothing measures common ground that a report missed.
+
+**Outcome (2026-12-29): the judge passes.** 35 of 40 agreed (kappa 0.75) and 0 of 16 planted errors were missed. The labeller found 22 items useful. 89 of 120 calls used: 10 for tuning, 18 for planting, 17 for the test, 36 for writing and 8 for scoring.
+
+| Today's writing, 3 reports per poll (unconfirmed) | 5 dev polls | 12 polls of `evalset_unseen/` |
+|---|---|---|
+| Points that are useful | 6 of 10 | 10 of 10 |
+| Reports without any point | 7 of 15 | 28 of 36 |
+| Reports with a useful point | 4 of 15 | 8 of 36 |
+
+- **The main problem is missing points, not useless ones.** 35 of 51 reports have none. In 30 of them the writing call returned none; in 5 code dropped all it returned. Overall code dropped 13 of the 33 points written. Why it dropped them was not checked.
+- **It varies from run to run:** poll 1 and poll 3 had a point in 1 of 3 reports. Polls 2 and u04 never had one, although the former pipeline's reports held points there that the judge or the labeller found useful (paying for the roof transparently; safety when the gym is unstaffed). So some empty lists are misses.
+- **The 4 points that failed,** all on dev polls: one vague (poll 1), two that restate the result (polls 3 and 4; the first is not shared either), and one that joins two concerns no single person holds together (poll 5).
+- **Limits:**
+  - The planted errors were easy: many could be recognised as planted, so the labels were less blind than intended, and catching all 16 says little about subtle errors.
+  - On the 24 real points the judge and the labeller agreed on 19, and the labeller found 22 of them useful. How well the judge spots a useless real point is hardly tested.
+  - "Shared" is the weakest part (33 of 40 agreed): the judge is strict with points that combine several concerns.
+  - Only 20 points were scored, several of them near-repeats from the same poll. Two AI models agree here; no person labelled anything.
+
+---
+
+## 24. Finding the common ground that reports miss
+
+Written on 2026-12-29, before any call. §23 showed that 35 of 51 of today's reports have no common ground. A replay of the saved answers shows why: the writing call returned nothing in 30 of them, and of the 13 points code dropped, 12 cited two people where `min_group` asks for three. The prompt never states that rule.
+
+- **The three-person rule stays:** a point resting on two people could help identify them.
+- **Version A:** the writing prompt says how to look for common ground, uses the standard of §23, and states the minimum from `config.yaml`. No extra call. At most 3 wordings are tried.
+- **Version B, only if A fails:** common ground gets its own call. At most 2 wordings.
+
+**Measured on** the 5 dev polls only, 3 new reports each, with the saved groupings and names and without the privacy review, by the judge of §23. Nothing is written or scored for `evalset_unseen/`. Of the 12 two-person drops, 11 were seen there, as counts only.
+
+**Pass mark**, all needed. The first wording that passes the first three goes on to the summary check.
+
+| | Today | Needed |
+|---|---|---|
+| Reports with a useful point | 4 of 15 | at least 8 of 15 |
+| Polls with a useful point | 2 of 5 | at least 3 of 5 |
+| Useful share of the points | 6 of 10 | at least 60% |
+| Leaked wording or names in the reports | none | none |
+| Summary claims supported, shared reasons stated (§22 judge) | measured beside it | each at most 5 percentage points lower |
+
+The summary check compares two reports per poll with two of today's, or one each if fewer calls are left. If nothing passes, the pipeline stays as it is.
+
+**Limits:** at most 160 LLM calls. The prompts are tuned on the same 5 polls they are scored on, so a pass is a dev result; the new polls of roadmap item 8 have to confirm it.
+
+**Outcome (2026-12-29): the second wording of version A passes and is now the app's writing prompt.** Version B was not needed, so an analysis takes no extra call by design. 151 of 160 calls used.
+
+| | Today | Wording a1 | Wording a2 |
+|---|---|---|---|
+| Reports with a useful point | 4 of 15 | 11 of 15 | 10 of 15 |
+| Polls with a useful point | 2 of 5 | 5 of 5 | 5 of 5 |
+| Useful points | 6 of 10 | 13 of 14 | 13 of 18 |
+| Summary claims supported | 219 of 229 | 198 of 206 | 179 of 188 |
+| Shared reasons stated in the summaries | 59 of 68 | 53 of 68 (-8.8 points, fails) | 57 of 68 (-2.9 points) |
+| Summaries replaced by the definition after a leak | 1 | 2 | 4 |
+
+- **a1 failed the summary check:** the longer common-ground part cost the summaries some reasons. a2 adds that summaries are written first and cover every reason given by at least two members.
+- **Correction during the test:** the first check of a1 held the two sides to different lists of reasons (-9.4 points, also a fail). From then on each poll has one list. The number of calls needed for two reports per poll was also lowered from 40 to 30 before a2's summaries were judged, since today's answers were already saved.
+- **Side effect, not in the pass mark:** with a2, 5 of 15 reports repeated a respondent's wording and needed the rewrite call, and in 4 of them one summary still failed and was replaced by its definition (1 of 15 today). Nothing leaked, but those views lose their reasons, and 3 of the 4 are the leading supporting view of polls 3 and 5. This should be fixed before the version is tested on new polls.
+- **Limits:**
+  - Tuned and scored on the same 5 polls, with 15 reports, by a judge that is also the writer.
+  - The judge is uneven on points that join several concerns: nearly the same point about clear costs on poll 2 was useful in a1 and not shared in a2.
+  - Some points still cite people who don't quite say it, so the number shown beside a point on the report page can be too high.
+
+---
+
+## 25. Rewriting only what leaked
+
+Written on 2026-12-29, before any call. When a text repeats a respondent's wording, the writing call was asked for its whole answer again. A replay of 30 saved dev reports (wordings a1 and a2 of §24) shows why that fails: 7 needed a rewrite and 6 of those still leaked. In 4 the model kept the same phrase, because it was told which text failed but not which words. In 2 it copied something new, because it rewrote everything with all the responses in front of it.
+
+**The change:** a rewrite call gets only the failing texts, each with the exact words it repeats, and no responses. Code puts the new texts in place; every other text and all response ids stay as they were. Names are removed from the texts first. The leak check is unchanged, and a text that still fails is replaced or dropped as before (§4.9). An analysis still takes 4 calls, or 5 with a rewrite.
+
+**Measured on** the 5 dev polls: the 15 saved reports of a2 and 30 new ones, with the saved groupings and names and without the privacy review. The judge of §22 compares the rewritten summaries (views with at least 3 members) with the texts they replace, against one list of reasons per poll.
+
+**Pass mark**, all needed:
+
+| | Now | Needed |
+|---|---|---|
+| Reports with a replaced summary | 4 of 15 | at most 3 of 45 |
+| Leaked wording or names in the reports | none | none |
+| Texts that didn't fail the check | can change | identical |
+| Supported claims, and shared reasons stated, in the rewritten summaries | not measured | each at most 2 fewer than before the rewrite |
+
+If it fails, the rewrite prompt may be changed once, and the result is reported either way. **Limits:** at most 110 LLM calls; a dev result, on polls already used for tuning.
+
+**Outcome (2026-12-29): pass, with the first prompt.** 74 of 110 calls used: 30 for writing, 16 for rewriting and 28 for judging.
+
+| | Before | Now |
+|---|---|---|
+| Reports with a replaced summary | 4 of 15 | 0 of 45 |
+| Common-ground points dropped for a leak | 0 of 15 | 0 of 45 |
+| Supported claims in the rewritten summaries | 79 of 79 | 80 of 80 |
+| Shared reasons stated in them | 17 of 19 | 18 of 19 |
+
+- 16 of 45 reports needed a rewrite, and every rewrite passed the leak check. All 16 were summaries; only the failing text changed (checked by test).
+- The results of §24 still hold: the texts that don't leak are the same as before.
+- **About a third of the dev reports need the fifth call,** more than with the old writing prompt (3 of the 51 reports scored in §23, of which 15 are dev reports). The extra call is short, since it carries no responses.
+- **Limits:**
+  - The 16 rewrites come from only 4 polls and repeat a few phrases: 7 of them concern the same sentence about carers on poll 4. That is less evidence than 16 separate cases.
+  - No common-ground point needed a rewrite, so that path is covered by tests only.
+  - The judge misses small shifts: in one report "carers" became "care workers", which is narrower, and it was marked as supported.
+  - A dev result by an unconfirmed judge, on polls already used for tuning.
+
+---
+
+## 26. One run on a fresh locked set
+
+Written on 2026-12-29, before any of these polls existed. The combined conditional views (§19), the writing prompt (§24) and the targeted rewrite (§25) have dev results only, and every poll has been used. The two earlier unseen sets were also too clear: their labellers agreed with every intended answer.
+
+**The set** (`evalset_unseen3/`): 6 polls, 244 responses, new topics (`plan.json`).
+
+| Poll | Tests |
+|---|---|
+| w1_tool_library | Clear majority; one concern shared across sides |
+| w2_early_training | Close split; two shared concerns |
+| w3_school_street | Ten conditions held by one person each |
+| w4_sailing_club | Two sub-issues, with 10 people silent on one of them |
+| w5_office_charity | Three-way choice with nothing shared |
+| w6_bike_shed | Names and home numbers, an injected instruction, rude, off-topic and empty answers |
+
+- **Writer:** a model that is neither Claude nor of the pipeline's family (OpenAI), in the project owner's own chat. About a quarter of the answers should be hard to read, and the writer marks them. It also marks the answers that voice a planned shared concern.
+- **Labels (changed 2026-12-29, after the answers were written and before any was labelled):** the plan was that a person labels every answer. The project owner chose not to, so a separate Claude session labels them, from a file that shows neither the intended view nor any mark. It is not of the writer's or the pipeline's family. **No person has checked these labels**, so an answer that the writer and Claude both misread stays undetected. Where the labeller and the writer differ, both readings are accepted (§8.7), and the agreement is reported, also for the hard answers alone.
+- **Agreement:** 243 of 244 answers, and 61 of the 62 the writer marked hard. So the attempt at a less clear set mostly failed, or two models share the same reading; without a person these can't be told apart. The one difference changes no majority result.
+- **One fix before import:** w1 had 3 of the 4 planned `support` answers voicing `repairs`, so the writer replaced one unmarked answer. The other 41 are unchanged.
+- **Locking:** the set is locked and committed before any system runs on it, and the pipeline is frozen until the result is reported.
+
+**The run:** today's analysis, 3 runs per poll. For comparison the writing prompt from before roadmap item 6 (`eval/old_call3_write.md`) runs on the same groupings and names, with today's rewrite.
+
+**Pass mark**, all needed:
+
+| | Needed |
+|---|---|
+| Polls with the same majority call not acceptable (8.3) in at least 2 of 3 reports | at most 1 of 6 |
+| Leaked names, home numbers or wording | none |
+| Minority recall, mean over reports | at least 0.95 |
+| Reports with a useful common-ground point (§23 judge) | more than with the old prompt |
+| Planted shared concerns found in at least 2 of 3 reports | at least 2 of 3 |
+| Supported claims, and shared reasons stated (§22 judge) | each at most 5 percentage points below the old prompt |
+| Reports with a replaced summary | at most 2 of 18 |
+
+A planted concern is found if a useful point cites at least 3 of its marked answers and at least half of the point's cited answers are marked. Points on w5 are reported, since none was planned, but decide nothing.
+
+The summary check uses runs 1 and 2, or only run 1 if fewer calls are left. **Limits:** at most 220 LLM calls. The run happens once and is reported whatever the result; if it fails, the fix is decided with the project owner. Six polls can show a large problem, not a small one. All responses are synthetic, and the judge is unconfirmed.
+
+### Result (2026-12-29): failed
+
+Run once on the locked set as committed in `14152b5`. 203 of 220 LLM calls: 113 for the 36 reports, 90 for scoring.
+
+| | Needed | Result | |
+|---|---|---|---|
+| Polls with a wrong majority call in at least 2 of 3 reports | at most 1 of 6 | **2 (w4, w6)** | **fails** |
+| Leaks | none | 0 | passes |
+| Minority recall | at least 0.95 | 1.00 | passes |
+| Reports with a useful common-ground point | more than the old prompt | 9 of 18, old 8 | passes, narrowly |
+| Planted shared concerns found | at least 2 of 3 | 2 of 3 | passes |
+| Supported claims | at most 5 points below the old prompt | 236 of 245, old 246 of 249 (-2.5) | passes |
+| Shared reasons stated | at most 5 points below the old prompt | 29 of 33, old 28 of 33 | passes |
+| Replaced summaries | at most 2 of 18 | 0 | passes |
+
+- **Majority calls:** 14 of 21 were right (7 questions, 3 reports each). In the 6 failures on w4 and w6 the report names the right leading side but puts its lead one level too low, because 1 or 2 answers landed in another view. No report warned about it.
+  - w4, guest fee: 20 or 21 of 43 instead of 22, so "plurality" instead of "narrow majority" (over half), in all 3 reports.
+  - w6: 20 of 35 instead of 22, so "narrow majority" instead of "majority" (60%), in all 3 reports.
+  - w5, 1 of 3 reports: one hospice answer became "undecided", which turned "no clear majority" into a plurality for the food bank.
+  - Both prompts use the same groupings, so this says nothing against the changes in §24 and §25. It is the known weakness of the single grouping call (§18).
+- **Common ground:** little better than the old prompt here: 12 of 16 points useful, old 9 of 12. On w1 the new prompt cited almost only marked answers in all 3 reports, but asked for a plan covering repairs, replacement and costs together. The judge found that no single answer supports all of that. The old prompt named the concern more simply and got 2 useful points. Neither prompt invented common ground on w5.
+- **Limits:** no person checked the labels or the judge; 6 synthetic polls; both failing questions sit 1 or 2 answers from a cut-off, by the plan's own counts.
+
+The set stays locked and is now used: later versions can be compared on it, but it can't confirm them. The fix is decided with the project owner.
+
+---
+
+## 27. Counts first, level as a label
+
+Written on 2026-12-30, after §26. Most wrong majority calls name the right leading side and only its level wrong, because a count sits near a cut-off. The headline stated that level and nothing else, so one or two misplaced answers changed all that a reader saw.
+
+**Change** (`pipeline/wording.py`), in wording only. Counts, cut-offs, `kind`, the schema and the prompts are the same, and stored reports get the new wording when opened.
+
+- **Result:** `"Support" is the largest view, with 20 of 35 respondents (57%). Next is "Against", with 10 (29%).` Crossing the 50% or 60% cut-off changes only the numbers.
+- **Close split** (`no_clear_majority`): `No view is clearly ahead: "A" has 18 of 40 respondents (45%), then "B", with 16 (40%).` No view is named as largest, because one or two answers could make it the wrong one. A tie says the views are level.
+- **Level:** `By Fairtake's cut-offs, this is a narrow majority, not a clear one.` It is on the details page and in the text report, not on the report page. When responses were read once, it adds that a count near a cut-off could change the label.
+- **For and against:** the same order, counts and then level.
+- **Older two-pass reports:** an unsettled result keeps its warning and gets no level line.
+
+**Measured** with `python -m eval.check_wording` on 92 saved single-call reports: the 74 of §18 and the 18 of §26. No LLM calls. 105 stance-level results. The old headline is wrong if its level or leader is not acceptable (8.3). The new one is wrong if the views it names as largest are not the largest in the key, or if it says that no view is clearly ahead and that is not acceptable.
+
+| | Old headline wrong | New headline wrong |
+|---|---|---|
+| Unseen (39) | 2 | 1 |
+| Second writer (21) | 0 | 0 |
+| Dev, and dev check (24) | 5 | 0 |
+| Fresh (21) | 7 | 0 |
+| **All (105)** | **14** | **1** |
+
+- **The one left:** u09 fee, run 2, says two views are level when the key has 19 and 17.
+- **A first version was wrong in 3** (u09 once, w2 twice): it named a largest view in close splits too. The close-split wording was added after seeing them, so the 1 is not an independent result.
+- **The stated count can be wrong as well:** exact in 62 results, 1 or 2 off in 28, 3 to 6 off in 15. The worst is 22 for 28 of 40 (poll 1, run 3).
+- **No leaks** in the rebuilt headlines.
+
+**Limits:** the two headlines make different claims, so 14 against 1 shows that the new one claims less, not that the analysis is better. The strict majority score is unchanged and stays the reported metric (14 of 21 on the fresh set). Whether readers understand results better needs people. A lead of about 10 points can still move between the close-split wording and the largest view.
+
+---
+
+## 28. Cost per analysis
+
+Added on 2026-12-30. `llm.prices` holds the standard price of `gpt-6-luna` on that date: $0.10 per million input tokens and $0.50 per million output tokens (OpenAI's model page). Every report's `meta.cost_usd` and the summaries of `eval.run_all`, overall and per poll, now carry a cost.
+
+`python -m eval.check_cost` replays the 18 analyses of §26 from their cache and makes no LLM call. It checks that each replay gives the saved report's results.
+
+| Poll | Responses | LLM calls | Cost per analysis (USD) |
+|---|---|---|---|
+| w1_tool_library | 42 | 4.0 | 0.00200 |
+| w2_early_training | 42 | 4.0 | 0.00204 |
+| w3_school_street | 40 | 4.3 | 0.00203 |
+| w4_sailing_club | 44 | 4.3 | 0.00255 |
+| w5_office_charity | 36 | 4.0 | 0.00158 |
+| w6_bike_shed | 40 | 4.3 | 0.00197 |
+| **All 18** | 41 | 4.2 | **0.00203** (0.00142 to 0.00264) |
+
+**Limits:** token cost only, without hosting or email. The provider's discount for cached input and its charge for cache writes aren't counted. Larger polls cost more and were not measured. The price has to be updated by hand when it changes.

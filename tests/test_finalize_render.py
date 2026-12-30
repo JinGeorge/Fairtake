@@ -119,7 +119,8 @@ def test_leak_checker():
 
 def test_find_leaks_lists_offending_strings():
     checker = LeakChecker(camera_texts().values(), QUESTION, [], 5)
-    assert find_leaks(WRITTEN, checker) == [WRITTEN.summaries["main"]["oppose"]]
+    [leak] = find_leaks(WRITTEN, checker)
+    assert (leak.stance, leak.text) == ("oppose", WRITTEN.summaries["main"]["oppose"])
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +183,9 @@ def test_no_response_text_reaches_the_report():
 def test_headline():
     text = build_report().overall_summary
     assert text.startswith("Support: 20 of 34; Oppose: 10 of 34; Entrances only: 4 of 34.")
-    assert '"Support" has a narrow majority, not a clear one.' in text
+    assert '"Support" is the largest view, with 20 of 34 respondents (59%). Next is "Oppose", with 10 (29%).' in text
+    assert "By Fairtake's cut-offs, this is a narrow majority, not a clear one." in text
+    assert text.index("20 of 34 respondents (59%)") < text.index("majority")
     assert "In total: 20 for, 10 against, 4 in favour only with conditions." in text
 
 

@@ -178,10 +178,45 @@ def scores(rows: dict[str, list[dict]], answers: dict[str, dict[str, bool]], vie
     return {name: f"{sum(v)} of {len(v)}" for name, v in parts.items()}
 
 
+def agreement(items: Sequence[dict], labels: dict[str, bool], others: dict[str, bool]) -> dict:
+    """How often two sets of labels agree, per measure, with the items they differ on."""
+    out = {}
+    for measure in RULES:
+        keys = [i["key"] for i in items if i["measure"] == measure]
+        pairs = [(labels[k], others[k]) for k in keys]
+        out[measure] = {"agreed": f"{sum(a == b for a, b in pairs)} of {len(pairs)}", "kappa": kappa(pairs),
+                        "differ": {k: labels[k] for k in keys if labels[k] != others[k]}}
+    return out
+
+
+def agree(path: Path) -> int:
+    """Compare a new file of labels for the same items with the first labels and the judge. No LLM call."""
+    def load(p: Path) -> Any:
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    items, new = load(OUT / "items.json"), load(path)
+    if {i["key"] for i in items} != set(new) or not all(isinstance(v, bool) for v in new.values()):
+        print("error: the file must label exactly the drawn items, each true or false", file=sys.stderr)
+        return 2
+    judge = {}
+    for measure, field in (("faithfulness", "supported"), ("coverage", "stated")):
+        answers = load(OUT / f"{measure}_answers.json")
+        judge |= {i["key"]: answers[i["poll"]][i["id"]][field] for i in items if i["measure"] == measure}
+    print(json.dumps({"with the first labels": agreement(items, new, load(LABELS)),
+                      "with the judge": agreement(items, new, judge)}, indent=2))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None, transport: Transport | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("items", "test"))
-    command = parser.parse_args(argv).command
+    parser.add_argument("command", choices=("items", "test", "agree"))
+    parser.add_argument("--labels", type=Path, help="agree: a JSON file {item key: true or false}")
+    args = parser.parse_args(argv)
+    command = args.command
+    if command == "agree":
+        if args.labels is None:
+            parser.error("agree needs --labels")
+        return agree(args.labels)
 
     def load(path: Path) -> Any:
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}

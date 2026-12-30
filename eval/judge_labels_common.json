@@ -1,0 +1,202 @@
+{
+ "c1": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c2": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c3": {
+  "shared": true,
+  "specific": false,
+  "new": true
+ },
+ "c4": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c5": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c6": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c7": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c8": {
+  "shared": false,
+  "specific": false,
+  "new": true
+ },
+ "c9": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c10": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c11": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c12": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c13": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c14": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c15": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c16": {
+  "shared": false,
+  "specific": true,
+  "new": true
+ },
+ "c17": {
+  "shared": false,
+  "specific": true,
+  "new": true
+ },
+ "c18": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c19": {
+  "shared": false,
+  "specific": false,
+  "new": true
+ },
+ "c20": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c21": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c22": {
+  "shared": false,
+  "specific": true,
+  "new": true
+ },
+ "c23": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c24": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c25": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c26": {
+  "shared": false,
+  "specific": true,
+  "new": true
+ },
+ "c27": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c28": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c29": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c30": {
+  "shared": false,
+  "specific": true,
+  "new": true
+ },
+ "c31": {
+  "shared": true,
+  "specific": false,
+  "new": true
+ },
+ "c32": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c33": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c34": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c35": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c36": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c37": {
+  "shared": false,
+  "specific": true,
+  "new": true
+ },
+ "c38": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ },
+ "c39": {
+  "shared": false,
+  "specific": false,
+  "new": false
+ },
+ "c40": {
+  "shared": true,
+  "specific": true,
+  "new": true
+ }
+}

@@ -172,6 +172,7 @@
     "heading": "main",
     "addressed_line": "34 of 34 respondents addressed this.",
     "result": "\"Support\" is the largest view, but 1 response was hard to classify. Depending on how they are counted, the result is a narrow majority or a clear majority.",
+    "level_line": null,
     "result_kind": "a narrow majority, not a clear one",
     "robustness": "Not settled: the two passes disagreed on 1 response, and that could change the result. Depending on how they are counted, it could also be a clear majority.",
     "show_contested": true,
@@ -260,5 +261,5 @@
   "run_line": null,
   "rerun_reason": null
  },
- "text": "Report: poll5_security_cameras\n\nSupport: 20 of 34; Oppose: 10 of 34; Entrances Only: 4 of 34. \"Support\" is the largest view, but 1 response was hard to classify, and the result lies between a narrow majority, not a clear one and a clear majority. In total: 20 for, 10 against, 4 in favour only with conditions. Comparing those for and against, the result is not settled. 6 responses were not counted (empty, off-topic or without a position).\n\nmain\nResult: a narrow majority, not a clear one (not settled: some responses were hard to classify)\n- Support: 20 of 34 respondents\n  Members of this group explained their support position in varied ways.\n- Oppose: 10 of 34 respondents\n  Members of this group explained their oppose position in varied ways.\n- Entrances Only: 4 of 34 respondents\n  Members of this group explained their entrances only position in varied ways.\n"
+ "text": "Report: poll5_security_cameras\n\nSupport: 20 of 34; Oppose: 10 of 34; Entrances Only: 4 of 34. \"Support\" is the largest view, but 1 response was hard to classify, and the result lies between a narrow majority, not a clear one and a clear majority. In total: 20 for, 10 against, 4 in favour only with conditions. Comparing those for and against, the result is not settled. 6 responses were not counted (empty, off-topic or without a position).\n\nmain\nBy Fairtake's cut-offs: a narrow majority, not a clear one (not settled: some responses were hard to classify)\n- Support: 20 of 34 respondents\n  Members of this group explained their support position in varied ways.\n- Oppose: 10 of 34 respondents\n  Members of this group explained their oppose position in varied ways.\n- Entrances Only: 4 of 34 respondents\n  Members of this group explained their entrances only position in varied ways.\n"
 }

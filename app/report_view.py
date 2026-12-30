@@ -22,8 +22,10 @@ from pipeline.wording import (
     KIND_PHRASE,
     contested_exclusions_sentence,
     group_sentence,
+    lead_sentence,
+    level_sentence,
+    percent,
     respondents,
-    stance_sentence,
 )
 from schema.report import GROUP_TYPES, Report, SubIssueReport
 
@@ -103,10 +105,6 @@ def _join_or(items: list[str]) -> str:
     return f"{', '.join(items[:-1])} or {items[-1]}"
 
 
-def _percent(count: int, total: int) -> int:
-    return round(100 * count / total) if total else 0
-
-
 # ---------------------------------------------------------------------------
 # View models
 # ---------------------------------------------------------------------------
@@ -166,7 +164,8 @@ class SideCounts(BaseModel):
 class DetailSubIssue(BaseModel):
     heading: str
     addressed_line: str
-    result: str  # the stance-level call, with its hedge
+    result: str  # the leading views as counts; for an unsettled call, why it isn't settled
+    level_line: str | None  # the stance-level call as a label; None when unsettled or there are no views
     result_kind: str
     robustness: str
     show_contested: bool  # false when each response was read once: there is nothing to show
@@ -231,6 +230,11 @@ def _lead_label(sub: SubIssueReport) -> str | None:
     return next((t.label for t in sub.themes if t.stance_id == lead_id), None)
 
 
+def _lead_sentence(sub: SubIssueReport) -> str:
+    return lead_sentence([(t.label, t.count) for t in sub.themes], sub.themes[0].of_total,
+                         sub.stance_result.kind)
+
+
 def _reasons(sub: SubIssueReport) -> tuple[bool, bool]:
     """(labels, variants): why an unsettled call is unsettled. Reports from before v2.4 carry no
     reason, and then the cause was always labels."""
@@ -242,7 +246,8 @@ VARIANTS_CAUSE = "some smaller views are close variants of it"
 
 
 def plain_result(sub: SubIssueReport) -> str:
-    """The one-sentence result for the simple view. A call that isn't settled is never stated as settled."""
+    """The result for the simple view, as counts (pipeline spec §27). The majority level is on the details
+    page only. A call that isn't settled is never stated as settled."""
     result = sub.stance_result
     lead = _lead_label(sub)
     if not sub.themes:
@@ -263,7 +268,7 @@ def plain_result(sub: SubIssueReport) -> str:
         if causes:
             return f'"{lead}" is the largest view, but {" and ".join(causes)}, so it isn\'t clear {doubt}.'
         return f'"{lead}" is the largest view, but it isn\'t clear {doubt}.'
-    return stance_sentence(result.kind, lead)
+    return _lead_sentence(sub)
 
 
 def detailed_result(sub: SubIssueReport) -> str:
@@ -278,7 +283,14 @@ def detailed_result(sub: SubIssueReport) -> str:
         causes = ([f"{hard} hard to classify"] if labels else []) + ([VARIANTS_CAUSE] if variants else [])
         return (f'"{lead}" is the largest view, but {" and ".join(causes)}. '
                 f"Depending on how they are counted, the result is {outcomes}.")
-    return stance_sentence(result.kind, lead)
+    return _lead_sentence(sub)
+
+
+def _level_line(sub: SubIssueReport) -> str | None:
+    result = sub.stance_result
+    if not sub.themes or result.robust is False:
+        return None
+    return level_sentence(result.kind, checked=result.robust is True)
 
 
 def _robustness(sub: SubIssueReport) -> str:
@@ -355,7 +367,7 @@ def simple_view(report: Report, question: str) -> SimpleReportView:
     subs = []
     for sub in report.sub_issues:
         labels = {t.stance_id: t.label for t in sub.themes}
-        bars = [Bar(label=t.label, x_of_y=t.x_of_y, percent=_percent(t.count, n),
+        bars = [Bar(label=t.label, x_of_y=t.x_of_y, percent=percent(t.count, n),
                     reason=first_sentence(t.summary)) for t in sub.themes]
         shared = [SharedPoint(point=p.point, who=_who_shares(p, labels)) for p in sub.common_ground]
         subs.append(SimpleSubIssue(heading=sub.description if several else None, result=plain_result(sub),
@@ -388,8 +400,8 @@ def _detail_sub(sub: SubIssueReport, n: int) -> DetailSubIssue:
     rows = [
         DetailRow(
             label=t.label, side=SIDE_NAME[t.group], count=t.count,
-            of_total=f"{t.count} of {n} ({_percent(t.count, n)}%)",
-            of_addressed=(f"{t.count} of {t.of_addressed} ({_percent(t.count, t.of_addressed)}%)"
+            of_total=f"{t.count} of {n} ({percent(t.count, n)}%)",
+            of_addressed=(f"{t.count} of {t.of_addressed} ({percent(t.count, t.of_addressed)}%)"
                           if sub.not_addressed else None),
             kind=THEME_KIND_NAME[t.kind], contested=t.contested,
         )
@@ -399,12 +411,13 @@ def _detail_sub(sub: SubIssueReport, n: int) -> DetailSubIssue:
     sides = None
     if g is not None:
         sides = SideCounts(for_=g.for_, against=g.against, conditional=g.conditional, alternative=g.alternative,
-                           sentence=group_sentence(g.kind, g.group, g.robust),
+                           sentence=group_sentence(g.kind, g.for_, g.against, n, g.robust),
                            flag_sentence=GROUP_FLAG_SENTENCE if sub.group_flags else None)
     addressed = f"{sub.addressed} of {n} respondents addressed this"
     if sub.not_addressed:
         addressed += f"; {sub.not_addressed} didn't"
     return DetailSubIssue(heading=sub.description, addressed_line=addressed + ".", result=detailed_result(sub),
+                          level_line=_level_line(sub),
                           result_kind=KIND_PHRASE[sub.stance_result.kind], robustness=_robustness(sub),
                           show_contested=sub.contested_count is not None, rows=rows, sides=sides, other_line=_other_line(sub))
 

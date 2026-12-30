@@ -1,19 +1,19 @@
 # Fairtake status
 
-Last updated: 2026-12-29. Update this file at the end of every build step, in the same commit.
+Last updated: 2026-12-30. Update this file at the end of every build step, in the same commit.
 
 ## Now and next
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** the full test of the LLM judge (roadmap item 7, spec §22). **Both measures passed, so its scores may be used, reported as unconfirmed.** Item 7 stays open for one thing: labels by a person.
-- **In progress:** nothing.
-- **Next: roadmap item 6, more useful common ground.**
-  - **Why:** some common-ground points are generic or only restate the result, and nothing checks them yet.
-  - **To do:** write a standard for a useful point, turn it into a judge question, and test that question as in spec §21 and §22 (rules first, planted errors, labels before the judge answers). Then score today's reports against it, and only then change the writing prompt.
-  - **Needed from the project owner:** agreement on what makes a point useful, and the number of LLM calls. The judge is `gpt-6-luna` and Claude labels (decided 2026-12-29).
-  - **Done when:** there is a written standard, and reports are scored against it.
-- **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
+- **Just finished:** cost per poll (item 10, spec §28), and a second blind AI labelling of the 70 judge items (item 7, spec §22).
+- **Next: a PR from `dev` to `main`** for the "Better reports" and "Stronger evidence" stages.
+  - **Needed from the project owner:** approval, and whether the PR waits for the labels by a person below.
+  - **Done when:** the PR is merged and `dev` is up to date with `main`.
+- **After that: roadmap item 9, the pilot.** It needs a group that agrees to take part, hosting, and a verified email domain.
+- **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
+- **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
+- **Still open in item 7: labels by a person.** Two Claude labellings exist; neither counts as a person's. Someone reads `results/judge-full/labelling.txt` (not tracked) without looking at the existing labels, and writes `{item key: true or false}` to a JSON file. `python -m eval.judge_full agree --labels <file>` then reports the agreement.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -75,10 +75,34 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Scores of today's summaries (unconfirmed):** 248 of 255 claims are supported by the responses; 32 of 41 reasons given by at least 2 people are stated. Smaller views are not covered worse than the largest ones (18 of 20 against 14 of 21).
   - **Limits:** two AI models agreeing, not a person; the judge also writes the summaries; and no real claim was labelled wrong, so catching subtle mistakes is untested.
   - **Seen in the same reports:** 2 majority calls were wrong and unwarned, both on the holiday-let fee (u09), as in one run of the unseen test.
+- **Standard and judge for common ground (2026-12-29):** a point is useful if it is shared by two sides, specific, and new (`python -m eval.common_ground`, spec §23). The judge was tested on 40 items labelled by Claude beforehand. 89 of 120 LLM calls used; no prompt or pipeline code changed.
+  - **Judge:** passed, 35 of 40 agreed (34 needed), 0 of 16 planted errors missed.
+  - **Today's points (unconfirmed):** 6 of 10 useful on the dev polls, 10 of 10 on the 12 polls of `evalset_unseen/`. But only 12 of 51 reports have a useful point, and 35 have none.
+  - **Limits:** the planted errors were easy to recognise, only 20 points were scored, and two AI models agree, not a person.
+- **More common ground found (2026-12-29):** the writing prompt now says how to look for shared concerns and states the three-person rule that code enforces (`python -m eval.find_common_ground`, spec §24). Measured on the 5 dev polls, 3 reports each; 151 of 160 LLM calls used.
+  - **Result:** reports with a useful point 10 of 15 (4 before), on all 5 polls (2 before); 13 of 18 points useful. Summaries are about as good: 179 of 188 claims supported, 57 of 68 shared reasons stated (59 before).
+  - **A first wording failed** because its summaries left out more reasons.
+  - **Side effect:** more summaries are replaced by a definition after the leak check, 4 instead of 1 in 15 reports. See "Now and next".
+  - **Limits:** a dev result, tuned on the same polls and scored by an unconfirmed judge. Item 8 has to confirm it.
+- **Only leaking texts are reworded (2026-12-29):** the rewrite call used to redo the whole answer without being told which words were the problem. It now gets only the failing texts and the repeated words, and no responses (`pipeline/prompts/rewrite.md`, `python -m eval.check_rewrite`, spec §25). The leak check is unchanged.
+  - **Result on 45 dev reports:** 16 needed a rewrite, all 16 passed, and no summary was replaced (4 of 15 before). The judge found the meaning kept: 80 of 80 claims supported, 18 of 19 shared reasons stated (17 before). 74 of 110 LLM calls used.
+  - **Limits:** a dev result; the rewrites repeat a few phrases from 4 polls; about a third of the reports need the fifth call; and one rewrite narrowed "carers" to "care workers".
+- **Fresh locked test set, one run (2026-12-29):** 6 new polls, 244 answers (`evalset_unseen3/`, `python -m eval.fresh_test`, spec §26), written by Gemini and labelled by a separate Claude session without the intended views. 203 of 220 LLM calls used.
+  - **Result: failed**, on majority calls only: 14 of 21 right, and wrong in all 3 reports on w4 (guest fee) and w6. The leading side was right each time.
+  - **Passed:** no leaks, minority recall 1.00, no replaced summaries, 2 of 3 planted shared concerns found, and summaries within 5 points of the old writing prompt.
+  - **Common ground gained little here:** 9 of 18 reports with a useful point, 8 with the old prompt. The dev gain (4 to 10 of 15) did not repeat.
+  - **Limits:** the project owner chose not to label, so no person checked the labels. Writer and labeller agree on 243 of 244 answers, so the set is clearer than intended.
+- **Counts first, level as a label (2026-12-30):** the report page gives the largest view and the next one with counts and shares; the majority level moved to the details page, marked as depending on Fairtake's cut-offs. Close splits say that no view is clearly ahead (`python -m eval.check_wording`, spec §27). No prompt, count or majority rule changed; no LLM calls.
+  - **Measured on 92 saved single-call reports (105 results):** the old headline was wrong in 14, the new one in 1, where it calls a 19 to 17 lead level. No leaks.
+  - **A first version was wrong in 3,** because it named a largest view in close splits. The fix was made after seeing those cases, so 1 is not an independent result.
+  - **Limits:** the counts themselves are exact in only 62 of 105 results, 1 or 2 off in 28, and 3 to 6 off in 15. Whether readers judge results better is untested.
+- **Cost per poll (2026-12-30):** `prices` in `config.yaml` holds OpenAI's standard price for `gpt-6-luna`, and eval summaries show the cost, also per poll. Replaying the 18 fresh-set analyses from cache (`python -m eval.check_cost`, spec §28) gives **about $0.002 per analysis** of 36 to 44 responses (0.0014 to 0.0026), for 4 or 5 calls. No LLM calls.
+- **Second blind labelling of the judge items (2026-12-30):** the project owner asked Claude to label the 70 items again, without seeing the first labels. It agrees with the first labels on 69 of 70, and with the judge on 38 of 40 (faithfulness) and 28 of 30 (coverage).
+  - **What it shows:** the labels are repeatable. **It isn't the check by a person** that item 7 asks for: both labellers are the same Claude model.
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 5 are done, and item 7 except for labels by a person. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, item 7 except for labels by a person, item 8, whose run failed on one check, and item 10. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -93,17 +117,16 @@ The original build order is complete: the evaluation set, the pipeline and the w
 
 ### 3. Stronger evidence
 
-6. **More useful common ground.** Some points are generic or only restate the result.
-   - *Done when:* there is a written standard for a useful point, and reports are scored against it (needs item 7).
+6. ~~**More useful common ground.**~~ Done 2026-12-29, see above.
+   - ~~**6b. Fewer summaries lost to the leak check.**~~ Done 2026-12-29, see above.
 7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
    - *Done when:* judge scores are reported with their agreement with the hand labels.
-   - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labels by a person are missing.
-8. **A fresh locked test set.** Every existing poll has been used. Item 5 changed a rule and item 6 will change prompts or rules, so they need new unseen polls, with labels checked by a person.
+   - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labelled again by Claude on 2026-12-30. Labels by a person are missing.
+8. ~~**A fresh locked test set.**~~ Run once on 2026-12-29 and failed on majority calls, see above. Its labels were not checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.
    - *Done when:* one real poll has run from invite to report, with members' feedback on whether it was fair.
-10. **Cost per poll.** Fill in `prices` in `config.yaml`.
-    - *Done when:* eval results show a cost per poll.
+10. ~~**Cost per poll.**~~ Done 2026-12-30, see above.
 
 ## Step 6 notes (end-to-end check)
 
@@ -188,14 +211,14 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 - **Poll 5, 1 wrong call (run 2).** Call 1 split `support` into 17 + 3 (`support_with_safeguards`), giving a plurality instead of a narrow majority. The v2.4 variant check flagged it, its first catch in a live run.
 - **Labels wrong in all 3 runs:** poll 3 r25, r28 and r34 (allow, with a mild suggestion, read as allow with restrictions) and poll 4 r03 (supports both, after a warning period, read as conditional on fines). Both passes agreed, so none was contested. None changed a call.
 - The v2.4 check of 2026-12-10 had 20 of 20 calls correct over 2 runs per poll. No prompt or pipeline change since then explains the drop; poll 4 fines sits on the threshold, and 2 runs were too few to show it.
-- Tokens for all 30 runs: about 192k input, 85k output. No cost figure (`prices` is empty).
+- Tokens for all 30 runs: about 192k input, 85k output. No cost figure (`prices` was empty then).
 
 ## Known gaps (deferred)
 
-- Majority calls are not all correct, mostly when a count sits on a threshold (poll 4 fines).
+- Majority calls are not all correct, mostly when a count sits near a threshold (poll 4 fines, w4, w6). The report page no longer states the level, but the counts can be a few responses off too (spec §27).
 - The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality is scored only by an LLM judge that no person has checked (spec §22). Reasons given by one person, common ground and `must_mention` are not scored.
-- `prices` in `config.yaml` is empty, so there are no cost figures.
+- Cost figures use the standard token price only. Results from before 2026-12-30 have none, and polls much larger than 44 responses were not costed.
 - **There is no warning on doubtful results** (3 of 69 calls wrong and unwarned in the unseen test). Two count-only rules were tested and rejected (spec §18).
 - App: emails have been sent for real only to one address, through a shared test sender. Sending to members needs our own verified domain; later bounces don't show in the app.
 - **A name the names call misses** is kept out of the report only by the writing instructions and the privacy review, as are descriptions that point to someone without a name.

@@ -23,7 +23,10 @@ llm:
   strict_schema: true           # used by json_schema only
   extra_body:                   # extra request fields, sent as is, to every call
     reasoning_effort: low       # gpt-6-luna: none | low | medium | high | xhigh
-  prices: {}                    # optional, USD per million tokens: {model: {input: 0.0, output: 0.0}}
+  prices:                       # USD per million tokens, for the cost in eval results; a model left out has no cost figure
+    # OpenAI's standard price on 2026-12-30 (developers.openai.com/api/docs/models/gpt-6-luna). Its discount for
+    # cached input and its charge for cache writes are not counted.
+    gpt-6-luna: {input: 0.10, output: 0.50}
   models:                       # one model per call; change any line on its own
     call3_write: gpt-6-luna     # writes the summaries and common ground
     call4_privacy: gpt-6-luna   # reviews the finished text

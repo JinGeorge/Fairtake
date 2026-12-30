@@ -162,6 +162,17 @@ class WriteWire(_Model):
         return WriteOutput(summaries=summaries, common_ground=common)
 
 
+class RewrittenText(_Model):
+    id: str
+    text: str
+
+
+class RewriteWire(_Model):
+    """The rewrite of leaking texts (spec §25)."""
+
+    texts: list[RewrittenText]
+
+
 # ---------------------------------------------------------------------------
 # Baseline LLM outputs (spec §7). Lists only, no maps, so they work with
 # OpenAI strict structured output; every field is required.
