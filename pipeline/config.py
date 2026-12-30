@@ -144,6 +144,7 @@ class AppConfig(_Settings):
     max_response_chars: int = Field(default=1000, ge=1)
     max_question_chars: int = Field(default=500, ge=1)
     max_sub_questions: int = Field(default=5, ge=0)
+    min_links_per_poll: int = Field(default=5, ge=1)
     max_links_per_poll: int = Field(default=200, ge=1)
     base_url: str = "http://127.0.0.1:8000"
     rate_limit_per_minute: int = Field(default=30, ge=1)

@@ -171,7 +171,7 @@ def test_the_link_is_emailed(client, outbox):
     request_link(client, "pat@example.test")
     (to, link), = outbox
     assert to == "pat@example.test"
-    assert re.fullmatch(r"http://127\.0\.0\.1:8000/signin/[A-Za-z0-9_-]{22}", link)
+    assert re.fullmatch(r"http://127\.0\.0\.1:\d+/signin/[A-Za-z0-9_-]{22}", link)
 
 
 def test_session_cookie_flags_dev(client, outbox):

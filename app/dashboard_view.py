@@ -28,6 +28,8 @@ STATUS_LABELS = {
     "analysed": "Report ready",
     "failed": "Analysis failed",
 }
+ANONYMITY_LINE = ("Responses are anonymous. You'll see how many arrive, then a summary report once they are "
+                  "analysed, but never individual answers.")
 STAGE_LABELS = {
     None: "Waiting for the analysis to start…",
     "decrypting": "Preparing the responses…",
@@ -84,6 +86,7 @@ class PollPage(BaseModel):
     can_revoke_share_links: bool
     can_shred: bool
     retention_line: str | None
+    anonymity_line: str | None  # until there is a report
     all_links_used_line: str | None  # open, every link used: nothing more can arrive
     too_few_line: str | None  # before Analyse, below the pipeline's size gate
 
@@ -177,6 +180,7 @@ def poll_page(session: Session, poll: Poll, retention_days: int, min_respondents
         can_revoke_share_links=links > 0,
         can_shred=bool(runs) and not shredded and poll.status != "analysing",
         retention_line=retention_line,
+        anonymity_line=None if runs or shredded else ANONYMITY_LINE,
         all_links_used_line=used_up,
         too_few_line=few,
     )

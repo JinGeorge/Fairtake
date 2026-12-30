@@ -51,8 +51,8 @@ def test_draft_links_work_only_after_publish(session, master_key, new_poll):
 @pytest.mark.parametrize("kwargs, message", [
     ({"question": "   "}, "empty"),
     ({"question": "x" * 501}, "longer than"),
-    ({"n_links": 0}, "between"),
-    ({"n_links": 1001}, "between"),
+    ({"n_links": 0}, "at least"),
+    ({"n_links": 1001}, "at most 200 member links"),
     ({"sub_questions": ["a", " "]}, "empty"),
     ({"sub_questions": [f"s{i}" for i in range(6)]}, "at most"),
     ({"closes_at": datetime(2020, 1, 1, tzinfo=UTC)}, "past"),

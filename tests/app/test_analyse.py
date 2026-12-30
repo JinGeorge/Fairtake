@@ -221,26 +221,27 @@ def test_common_ground_says_who_shares_it(session, engine, sessions, settings, c
 
 def test_too_few_responses_is_honoured(session, engine, sessions, settings, closed_poll):
     # Uses the shipped config on purpose: this fails if the gate is turned off again.
-    poll_id = closed_poll(EXTEND)
+    poll_id = closed_poll(EXTEND[:2])
     job, status, model = analyse(session, engine, sessions, settings, poll_id)
     assert status == "done" and model.calls == []
     data = reports(session, poll_id)[0].report_json
-    assert data["status"] == "too_few_responses" and data["n_received"] == 4
+    assert data["status"] == "too_few_responses" and data["n_received"] == 2
     assert data["sub_issues"] == []
 
 
-def test_five_responses_get_a_full_report(session, engine, sessions, settings, closed_poll):
-    poll_id = closed_poll(EXTEND + KEEP[:1])
+@pytest.mark.parametrize("texts", [EXTEND[:2] + KEEP[:1], EXTEND])  # 3 answers, and 4
+def test_a_few_responses_get_a_full_report(session, engine, sessions, settings, closed_poll, texts):
+    poll_id = closed_poll(texts)
     analyse(session, engine, sessions, settings, poll_id)
     data = reports(session, poll_id)[0].report_json
-    assert data["status"] == "ok" and data["n_respondents"] == 5
+    assert data["status"] == "ok" and data["n_respondents"] == len(texts)
 
 
 def test_size_gate_counts_usable_responses(session, engine, sessions, settings, closed_poll):
-    poll_id = closed_poll(EXTEND + ["..."])  # five received, four usable
+    poll_id = closed_poll(EXTEND[:2] + ["..."])  # three received, two usable
     analyse(session, engine, sessions, settings, poll_id)
     data = reports(session, poll_id)[0].report_json
-    assert data["status"] == "too_few_responses" and data["n_received"] == 5
+    assert data["status"] == "too_few_responses" and data["n_received"] == 3
     assert data["sub_issues"] == []
 
 

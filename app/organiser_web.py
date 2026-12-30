@@ -17,6 +17,7 @@ import io
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -209,7 +210,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                  error: str | None = None, status: int = 200) -> HTMLResponse:
         return page(request, "poll_new.html", {
             "organiser": organiser, "values": values or {}, "error": error, "offsets": OFFSETS,
-            "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
+            "min_links": cfg.min_links_per_poll, "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
             "max_question": cfg.max_question_chars,
             "delivery": (values or {}).get("delivery", "email"), "email_now": (values or {}).get("email_now", True),
             "min_respondents": settings.config.pipeline.min_respondents}, status)
@@ -225,8 +226,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
     @app.post("/polls/new")
     def poll_create(request: Request, question: str = Form(""), sub_questions: str = Form(""),
                     links: str = Form(""), closes_at: str = Form(""), tz: str = Form("+00:00"),
-                    output: str = Form("page"), delivery: str = Form("links"), addresses: str = Form(""),
-                    email_now: str = Form(""), csrf_token: str = Form("")):
+                    delivery: str = Form("links"), addresses: str = Form(""), email_now: str = Form(""),
+                    csrf_token: str = Form("")):
         if not csrf.is_valid(request.cookies, csrf_token, secure):
             return bad_csrf(request)
         values = {"question": question, "sub_questions": sub_questions, "links": links,
@@ -263,12 +264,11 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
         if by_email:  # the links go out by email; the poll page shows the group link
             return back_to(created.poll_id)
         member_links = [member_link(cfg.base_url, t) for t in created.tokens]
-        if output == "csv":
-            return Response(links_csv(member_links), media_type="text/csv; charset=utf-8", headers={
-                "Content-Disposition": f'attachment; filename="fairtake-links-{str(created.poll_id)[:8]}.csv"'})
+        # The links are shown once and stored only as hashes, so the page itself carries the CSV.
         return page(request, "poll_links.html", {
             "organiser": organiser, "poll_id": created.poll_id, "question": question_text,
-            "links": member_links})
+            "links": member_links, "csv_href": f"data:text/csv;charset=utf-8,{quote(links_csv(member_links))}",
+            "csv_name": f"fairtake-links-{str(created.poll_id)[:8]}.csv"})
 
     # -- one poll -----------------------------------------------------------
 

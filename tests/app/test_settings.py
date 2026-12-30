@@ -5,6 +5,7 @@ import os
 
 import pytest
 
+from app.serve import default_port
 from app.settings import DEFAULT_DEV_DATABASE_URL, SettingsError, build_settings
 from pipeline.config import load_config
 
@@ -100,3 +101,8 @@ def test_error_messages_never_echo_the_key():
     with pytest.raises(SettingsError) as err:
         build_settings({"FAIRTAKE_MASTER_KEY": bad}, NO_CACHE)
     assert bad not in str(err.value)
+
+
+@pytest.mark.parametrize("url, port", [("http://127.0.0.1:8010", 8010), ("https://fairtake.example", 8000)])
+def test_the_app_listens_on_the_port_its_links_use(url, port):
+    assert default_port(url) == port

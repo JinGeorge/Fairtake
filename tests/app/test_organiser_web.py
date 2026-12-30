@@ -8,8 +8,11 @@ list, so a route added later is covered without anyone remembering to add it:
 
 import csv
 import io
+import re
 import uuid
 from datetime import UTC, datetime
+from html import unescape
+from urllib.parse import unquote
 
 import pytest
 from fastapi.routing import APIRoute
@@ -19,6 +22,7 @@ from report_samples import pet_report, stored
 from sqlalchemy import func, select
 
 from app.models import Job, Poll, PollEvent, Report, Response, ShareLink
+from pipeline.config import load_config
 
 SECRETS = [
     "SECRET-ALPHA I think the pool should open at six because of my shift work",
@@ -79,7 +83,7 @@ def _path(route, poll_id) -> str:
 
 
 FORM = {"question": "Another question?", "links": "2", "sub_questions": "", "closes_at": "",
-        "tz": "+00:00", "output": "page", "rerun_reason": "Checking a re-run", "confirm": "yes",
+        "tz": "+00:00", "rerun_reason": "Checking a re-run", "confirm": "yes",
         "email": "owner@example.test", "response": "x"}
 
 
@@ -193,14 +197,34 @@ def test_create_poll_shows_working_links_once_and_lists_it(app, owner, session):
     assert tokens[0] not in owner.get(f"/polls/{poll_id}").text  # never shown again
 
 
-def test_create_poll_as_csv(owner, session):
-    r = owner.post("/polls/new", data={"question": "Q?", "links": "3", "output": "csv",
-                                       "csrf_token": csrf_token(owner, "/polls")})
-    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
-    assert "attachment" in r.headers["content-disposition"]
-    rows = list(csv.reader(io.StringIO(r.text)))
-    assert rows[0] == ["link"] and len(rows) == 4 and all("/r/" in row[0] for row in rows[1:])
-    assert session.scalar(select(func.count()).select_from(Poll)) == 1
+def test_the_created_page_confirms_and_offers_the_links_as_csv(owner, session):
+    r = post(owner, "/polls/new", question="Q?", links="3")
+    poll = session.scalars(select(Poll)).one()
+    assert r.status_code == 200 and "Poll created" in r.text and f'href="/polls/{poll.id}"' in r.text
+    href, name = re.search(r'href="data:text/csv;charset=utf-8,([^"]+)" download="([^"]+)"', r.text).groups()
+    assert name == f"fairtake-links-{str(poll.id)[:8]}.csv"
+    rows = list(csv.reader(io.StringIO(unquote(unescape(href)))))
+    shown = re.search(r'<textarea id="links"[^>]*>([^<]*)</textarea>', r.text).group(1).split()
+    assert rows == [["link"], *([link] for link in shown)] and len(shown) == 3
+
+
+@pytest.mark.parametrize("form, message", [
+    ({"links": "4"}, "at least 5 member links"),
+    ({"delivery": "email", "addresses": "a@x.test b@x.test c@x.test d@x.test"}, "at least 5 email addresses"),
+])
+def test_a_poll_needs_five_links_or_addresses(db_url, master_key, sessions, session, form, message):
+    minimum = load_config().app.min_links_per_poll  # the real setting; other tests lower it
+    app, outbox = build_app(db_url, master_key, sessions, min_links_per_poll=minimum)
+    owner = sign_in(app, outbox)
+    r = post(owner, "/polls/new", question="Too small?", **form)
+    assert r.status_code == 422 and message in r.text and "Too small?" in r.text
+    assert session.scalar(select(func.count()).select_from(Poll)) == 0
+    assert post(owner, "/polls/new", question="Enough?", links="5").status_code == 200
+
+
+def test_my_polls_says_who_is_signed_in(owner):
+    page = owner.get("/polls").text
+    assert "Signed in as owner@example.test" in page and "what anyone wrote" not in page
 
 
 def test_closing_time_uses_the_chosen_offset(owner, session):
@@ -211,13 +235,13 @@ def test_closing_time_uses_the_chosen_offset(owner, session):
 
 @pytest.mark.parametrize("data, message", [
     ({"question": "", "links": "3"}, "question is empty"),
-    ({"question": "Q?", "links": "0"}, "number of links"),
+    ({"question": "Q?", "links": "0"}, "at least"),
     ({"question": "Q?", "links": "lots"}, "number of member links"),
     ({"question": "Q?", "links": "3", "closes_at": "2001-01-01T10:00"}, "in the past"),
     ({"question": "Q?", "links": "3", "closes_at": "2030-01-01T10:00", "tz": "+99:00"}, "time zone"),
 ])
 def test_create_poll_errors_keep_the_form(owner, session, data, message):
-    r = owner.post("/polls/new", data={"output": "page", "csrf_token": csrf_token(owner, "/polls"), **data})
+    r = owner.post("/polls/new", data={"csrf_token": csrf_token(owner, "/polls"), **data})
     assert r.status_code == 422 and message in r.text
     assert session.scalar(select(func.count()).select_from(Poll)) == 0
 
@@ -233,6 +257,7 @@ def test_poll_page_shows_the_count_only(owner, session):
     respond(TestClient(owner.app), tokens[1], SECRETS[1])
     page = owner.get(f"/polls/{poll_id}").text
     assert "2 of 3 responses received" in page and "Close the poll now" in page
+    assert "never individual answers" in page
 
 
 def test_hint_when_every_link_is_used(owner, session):
@@ -242,7 +267,7 @@ def test_hint_when_every_link_is_used(owner, session):
     respond(TestClient(owner.app), tokens[1], SECRETS[1])
     page = owner.get(f"/polls/{poll_id}").text
     assert "Every member link has been used" in page and "Close the poll now" in page
-    assert "Only 2 responses. With fewer than 5" in page  # the size gate, from config.yaml
+    assert "Only 2 responses. With fewer than 3" in page  # the size gate, from config.yaml
     post(owner, f"/polls/{poll_id}/close")
     page = owner.get(f"/polls/{poll_id}").text
     assert "Every member link has been used" not in page and "Analyse the responses" in page
@@ -250,7 +275,7 @@ def test_hint_when_every_link_is_used(owner, session):
 
 def test_new_poll_page_explains_the_size_gate(owner):
     page = owner.get("/polls/new").text
-    assert "With fewer than 5 usable responses" in page and "Members see how many links there are" in page
+    assert "With fewer than 3 usable responses" in page and "Members see how many links there are" in page
 
 
 def test_no_responses_hint_after_closing(owner, session):

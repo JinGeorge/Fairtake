@@ -24,6 +24,7 @@ from organiser_client import csrf_token, make_settings, request_link
 from app.email import SUBJECT, MailServerDown, NotDelivered, make_mailer, smtp_batch, smtp_mailer
 from app.main import create_app
 from app.settings import SmtpSettings
+from pipeline.config import load_config
 
 TO = "pat@example.test"
 TOKEN = "SECRET-TOKEN"
@@ -278,7 +279,7 @@ def test_the_emailed_link_signs_in_once(db_url, master_key, sessions, server, tr
     with TestClient(_smtp_app(db_url, master_key, sessions, server), follow_redirects=False) as client:
         request_link(client, TO)
         [msg] = server.messages
-        path = next(line for line in msg.get_content().splitlines() if "/signin/" in line).partition(":8000")[2]
+        path = next(line for line in msg.get_content().splitlines() if "/signin/" in line).partition(load_config().app.base_url)[2]
         data = {"csrf_token": csrf_token(client)}
         assert client.post(path, data=data).headers["location"] == "/polls"
         assert client.post(path, data=data).status_code == 400

@@ -51,7 +51,7 @@ def test_form_shows_question_and_privacy_note(client, new_poll):
     assert "Should dogs be allowed?" in page.text and "Off-lead?" in page.text
     assert "deleted no later than 14 days" in page.text and "AI" in page.text
     # Honest about counts: the size gate helps, but doesn't make views impossible to guess.
-    assert "With fewer than 5 usable responses" in page.text
+    assert "With fewer than 3 usable responses" in page.text
     assert "the counts can still make someone's view easy to guess" in page.text
     assert "tell whether you answered" not in page.text
     assert client.cookies.get(csrf.cookie_name(False))

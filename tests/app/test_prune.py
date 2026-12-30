@@ -149,6 +149,6 @@ def test_the_create_page_sends_a_pruned_organiser_to_sign_in(db_url, master_key,
         raise OrganiserGone("sign in again")
 
     monkeypatch.setattr("app.organiser_web.create_poll", gone)
-    r = client.post("/polls/new", data={"question": "Open later?", "links": "3", "tz": "+00:00", "output": "page",
+    r = client.post("/polls/new", data={"question": "Open later?", "links": "3", "tz": "+00:00",
                                         "csrf_token": csrf_token(client, "/polls")})
     assert (r.status_code, r.headers["location"]) == (303, "/signin")

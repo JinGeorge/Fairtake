@@ -18,8 +18,8 @@ LINKS_RE = re.compile(r'<textarea id="links"[^>]*>([^<]*)</textarea>')
 
 def make_settings(db_url, master_key, *, env="dev", pipeline: dict | None = None, **app_overrides) -> AppSettings:
     cfg = load_config()
-    if app_overrides:
-        cfg = cfg.model_copy(update={"app": cfg.app.model_copy(update=app_overrides)})
+    app_overrides = {"min_links_per_poll": 1, **app_overrides}  # most tests need only a link or two
+    cfg = cfg.model_copy(update={"app": cfg.app.model_copy(update=app_overrides)})
     if pipeline:
         cfg = cfg.model_copy(update={"pipeline": cfg.pipeline.model_copy(update=pipeline)})
     return AppSettings(env=env, database_url=db_url, master_key=master_key, config=cfg)
@@ -71,7 +71,7 @@ def create_poll_via_form(client: TestClient, *, question="Should the pool open l
                          sub_questions="", closes_at="", tz="+00:00") -> tuple[uuid.UUID, list[str]]:
     r = client.post("/polls/new", data={
         "question": question, "sub_questions": sub_questions, "links": str(links), "closes_at": closes_at,
-        "tz": tz, "output": "page", "csrf_token": csrf_token(client, "/polls")})
+        "tz": tz, "csrf_token": csrf_token(client, "/polls")})
     assert r.status_code == 200, r.text
     member_links = LINKS_RE.search(r.text).group(1).split()
     poll_id = uuid.UUID(re.search(r'href="/polls/([0-9a-f-]{36})"', r.text).group(1))

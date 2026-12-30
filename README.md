@@ -80,7 +80,7 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
    python -m app.worker
    ```
 
-Then open http://127.0.0.1:8000/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key: about $0.002 for a poll of 40 responses, at the price on 2026-12-30.
+Then open http://127.0.0.1:8010/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key: about $0.002 for a poll of 40 responses, at the price on 2026-12-30.
 
 When you create a poll with an email list, the worker sends the member links. With the default settings they are printed in the worker's terminal, not emailed.
 
