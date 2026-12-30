@@ -17,6 +17,7 @@
       <h2>{{ sub.heading }}</h2>
       <p class="aside">{{ sub.addressed_line }}</p>
       <p class="result">{{ sub.result }}</p>
+      {% if sub.level_line %}<p>{{ sub.level_line }}</p>{% endif %}
 
       <div class="table-wrap">
         <table class="views">

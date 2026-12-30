@@ -24,8 +24,9 @@ from pipeline.prepare import SCRUB_TOKENS
 from pipeline.wording import (
     GROUP_FALLBACK,
     group_sentence,
+    lead_sentence,
+    level_sentence,
     respondents,
-    stance_sentence,
 )
 from schema.report import (
     NOT_ADDRESSED,
@@ -273,9 +274,9 @@ def headline(
         parts.append(f"{prefix}{listing}." if listing else f"{prefix}no views were expressed.")
 
         result = sub.stance_result
-        lead_id = result.stance_id or (sub.themes[0].stance_id if sub.themes else None)
-        lead = labels[sub.id].get(lead_id) if lead_id else None
-        parts.append(stance_sentence(result.kind, lead))
+        if sub.themes:
+            views = [(labels[sub.id].get(t.stance_id, t.label), t.count) for t in sub.themes]
+            parts.append(f"{lead_sentence(views, n, result.kind)} {level_sentence(result.kind)}")
 
         g = sub.group_result
         if g is not None:
@@ -284,7 +285,7 @@ def headline(
                 counts += f", {g.conditional} in favour only with conditions"
             if g.alternative:
                 counts += f", {g.alternative} proposing a different approach"
-            parts.append(f"In total: {counts}. {group_sentence(g.kind, g.group, g.robust)}")
+            parts.append(f"In total: {counts}. {group_sentence(g.kind, g.for_, g.against, n, g.robust)}")
         if sub.other_count:
             parts.append(f"{sub.other_count} {respondents(sub.other_count)} gave a view that fits none of the groups above.")
         if sub.not_addressed:

@@ -37,7 +37,7 @@ def _theme_line(theme: Any, sub: Any) -> str:
 
 def _result_line(sub: Any) -> str:
     result = sub.stance_result
-    text = f"Result: {KIND_PHRASE[result.kind]}"
+    text = f"By Fairtake's cut-offs: {KIND_PHRASE[result.kind]}"
     if result.robust is False:
         text += f" (not settled: {unsettled_reason(result.unsettled_by)})"
     return text

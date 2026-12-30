@@ -8,7 +8,7 @@ Members say what they think in their own words, through single-use links. Nobody
 |---|---|
 | <img src="docs/images/response-form.png" alt="Response form with one text box and a privacy summary" width="400"> | <img src="docs/images/report.png" alt="Report showing five views with counts, and no majority" width="400"> |
 
-*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out.*
+*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out; since then, the result line has changed to lead with exact counts.*
 
 ## The idea
 
@@ -33,6 +33,7 @@ The version the app uses was tested on two sets of polls it had not been tuned o
 
 **Limits:**
 - All responses are synthetic, and no person checked the labels. No real group has used Fairtake yet.
+- A later test on 6 new polls got 14 of 21 majority calls right: a few misread answers can move a result across a cut-off. Reports now lead with exact counts and show the majority level as a label in the details, but the counts can be a few answers off too.
 - The 3 wrong majority calls came with no specific warning. Reports only carry a general note that responses were read once.
 - In a small poll, the counts can make someone's view easy to guess.
 

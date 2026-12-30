@@ -105,14 +105,16 @@ def test_simple_view_shows_every_view(client, published):
 def test_hedged_wording_survives_on_the_page(client, published):
     html = _get(client, f"/report/{published(dues_report(), rerun_reason='A late fix', runs=2)}")
     assert "hard to classify, so it isn&#39;t clear whether this is a majority." in html
-    assert "has a narrow majority" not in html
+    assert "narrow majority" not in html
     assert "This is analysis run 2." in html
 
 
 def test_sub_issues_each_get_a_block(client, published):
     html = _get(client, f"/report/{published(parking_report())}")
     assert "Time limits on visitor parking" in html and "Fines for overstaying" in html
-    assert "There is no clear majority." in html
+    assert "No view is clearly ahead:" in html and "18 of 40 respondents (45%)" in html and "majority" not in html
+    details = _get(client, f"/report/{published(parking_report())}/details")
+    assert "By Fairtake&#39;s cut-offs, there is no clear majority." in details
 
 
 def test_details_view(client, published):

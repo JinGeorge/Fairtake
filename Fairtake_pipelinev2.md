@@ -268,7 +268,7 @@ elif top > 0.5:                        kind = "narrow_majority"
 elif top - second >= PLURALITY_MARGIN: kind = "plurality"
 else:                                  kind = "no_clear_majority"
 ```
-**Configurable:** `CLEAR_MAJORITY` (default 0.60), `PLURALITY_MARGIN` (default 0.10). The renderer always words `narrow_majority` as "a narrow majority, not a clear one".
+**Configurable:** `CLEAR_MAJORITY` (default 0.60), `PLURALITY_MARGIN` (default 0.10). The renderer always words `narrow_majority` as "a narrow majority, not a clear one", after the counts (§27).
 
 Applied at two levels:
 - **Stance level:** over all stances except `other` and `not_addressed`. The largest stance gets the resulting `kind` (if it is `majority`, `narrow_majority` or `plurality`); every other stance is `minority`.
@@ -324,6 +324,7 @@ Prompt requirements:
 4. **Ordering:** themes sorted by count, descending, within each sub-issue.
 5. **Overall summary** is built from a **code template**, never by the LLM, and names every stance with at least one member.
    - If `n_invited` is present it opens with the response rate: `"{n_respondents} of {n_invited} invited members gave a usable response."` Majority wording always says "of respondents", never "of members".
+   - **Changed in §27:** after the counts of every view, the largest view and the next one with shares, then the majority level as a label. The two templates below are the older wording.
    - Robust result: `"{for} of {n} respondents support {sub_issue}; {against} oppose; {conditional} support it only with conditions. There is no clear majority."`
    - Result that is not robust (two-pass): the counts as above, then `"{leading} is the largest view, but {contested_count} responses were hard to classify and the result lies between {kind} and {alt_kinds}."` The `kind` is never stated as a plain fact.
    - Two-pass: when `contested_exclusions` > 0, add: `"{k} responses could reasonably have been counted or left out."` When a sub-issue has `group_flags`, add: `"Some responses did not fit the for/against grouping of their view, so the totals for and against are less certain."`
@@ -599,6 +600,7 @@ Fairtakev1/
     run_all.py
     decide.py                 # keep-or-switch rule (8.6)
     check_doubt.py            # rejected rules for warning on doubtful results (18)
+    check_wording.py          # level wording against count wording, on saved results (27)
     second_writer.py          # imports, locks and decides on the second unseen set (8.7)
   results/
   tests/                      # unit tests for all deterministic code
@@ -1116,3 +1118,34 @@ Run once on the locked set as committed in `14152b5`. 203 of 220 LLM calls: 113 
 - **Limits:** no person checked the labels or the judge; 6 synthetic polls; both failing questions sit 1 or 2 answers from a cut-off, by the plan's own counts.
 
 The set stays locked and is now used: later versions can be compared on it, but it can't confirm them. The fix is decided with the project owner.
+
+---
+
+## 27. Counts first, level as a label
+
+Written on 2026-12-30, after §26. Most wrong majority calls name the right leading side and only its level wrong, because a count sits near a cut-off. The headline stated that level and nothing else, so one or two misplaced answers changed all that a reader saw.
+
+**Change** (`pipeline/wording.py`), in wording only. Counts, cut-offs, `kind`, the schema and the prompts are the same, and stored reports get the new wording when opened.
+
+- **Result:** `"Support" is the largest view, with 20 of 35 respondents (57%). Next is "Against", with 10 (29%).` Crossing the 50% or 60% cut-off changes only the numbers.
+- **Close split** (`no_clear_majority`): `No view is clearly ahead: "A" has 18 of 40 respondents (45%), then "B", with 16 (40%).` No view is named as largest, because one or two answers could make it the wrong one. A tie says the views are level.
+- **Level:** `By Fairtake's cut-offs, this is a narrow majority, not a clear one.` It is on the details page and in the text report, not on the report page. When responses were read once, it adds that a count near a cut-off could change the label.
+- **For and against:** the same order, counts and then level.
+- **Older two-pass reports:** an unsettled result keeps its warning and gets no level line.
+
+**Measured** with `python -m eval.check_wording` on 92 saved single-call reports: the 74 of §18 and the 18 of §26. No LLM calls. 105 stance-level results. The old headline is wrong if its level or leader is not acceptable (8.3). The new one is wrong if the views it names as largest are not the largest in the key, or if it says that no view is clearly ahead and that is not acceptable.
+
+| | Old headline wrong | New headline wrong |
+|---|---|---|
+| Unseen (39) | 2 | 1 |
+| Second writer (21) | 0 | 0 |
+| Dev, and dev check (24) | 5 | 0 |
+| Fresh (21) | 7 | 0 |
+| **All (105)** | **14** | **1** |
+
+- **The one left:** u09 fee, run 2, says two views are level when the key has 19 and 17.
+- **A first version was wrong in 3** (u09 once, w2 twice): it named a largest view in close splits too. The close-split wording was added after seeing them, so the 1 is not an independent result.
+- **The stated count can be wrong as well:** exact in 62 results, 1 or 2 off in 28, 3 to 6 off in 15. The worst is 22 for 28 of 40 (poll 1, run 3).
+- **No leaks** in the rebuilt headlines.
+
+**Limits:** the two headlines make different claims, so 14 against 1 shows that the new one claims less, not that the analysis is better. The strict majority score is unchanged and stays the reported metric (14 of 21 on the fresh set). Whether readers understand results better needs people. A lead of about 10 points can still move between the close-split wording and the largest view.

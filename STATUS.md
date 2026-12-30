@@ -1,18 +1,18 @@
 # Fairtake status
 
-Last updated: 2026-12-29. Update this file at the end of every build step, in the same commit.
+Last updated: 2026-12-30. Update this file at the end of every build step, in the same commit.
 
 ## Now and next
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** roadmap item 8 (spec §26). Today's version ran once on a fresh locked set, and **failed on one of eight checks**: the majority call was wrong on 2 of 6 polls (at most 1 allowed).
-- **Next: decide with the project owner how to deal with majority calls near a cut-off.**
-  - **Why:** in both polls the report names the right leading side, but 1 or 2 misplaced answers put its lead one level too low ("plurality" instead of "narrow majority", "narrow majority" instead of "majority"), in all 3 reports and without a warning.
-  - **Already ruled out:** warnings based on counts (spec §18, too many false alarms). The full pipeline makes more calls and was not shown to help enough (spec §8.7).
-  - **Options:** lead with the exact counts and soften the level words, so one answer changes less of what readers see; improve the grouping prompt; or accept it and state the limit in the report.
-  - **Needed from the project owner:** which option. A changed prompt or rule needs another unseen set to be confirmed.
-  - **Done when:** the choice is made, built if needed, and its effect on saved reports is measured.
+- **Just finished:** results now lead with exact counts, and the majority level is a label on the details page (spec §27). It makes a wrong level less visible; it doesn't make the grouping more accurate.
+- **Next: roadmap item 10, cost per poll.**
+  - **Why:** there are no cost figures, because `prices` in `config.yaml` is empty.
+  - **What to do:** fill in the current price of `gpt-6-luna` from the provider's price page, with the date, and show the cost per poll in the eval results.
+  - **Needed from the project owner:** nothing, unless a new paid run is wanted.
+  - **Done when:** eval results show a cost per poll.
+- **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
 - **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
 - **Still open in item 7:** a person labels the same 70 items (`results/judge-full/labelling.txt`, not tracked) without looking at Claude's labels, and the agreement is reported.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
@@ -93,6 +93,10 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Passed:** no leaks, minority recall 1.00, no replaced summaries, 2 of 3 planted shared concerns found, and summaries within 5 points of the old writing prompt.
   - **Common ground gained little here:** 9 of 18 reports with a useful point, 8 with the old prompt. The dev gain (4 to 10 of 15) did not repeat.
   - **Limits:** the project owner chose not to label, so no person checked the labels. Writer and labeller agree on 243 of 244 answers, so the set is clearer than intended.
+- **Counts first, level as a label (2026-12-30):** the report page gives the largest view and the next one with counts and shares; the majority level moved to the details page, marked as depending on Fairtake's cut-offs. Close splits say that no view is clearly ahead (`python -m eval.check_wording`, spec §27). No prompt, count or majority rule changed; no LLM calls.
+  - **Measured on 92 saved single-call reports (105 results):** the old headline was wrong in 14, the new one in 1, where it calls a 19 to 17 lead level. No leaks.
+  - **A first version was wrong in 3,** because it named a largest view in close splits. The fix was made after seeing those cases, so 1 is not an independent result.
+  - **Limits:** the counts themselves are exact in only 62 of 105 results, 1 or 2 off in 28, and 3 to 6 off in 15. Whether readers judge results better is untested.
 
 ## Roadmap
 
@@ -210,7 +214,7 @@ Majority calls leave out the group level of the two `choice` polls (1 and 3), wh
 
 ## Known gaps (deferred)
 
-- Majority calls are not all correct, mostly when a count sits on a threshold (poll 4 fines).
+- Majority calls are not all correct, mostly when a count sits near a threshold (poll 4 fines, w4, w6). The report page no longer states the level, but the counts can be a few responses off too (spec §27).
 - The 12 unseen polls have been used once, so there is no unseen set left.
 - Summary quality is scored only by an LLM judge that no person has checked (spec §22). Reasons given by one person, common ground and `must_mention` are not scored.
 - `prices` in `config.yaml` is empty, so there are no cost figures.

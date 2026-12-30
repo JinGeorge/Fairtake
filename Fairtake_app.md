@@ -198,8 +198,9 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 ### 8.1 Simple view (the default page at the report link)
 
 - **The question,** as a heading, and "N members gave a view". If `n_invited` is known: "M links were issued; N usable responses came back". It counts links, not members, because the app can't tell who used a link (§3). The pipeline's own text headline (pipeline §4.9) keeps its wording; the app doesn't show it.
-- **The result in one plain sentence,** from a fixed template. It must keep the hedge:
-  - "a narrow majority, not a clear one" stays;
+- **The result as counts,** from a fixed template (changed 2026-12-30, pipeline spec §27): the largest view and the next one, with counts and shares. Example: "Support is the largest view, with 20 of 35 respondents (57%). Next is Against, with 10 (29%)."
+  - the majority level isn't stated here, only in the details view;
+  - a close split says "No view is clearly ahead" and gives both counts; a tie says the views are level;
   - a call that isn't robust is never stated as settled. Example: "Support is the largest view, but a few responses were hard to classify, so it isn't clear whether this is a majority."
 - **One bar per view,** in report order, with "X of Y". **Every view is shown, including those held by one or two people.**
 - **One line per view on why people hold it.** This is the first sentence of the theme summary, or a `gist` field if one is added (§8.4). Views below `min_group` show their definition, as in the pipeline.
@@ -212,7 +213,8 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 ### 8.2 Details view
 
 - **Both denominators per sub-issue:** of all respondents, and of those who addressed it.
-- **The side-level call** (for, against, conditional, alternative) beside the stance-level call.
+- **The majority level,** after the counts and worded as a label: "By Fairtake's cut-offs, this is a narrow majority, not a clear one." When responses were read once, it adds that a count near a cut-off could change the label.
+- **The side-level call** (for, against, conditional, alternative) beside the stance-level call, also counts first.
 - **Robustness:** settled or not, with the alternative outcomes (`alt_kinds`), and how many labels were contested. When responses were read once it says "Not checked", and the "Hard to classify" column is left out.
 - **What the terms mean:** majority ≥ 60%, narrow majority above 50%, plurality = a lead of at least 10 points, no clear majority.
 - **Excluded responses** by reason, and the contested-exclusion count.

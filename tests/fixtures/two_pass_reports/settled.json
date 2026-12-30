@@ -136,7 +136,7 @@
   "sub_issues": [
    {
     "heading": null,
-    "result": "A clear majority favours \"Allow freely\".",
+    "result": "\"Allow freely\" is the largest view, with 28 of 40 respondents (70%). Next is \"Allow with restrictions\", with 10 (25%).",
     "bars": [
      {
       "label": "Allow freely",
@@ -184,7 +184,8 @@
    {
     "heading": "Whether pets should be allowed freely, allowed with restrictions, or banned.",
     "addressed_line": "40 of 40 respondents addressed this.",
-    "result": "A clear majority favours \"Allow freely\".",
+    "result": "\"Allow freely\" is the largest view, with 28 of 40 respondents (70%). Next is \"Allow with restrictions\", with 10 (25%).",
+    "level_line": "By Fairtake's cut-offs, this is a clear majority.",
     "result_kind": "a clear majority",
     "robustness": "Settled: the two passes disagreed on 2 responses, and the result is the same whichever way they are counted.",
     "show_contested": true,
@@ -253,5 +254,5 @@
   "run_line": null,
   "rerun_reason": null
  },
- "text": "Report: poll3_pet_policy\n\nAllow freely: 28 of 40; Allow with restrictions: 10 of 40; Ban pets: 2 of 40. A clear majority favours \"Allow freely\".\n\nWhether pets should be allowed freely, allowed with restrictions, or banned.\nResult: a clear majority\n- Allow freely: 28 of 40 respondents\n  Members say pets are part of home and family life, and can support companionship, wellbeing, community, and housing appeal. Some also argue that responsible owners should not be penalized for others’ conduct, and that existing rules can address problems such as barking.\n- Allow with restrictions: 10 of 40 respondents\n  Members support pets being permitted while proposing measures such as registration, limits on numbers or size, supervision in shared areas, and responsibility for damage or mess. Some point to nuisance concerns, including persistent barking, as a reason for rules or case-by-case responses.\n- Ban pets: 2 of 40 respondents\n  Supports prohibiting pets in the building.\nCommon ground:\n- Pets should be allowed in the building, though respondents differ on whether additional restrictions are needed.\n- Barking and other nuisance issues in shared living need to be addressed.\n"
+ "text": "Report: poll3_pet_policy\n\nAllow freely: 28 of 40; Allow with restrictions: 10 of 40; Ban pets: 2 of 40. A clear majority favours \"Allow freely\".\n\nWhether pets should be allowed freely, allowed with restrictions, or banned.\nBy Fairtake's cut-offs: a clear majority\n- Allow freely: 28 of 40 respondents\n  Members say pets are part of home and family life, and can support companionship, wellbeing, community, and housing appeal. Some also argue that responsible owners should not be penalized for others’ conduct, and that existing rules can address problems such as barking.\n- Allow with restrictions: 10 of 40 respondents\n  Members support pets being permitted while proposing measures such as registration, limits on numbers or size, supervision in shared areas, and responsibility for damage or mess. Some point to nuisance concerns, including persistent barking, as a reason for rules or case-by-case responses.\n- Ban pets: 2 of 40 respondents\n  Supports prohibiting pets in the building.\nCommon ground:\n- Pets should be allowed in the building, though respondents differ on whether additional restrictions are needed.\n- Barking and other nuisance issues in shared living need to be addressed.\n"
 }

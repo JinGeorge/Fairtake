@@ -4,6 +4,7 @@ from report_samples import dues_report, parking_report, pet_report, stored, too_
 
 from app.report_view import READ_ONCE, details_view, first_sentence, load_report, plain_result, simple_view
 from pipeline.config import load_config
+from pipeline.wording import NEAR_CUT_OFF
 
 PIPE = load_config().pipeline
 
@@ -39,8 +40,13 @@ def test_question_falls_back_to_the_poll_when_the_report_has_none():
     assert _simple(report, "From the poll row?").question == "From the poll row?"
 
 
-def test_clear_majority_wording():
-    assert _simple(pet_report()).sub_issues[0].result == 'A clear majority favours "Allow pets".'
+def test_the_result_leads_with_counts_and_the_level_is_only_in_the_details():
+    result = _simple(pet_report()).sub_issues[0].result
+    assert result == ('"Allow pets" is the largest view, with 32 of 40 respondents (80%). '
+                      'Next is "Allow only small pets", with 6 (15%).')
+    detail = _details(pet_report()).sub_issues[0]
+    assert detail.result == result
+    assert detail.level_line == "By Fairtake's cut-offs, this is a clear majority."  # two readings agreed
 
 
 def test_an_unsettled_call_is_never_stated_as_settled():
@@ -52,6 +58,7 @@ def test_an_unsettled_call_is_never_stated_as_settled():
     detail = _details(dues_report()).sub_issues[0]
     assert detail.result == ('"Approve the increase" is the largest view, but 3 responses were hard to classify. '
                              "Depending on how they are counted, the result is a narrow majority or no clear majority.")
+    assert detail.level_line is None  # never stated as a plain fact
     assert detail.robustness.startswith("Not settled")
     assert "no clear majority" in detail.robustness
 
@@ -85,7 +92,10 @@ def test_narrow_majority_keeps_its_hedge():
     report = dues_report()
     report.sub_issues[0].stance_result.robust = True
     report.sub_issues[0].stance_result.alt_kinds = []
-    assert _simple(report).sub_issues[0].result == '"Approve the increase" has a narrow majority, not a clear one.'
+    assert _simple(report).sub_issues[0].result == (
+        '"Approve the increase" is the largest view, with 21 of 40 respondents (52%). '
+        'Next is "Reject the increase", with 19 (48%).')
+    assert "a narrow majority, not a clear one" in _details(report).sub_issues[0].level_line
 
 
 def test_unsettled_wording_depends_on_which_outcomes_are_possible():
@@ -100,8 +110,9 @@ def test_several_sub_issues_each_get_their_own_result_and_no_overall_winner():
     view = _simple(parking_report())
     assert [s.heading for s in view.sub_issues] == ["Time limits on visitor parking", "Fines for overstaying"]
     limit, fines = view.sub_issues
-    assert limit.result == 'A clear majority favours "Bring in time limits".'
-    assert fines.result == "There is no clear majority."
+    assert limit.result.startswith('"Bring in time limits" is the largest view, with 30 of 40 respondents (75%).')
+    assert fines.result == ('No view is clearly ahead: "Fine overstayers" has 18 of 40 respondents (45%), '
+                            'then "No fines", with 16 (40%).')
     assert [b.label for b in fines.bars] == ["Fine overstayers", "No fines", "Warnings first"]
     assert limit.not_addressed_line == "4 respondents didn't address this."
     assert limit.other_line == "1 respondent gave a view that fits none of these."
@@ -162,7 +173,9 @@ def test_details_show_both_denominators_and_the_side_level_call():
     pets = _details(pet_report()).sub_issues[0]
     assert pets.rows[0].of_addressed is None  # everyone addressed it
     assert pets.sides.for_ == 32 and pets.sides.against == 8
-    assert pets.sides.sentence == "Comparing those for and against, a clear majority is in favour."
+    assert pets.sides.sentence == (
+        "Comparing those for and against, more are in favour: 32 of 40 respondents (80%) to 8 (20%). "
+        "By Fairtake's cut-offs, this is a clear majority.")
     assert pets.robustness.startswith("Settled")
 
 
@@ -200,6 +213,7 @@ def test_a_report_read_once_says_it_was_not_checked():
     view = _details(_read_once(pet_report()))
     assert view.sub_issues[0].robustness == f"Not checked. {READ_ONCE}"
     assert not view.sub_issues[0].show_contested
+    assert view.sub_issues[0].level_line == f"By Fairtake's cut-offs, this is a clear majority. {NEAR_CUT_OFF}"
     assert "once" in view.how_made and "twice" not in view.how_made and "two" not in view.how_made
 
 
