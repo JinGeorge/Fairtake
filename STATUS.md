@@ -6,14 +6,14 @@ Last updated: 2026-12-30. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** cost per poll (item 10, spec §28), and a second blind AI labelling of the 70 judge items (item 7, spec §22).
-- **Next: a PR from `dev` to `main`** for the "Better reports" and "Stronger evidence" stages.
-  - **Needed from the project owner:** approval, and whether the PR waits for the labels by a person below.
-  - **Done when:** the PR is merged and `dev` is up to date with `main`.
-- **After that: roadmap item 9, the pilot.** It needs a group that agrees to take part, hosting, and a verified email domain.
+- **Just finished:** the "Better reports" and "Stronger evidence" stages, merged to `main` in PR #29 (2026-12-30).
+- **Next: roadmap item 9, a pilot with a real group.**
+  - **Why:** all responses so far are synthetic, and no person has checked the evaluation labels.
+  - **What to do:** choose hosting, verify an email domain, and prepare the app for real use.
+  - **Needed from the project owner:** a group that agrees to take part and to who runs the poll, a hosting account, and a domain.
+  - **Done when:** one real poll has run from invite to report, with members' feedback on whether it was fair.
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
 - **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
-- **Still open in item 7: labels by a person.** Two Claude labellings exist; neither counts as a person's. Someone reads `results/judge-full/labelling.txt` (not tracked) without looking at the existing labels, and writes `{item key: true or false}` to a JSON file. `python -m eval.judge_full agree --labels <file>` then reports the agreement.
 - **Before a pilot (roadmap item 9):** a domain verified with an email service, so emails can reach members.
 
 ## Done
@@ -98,11 +98,12 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **Limits:** the counts themselves are exact in only 62 of 105 results, 1 or 2 off in 28, and 3 to 6 off in 15. Whether readers judge results better is untested.
 - **Cost per poll (2026-12-30):** `prices` in `config.yaml` holds OpenAI's standard price for `gpt-6-luna`, and eval summaries show the cost, also per poll. Replaying the 18 fresh-set analyses from cache (`python -m eval.check_cost`, spec §28) gives **about $0.002 per analysis** of 36 to 44 responses (0.0014 to 0.0026), for 4 or 5 calls. No LLM calls.
 - **Second blind labelling of the judge items (2026-12-30):** the project owner asked Claude to label the 70 items again, without seeing the first labels. It agrees with the first labels on 69 of 70, and with the judge on 38 of 40 (faithfulness) and 28 of 30 (coverage).
-  - **What it shows:** the labels are repeatable. **It isn't the check by a person** that item 7 asks for: both labellers are the same Claude model.
+  - **What it shows:** the labels are repeatable. **It isn't a check by a person:** both labellers are the same Claude model.
+  - **A flaw found afterwards:** the coverage labels followed the marking rule of the older judge prompt (§20), not the stricter one the judge uses (§21).
 
 ## Roadmap
 
-The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, item 7 except for labels by a person, item 8, whose run failed on one check, and item 10. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
+The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, as are item 7 (with labels by Claude, not a person), item 8 (its run failed on one check) and item 10. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
 
 ### 1. Before real use
 
@@ -119,9 +120,8 @@ The original build order is complete: the evaluation set, the pipeline and the w
 
 6. ~~**More useful common ground.**~~ Done 2026-12-29, see above.
    - ~~**6b. Fewer summaries lost to the leak check.**~~ Done 2026-12-29, see above.
-7. **Score summary quality.** Build the LLM judge for faithfulness, coverage and fair treatment, using a different model family from the pipeline, and calibrate it against about 100 hand labels.
-   - *Done when:* judge scores are reported with their agreement with the hand labels.
-   - *So far:* tested 2026-12-29 with labels by Claude and the pipeline's own model as the judge, see above. Labelled again by Claude on 2026-12-30. Labels by a person are missing.
+7. ~~**Score summary quality.**~~ Closed 2026-12-30. The LLM judge covers faithfulness, coverage and a first look at fair treatment, and is reported with its agreement with 70 labels, see above.
+   - *Differs from the plan:* the project owner decided that no person will label. Claude made both sets of labels, and the judge is the pipeline's own model, not another family. So its scores stay unconfirmed. `python -m eval.judge_full agree --labels <file>` can still compare labels by a person or another AI.
 8. ~~**A fresh locked test set.**~~ Run once on 2026-12-29 and failed on majority calls, see above. Its labels were not checked by a person.
    - *Done when:* the changed version is run once on the new set and reported, whatever the result.
 9. **A pilot with a real group.** All responses so far are synthetic. Needs items 1 to 3 first, a verified email domain, agreement in the group on who runs the poll, and the group's consent.

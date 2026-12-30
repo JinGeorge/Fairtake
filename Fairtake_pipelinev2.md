@@ -926,8 +926,9 @@ A planted item that the labeller finds supported or stated is not an error. Cohe
 | With the first labels | 40 of 40 | 29 of 30 (kappa 0.93) |
 | With the judge | 38 of 40 (kappa 0.86) | 28 of 30 (kappa 0.87) |
 
+- **Different rule for coverage:** these labels followed the wording of the older judge prompt (§20), which accepts a more general statement if the person would recognise their point. The judge follows the stricter rule of §21. Both coverage disagreements are items the judge marked as not stated. The labels weren't redone, since that would no longer be blind.
 - The one changed label is whether "grow food, herbs and flowers" states that people lack space of their own (u01 c2).
-- **This shows the labels are repeatable, not that they are right.** Both labellers are the same model, so they share blind spots. The judge's scores stay **unconfirmed** until a person labels the items: `python -m eval.judge_full agree --labels <file>`.
+- **This shows the labels are repeatable, not that they are right.** Both labellers are the same model, so they share blind spots. The project owner decided on 2026-12-30 that no person will label the items, so the judge's scores stay **unconfirmed**. Other labels can still be compared: `python -m eval.judge_full agree --labels <file>`.
 
 ---
 
