@@ -1,4 +1,7 @@
-"""Run the web app: ``python -m app.serve [--host 127.0.0.1] [--port 8000]``.
+"""Run the web app: ``python -m app.serve [--host 127.0.0.1] [--port N]``.
+
+The port comes from ``app.base_url`` in config.yaml unless ``--port`` is given, so the
+links the app makes open the app itself.
 
 Logging is set up first, so every log line is redacted (app spec §3.4), and
 uvicorn's access log, which records IP addresses, is off.
@@ -8,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from urllib.parse import urlsplit
 
 import uvicorn
 
@@ -16,10 +20,15 @@ from app.main import create_app
 from app.settings import SettingsError, load_settings
 
 
+def default_port(base_url: str) -> int:
+    """The port in ``base_url``, or 8000 when it has none (behind a proxy, for example)."""
+    return urlsplit(base_url).port or 8000
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="python -m app.serve")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--port", type=int, default=None, help="default: the port in app.base_url")
     args = p.parse_args()
     configure_logging()
     try:
@@ -27,7 +36,7 @@ def main() -> int:
     except SettingsError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    uvicorn.run(create_app(settings), host=args.host, port=args.port, access_log=False,
+    uvicorn.run(create_app(settings), host=args.host, port=args.port or default_port(settings.config.app.base_url), access_log=False,
                 log_config=None, server_header=False, date_header=False)
     return 0
 
