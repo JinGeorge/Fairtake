@@ -1,43 +1,86 @@
 # Fairtake
 
-Anonymous feedback consolidator for groups such as HOAs/strata committees, clubs and workplaces.
+**Ask your group a question and hear every view, not just the loudest.** Fairtake collects anonymous answers in people's own words and turns them into one fair report. It is made for groups such as homeowner and strata committees, clubs and workplaces.
 
-Members say what they think in their own words, through single-use links. Nobody, including the organiser, can read individual responses in the app: they are encrypted, read by an AI service, and deleted within 14 days of the report. When the poll closes, Fairtake produces a report with every view it found, how many people hold each one, whether there is a majority, and any common ground.
+<img src="docs/images/report.png" alt="A report on a swimming club poll. No view is clearly ahead: 17 of 42 support moving training to 6 am, 15 prefer 8 am, 7 would agree with conditions, and two people have views of their own. Two concerns are shared across views." width="760">
 
-| Member's response form | Report |
+*Real output from a test poll with 42 made-up responses, chosen because it is close. Views held by one person still appear.*
+
+- **Every view, with exact numbers.** The report lists each view it found and how many people hold it, and says so when no view is clearly ahead.
+- **Individual answers stay private.** An AI service reads them to write the report. The organiser sees how many responses arrived and the report, never what anyone wrote.
+- **The AI never does the counting.** It reads and labels; code counts and decides what is a majority.
+
+Fairtake is a portfolio project. It runs locally and no real group has used it yet.
+
+## How a poll works
+
+1. **Ask.** The organiser signs in with an emailed link and writes one open question, with sub-questions if the issue has separate parts.
+2. **Invite.** There are three ways to do it:
+
+   | | How people get their link | Good for |
+   |---|---|---|
+   | **With an email list** | Fairtake emails each person, or they get their link through one group link shared in a chat | Groups with a known list of members |
+   | **Hand out links** | The organiser passes on separate links, which stay on the poll page until the poll closes | Groups without email addresses |
+   | **Anyone with the link** | People enter their email address and are sent a link; up to 200 responses | Less serious questions |
+
+3. **Answer.** Each person opens their own single-use link and writes what they think. No account is needed.
+4. **Report.** The organiser closes the poll, or it closes at a set time. They run the analysis and share the report with a link.
+
+<img src="docs/images/my-polls.png" alt="My polls, with each poll in its own colour and the newest report shown largest" width="760">
+
+| Inviting people | Answering on a phone |
 |---|---|
-| <img src="docs/images/response-form.png" alt="Response form with one text box and a privacy summary" width="400"> | <img src="docs/images/report.png" alt="Report showing five views with counts, and no majority" width="400"> |
+| <img src="docs/images/new-poll.png" alt="Step 2 of a new poll, with three ways to invite people" width="460"> | <img src="docs/images/answering.png" alt="Two phone screens: asking for a link by email, and writing an answer" width="330"> |
 
-*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out; since then, the pages have been redesigned and the result line has changed to lead with exact counts.*
+Each poll has its own colour and shape. The results don't: every view gets the same dark tower, so nothing hints that one is better. The pages work on phones and without JavaScript. The design rules are in [UIDesign.md](UIDesign.md).
 
-## The idea
+## Why not just ask an LLM for a summary?
 
-LLM summaries tend to under-represent minority views and misstate close splits. So in Fairtake the LLM only **reads, labels and writes**: it sorts every response into a view, then describes each view in a sentence or two. **Code does the rest**: it counts, applies fixed majority rules, orders the views, and blocks quoted text from reaching the report. A final AI review looks for identifying details.
+LLM summaries tend to under-represent minority views and misstate close splits. So in Fairtake the LLM only **reads, labels and writes**: it sorts every response into a view, then describes each view in a sentence or two. **Code does the rest**: it counts, applies fixed majority rules, orders the views and blocks quoted text from reaching the report. A final AI review looks for identifying details.
 
 ```
 responses → scrub contact details → group by view (LLM) → count + majority rules (code)
           → remove names (LLM + code) → write summaries (LLM) → leakage checks (code) → privacy review (LLM) → report
 ```
 
+## Privacy
+
+- **Answers and links are never connected.** Using a link deletes it, and the stored answer has no time and no reference to the link.
+- **Answers are encrypted, then deleted** within 14 days of the first report. Email lists and stored links are encrypted too, and deleted when the poll closes.
+- **Small polls are protected.** With fewer than 3 usable responses, the report gives only the number received.
+- **No tracking.** There are no analytics or third-party scripts, and the app keeps no log of IP addresses.
+
+**What it can't promise:**
+- Whoever runs the server holds the encryption key, so members have to trust them.
+- The company that provides the AI service sees the text of the answers.
+- In a small group, or when nearly everyone agrees, the counts can make someone's view easy to guess.
+- Someone with several links or email addresses can answer more than once.
+
+The full privacy model and its known limits are in [Fairtake_app.md](Fairtake_app.md).
+
 ## Results
 
-The version the app uses was tested on two sets of polls it had not been tuned on, three times per poll:
+Each set of polls below was new to the version tested, and every poll was analysed three times. The newest test used the analysis the app has today; the first two used an earlier version that sorted answers in the same way.
 
-| | 12 unseen polls (695 responses) | 6 polls by another writer (250 responses) |
-|---|---|---|
-| Majority calls correct | 66 of 69 | 39 of 39 |
-| Minority views found | all | all |
-| Names or home numbers in reports | 0 | 0 |
+| | 12 polls (695 responses) | 6 polls by another writer (250 responses) | Newest test: 6 polls (244 responses) |
+|---|---|---|---|
+| Majority calls correct | 66 of 69 | 39 of 39 | **14 of 21** |
+| Minority views found | all | all | all |
+| Names or home numbers in reports | 0 | 0 | 0 |
 
-**The simpler version was kept.** The first pipeline read every response in two independent passes and flagged results the passes disagreed on. It made fewer labelling mistakes, but on the 12 unseen polls it did not produce better results, so by a rule fixed before the test the app switched to one reading. The second set agreed, and the two-pass code was removed.
+**The newest test failed on majority calls.** In 6 of the 7 misses the report named the right leading side but put its lead one level too low, because one or two answers were sorted into another view. Reports now lead with the exact counts and show the majority level only in the details. This makes such mistakes matter less, but doesn't fix the sorting.
+
+**The simpler version was kept.** The first pipeline read every response twice and flagged results where the two readings disagreed. It made fewer labelling mistakes but didn't give better results on the 12 polls, so by a rule fixed before the test, the app switched to one reading.
 
 **Limits:**
-- All responses are synthetic, and no person checked the labels. No real group has used Fairtake yet.
-- A later test on 6 new polls got 14 of 21 majority calls right: a few misread answers can move a result across a cut-off. Reports now lead with exact counts and show the majority level as a label in the details, but the counts can be a few answers off too.
-- The 3 wrong majority calls came with no specific warning. Reports only carry a general note that responses were read once.
-- In a small poll, the counts can make someone's view easy to guess.
+- All responses are made up, and no person checked the labels.
+- The counts can be a few answers off. Reports say that each response was read once, but don't warn about a specific wrong result.
 
 Full results, known gaps and the roadmap are in [STATUS.md](STATUS.md).
+
+## Built with
+
+Python, FastAPI, Jinja2 and plain CSS, with Postgres for storage. There is no frontend framework or build step. Reports are checked against a Pydantic schema, and the default model is OpenAI's `gpt-6-luna`.
 
 ## Run it locally
 
@@ -67,6 +110,8 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
    python -m alembic upgrade head
    ```
 
+   Run the second command again after updating to a newer version.
+
 4. Start the web app:
 
    ```powershell
@@ -82,7 +127,7 @@ You need Python 3.14, Docker, and an OpenAI API key (other providers can be set 
 
 Then open http://127.0.0.1:8010/signin and enter any email address. No email is sent: the sign-in link is printed in the web app's terminal. Create a poll, answer through a few of its member links, close it, and choose **Analyse the responses**. An analysis makes 4 or 5 calls to the AI provider, which are billed to your key: about $0.002 for a poll of 40 responses, at the price on 2026-12-30.
 
-When you create a poll with an email list, the worker sends the member links. With the default settings they are printed in the worker's terminal, not emailed.
+For polls that use email addresses, the worker sends the member links. With the default settings they are printed in the worker's terminal, not emailed.
 
 To send real emails, set `email_backend: smtp` in `config.yaml` and the `FAIRTAKE_SMTP_*` values in `.env` (see `.env.example`). The mail server must support STARTTLS, usually on port 587.
 
@@ -108,6 +153,9 @@ This runs the evaluation on the five development polls and does call the LLM. Th
 | `pipeline/` | The analysis: grouping, counting, writing, checks |
 | `schema/` | Report format |
 | `eval/`, `baseline/` | Scoring, and the versions compared |
-| `evalset/`, `evalset_unseen/`, `evalset_unseen2/` | Development polls and the two locked test sets |
+| `evalset/` | Development polls |
+| `evalset_unseen/`, `evalset_unseen2/`, `evalset_unseen3/` | The three locked test sets, in the order of the results table |
+| [STATUS.md](STATUS.md) | Progress, results and roadmap |
+| [UIDesign.md](UIDesign.md) | Design rules |
 | [Fairtake_app.md](Fairtake_app.md) | Web app spec |
 | [Fairtake_pipelinev2.md](Fairtake_pipelinev2.md) | Pipeline spec |

@@ -8,7 +8,7 @@ To start the next step, open a new chat in this folder and type **start next ste
 
 - **Just finished:** every page redesigned, then open polls and links shown again, on the branch `ui-colour-blocks` (2027-01-02), see Done.
 - **Now:** the project owner reviews the redesign and keeps testing the app locally. Fix what they find.
-- **To do with it:** the README's two screenshots show the old design. New ones need a fresh analysis run (LLM calls).
+- **README rewritten (2027-01-02)** for the new design and features, with four new screenshots. The report shown is saved output from the fresh test set (w2, run 1), so no LLM calls were needed.
 - **Next: a demo site for recruiters.** A static site on GitHub Pages: the problem, one eval poll's made-up responses beside its report, more reports, and the honest results. Needs a detailed plan and the owner's approval first.
 - **On hold (owner's choice, 2026-12-30): roadmap item 9, a pilot with a real group.**
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
