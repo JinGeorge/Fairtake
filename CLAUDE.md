@@ -8,6 +8,8 @@ An anonymous feedback tool for groups such as HOAs/strata committees, clubs and 
 
 **The pipeline build spec is `Fairtake_pipelinev2.md` (v2.5). It is the source of truth for the pipeline, schema, metrics and layout.** The web app spec is `Fairtake_app.md`. Older drafts (`FAIRTAKE_PIPELINE.md`, `architecture_for_review.md`, `plan_for_review.md`) are historical only; do not build from them.
 
+**The UI design rules are in `UIDesign.md`.** Read it before changing any page, and update it when a design rule changes.
+
 **Current progress is in `STATUS.md`.** Read it first when asked "where are we" or "what's next", instead of re-deriving it from the code. Update it at the end of every build step, in the same commit.
 
 ## Components

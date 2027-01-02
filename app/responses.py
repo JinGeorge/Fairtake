@@ -39,6 +39,7 @@ class Outcome(enum.Enum):
 @dataclass(frozen=True)
 class PollView:
     """What a member sees: the question, and how many links were issued."""
+    poll_id: uuid.UUID  # picks the poll's colour and shape; never written on the page
     question: str
     sub_questions: list[str]
     n_links: int  # fixed when the poll is created, so it says nothing about who has answered
@@ -79,7 +80,7 @@ def open_link(session: Session, token: str, now: datetime | None = None) -> tupl
     if not is_accepting(poll, now or datetime.now(UTC)):
         return LinkState.CLOSED, None
     return LinkState.OPEN, PollView(
-        question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited,
+        poll_id=poll.id, question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited,
         emailed=poll.group_token_hash is not None)
 
 

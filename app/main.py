@@ -13,12 +13,15 @@ import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.exceptions import HTTPException
 
 from app import csrf
+from app.artwork import PAGE_LOOKS, poll_look
 from app.db import make_engine, make_sessionmaker
 from app.email import Mailer, make_mailer
 from app.logs import access_log_middleware
@@ -37,6 +40,8 @@ HERE = Path(__file__).parent
 # text/plain, which browsers then refuse to run under `nosniff`. Pin them.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("font/woff2", ".woff2")
 
 CSP = ("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; "
        "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -72,6 +77,8 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     signin_limiter = RateLimiter(settings.config.app.signin_rate_limit_per_minute)
     templates = Jinja2Templates(directory=HERE / "templates")  # autoescapes .html
     templates.env.globals["static_url"] = static_url
+    templates.env.globals["poll_look"] = poll_look
+    templates.env.globals["page_looks"] = PAGE_LOOKS
 
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
@@ -96,6 +103,9 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
                 "body": "Please wait a minute and try again."}, status_code=429)
         else:
             response = await call_next(request)
+        return with_headers(request, response)
+
+    def with_headers(request: Request, response: Response) -> Response:
         response.headers["Content-Security-Policy"] = CSP
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -107,6 +117,26 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         return response
 
     app.middleware("http")(access_log_middleware)
+
+    # -- pages for addresses that don't exist and for errors ------------------
+
+    @app.exception_handler(HTTPException)
+    def http_error(request: Request, exc: HTTPException) -> HTMLResponse:
+        return templates.TemplateResponse(request, "message.html", {
+            "title": "We can't find that page",
+            "body": "The address may be mistyped or cut short. If someone sent you a link, check that you copied "
+                    "all of it."}, status_code=exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)  # for example, a poll address that isn't an id
+    def bad_request(request: Request, exc: RequestValidationError) -> HTMLResponse:
+        return http_error(request, HTTPException(422))
+
+    @app.exception_handler(Exception)
+    def server_error(request: Request, exc: Exception) -> Response:
+        # Runs outside the middleware above, so it adds the security headers itself.
+        return with_headers(request, templates.TemplateResponse(request, "message.html", {
+            "title": "Something went wrong",
+            "body": "This is a problem on our side. Please wait a minute, then try again."}, status_code=500))
 
     def form_page(request: Request, token: str, view, *, text: str = "", error: str | None = None,
                   status: int = 200) -> HTMLResponse:
@@ -131,9 +161,10 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
         return templates.TemplateResponse(request, "message.html", {
-            "title": "Fairtake",
-            "body": "Anonymous feedback, fairly summarised. To respond to a poll, open the link you were given.",
-            "link": ("/signin", "Organisers: sign in")})
+            "title": "Ask your group. Hear every view.",
+            "body": "Ask your group a question. Everyone answers anonymously, in their own words, and one report "
+                    "shows every view. To respond to a poll, open the link you were given.",
+            "look": "home", "link": ("/signin", "Organisers: sign in"), "link_primary": True})
 
     @app.get("/r/{token}", response_class=HTMLResponse)
     def show_form(request: Request, token: str):
@@ -166,11 +197,11 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
 
     # -- the group link: ask for your own link by email (app.members) --------
 
-    def join_page(request: Request, token: str, question: str, *, email: str = "", error: str | None = None,
+    def join_page(request: Request, token: str, poll, *, email: str = "", error: str | None = None,
                   status: int = 200) -> HTMLResponse:
         csrf_token = csrf.token_for(request.cookies, secure)
         response = templates.TemplateResponse(request, "join.html", {
-            "token": token, "question": question, "email": email, "error": error,
+            "token": token, "poll_id": poll.id, "question": poll.question, "email": email, "error": error,
             "csrf_field": csrf.FIELD, "csrf_token": csrf_token}, status_code=status)
         csrf.set_cookie(response, csrf_token, secure)
         return response
@@ -189,7 +220,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     def join(request: Request, token: str):
         with sessions() as session:
             poll = poll_for_group_link(session, token)
-            return no_group_link(request, poll) or join_page(request, token, poll.question)
+            return no_group_link(request, poll) or join_page(request, token, poll)
 
     @app.post("/join/{token}", response_class=HTMLResponse)
     def join_request(request: Request, token: str, email: str = Form(""), csrf_token: str = Form("")):
@@ -205,7 +236,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
                 return early
             address = normalise_email(email)
             if address is None:
-                return join_page(request, token, poll.question, email=email, status=422,
+                return join_page(request, token, poll, email=email, status=422,
                                  error="That doesn't look like an email address. Please check it.")
             # From here the reply is the same whether or not the address is on the list.
             if link_request_limiter.allow(f"{poll.id}:{address}"):
@@ -215,6 +246,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             "body": "If that address is on the organiser's list, your link is on its way. It can take a minute, "
                     "so check your spam folder too. Nothing there? Try the address the organiser has for you, "
                     "or ask them to check the list.",
+            "look": "email",
             "link": (f"/join/{token}", "Use a different address")})
 
     def report_unavailable(request: Request) -> HTMLResponse:
@@ -232,7 +264,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             return report_unavailable(request)
         view = simple_view(load_report(shared.report_json), shared.question)
         return templates.TemplateResponse(request, "report.html", {
-            "view": view, "details_url": f"/report/{token}/details"})
+            "view": view, "poll_id": shared.poll_id, "details_url": f"/report/{token}/details"})
 
     @app.get("/report/{token}/details", response_class=HTMLResponse)
     def report_details(request: Request, token: str):
@@ -243,7 +275,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         view = details_view(load_report(shared.report_json), shared.question, settings.config.pipeline,
                             shared.rerun_reason)
         return templates.TemplateResponse(request, "report_details.html", {
-            "view": view, "report_url": f"/report/{token}"})
+            "view": view, "poll_id": shared.poll_id, "report_url": f"/report/{token}"})
 
     add_organiser_routes(app, settings=settings, sessions=sessions, templates=templates, mailer=mailer,
                          secure=secure)
@@ -252,7 +284,9 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     def thanks(request: Request):
         return templates.TemplateResponse(request, "message.html", {
             "title": "Thank you, your response is in",
-            "body": "It is stored encrypted, and nobody, including the organiser, can read it. "
-                    "You can close this page."})
+            "body": "It is stored encrypted, and nobody, including the organiser, can read it. When the poll "
+                    "closes, an AI service reads all the responses to write one summary report, which the "
+                    "organiser can share with you. You can close this page.",
+            "look": "sent"})
 
     return app

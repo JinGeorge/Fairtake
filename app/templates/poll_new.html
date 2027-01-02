@@ -1,57 +1,110 @@
 {% extends "base.html" %}
 {% block title %}New poll{% endblock %}
 {% block content %}
-  <p class="eyebrow">New poll</p>
-  <h1>Ask your group a question</h1>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <div class="split">
+  {% call ui.block(page_looks.new) %}
+    <a class="back" href="/polls">← My polls</a>
+    <h1>New poll</h1>
+    {# Shown by newpoll.js. Without JavaScript the three sections are one ordinary form. #}
+    <ol class="steps" data-steps hidden>
+      <li><b>1</b> <span>Ask your question</span></li>
+      <li><b>2</b> <span>Invite participants</span></li>
+      <li><b>3</b> <span>Review and create</span></li>
+    </ol>
+  {% endcall %}
 
-  <form method="post" action="/polls/new" class="stack">
+  <div class="split-body flow">
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+
+  <form method="post" action="/polls/new" data-new-poll data-once data-start="{{ start_step }}"
+        data-min="{{ min_links }}" data-max="{{ max_links }}" data-max-subs="{{ max_subs }}">
     <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
 
-    <label for="question">Question</label>
-    <textarea id="question" name="question" rows="3" required maxlength="{{ max_question }}">{{ values.question }}</textarea>
-
-    <label for="sub_questions">Sub-questions <span class="optional">(optional, one per line, up to {{ max_subs }})</span></label>
-    <textarea id="sub_questions" name="sub_questions" rows="3" aria-describedby="subs-help">{{ values.sub_questions }}</textarea>
-    <p class="help" id="subs-help">Use these when the issue has separate parts, for example fines and time limits. Each part gets its own result.</p>
-
-    <fieldset class="delivery">
-      <legend>How will members get to the poll?</legend>
-      <label class="check"><input type="radio" name="delivery" value="email" id="by-email" {% if delivery != 'links' %}checked{% endif %}> With an email list <span class="optional">(emails, a group link for your chat, or both)</span></label>
-      <label class="check"><input type="radio" name="delivery" value="links" id="by-links" {% if delivery == 'links' %}checked{% endif %}> I'll hand out separate links myself</label>
-    </fieldset>
-
-    <div class="only-email">
-      <label for="addresses">Members' email addresses</label>
-      <textarea id="addresses" name="addresses" rows="6" aria-describedby="addresses-help" autocomplete="off" spellcheck="false">{{ values.addresses }}</textarea>
-      <p class="help" id="addresses-help">Paste {{ min_links }} to {{ max_links }}, separated by commas, spaces or new lines. Each person can answer once. The list is stored encrypted and deleted when the poll closes.</p>
-      <label class="check"><input type="checkbox" name="email_now" value="yes" {% if email_now %}checked{% endif %}> Email everyone their link now</label>
-      <p class="help">You'll also get one group link to share in a chat such as WhatsApp. Members enter their email address there, and we email them their link.</p>
-    </div>
-
-    <div class="only-links">
-    <label for="links">Number of member links</label>
-    <input type="number" id="links" name="links" min="1" max="{{ max_links }}" value="{{ values.links }}" aria-describedby="links-help">
-    <p class="help" id="links-help">One link per member, at least {{ min_links }}. Each link works once. They're shown once, right after creating, so save them then.</p>
-    </div>
-    <p class="help">Members see how many links there are.{% if min_respondents > 1 %} With fewer than {{ min_respondents }} usable responses, the report shows only how many arrived.{% endif %}</p>
-
-    <fieldset>
-      <legend>Closing time <span class="optional">(optional)</span></legend>
-      <div class="row">
-        <input type="datetime-local" id="closes_at" name="closes_at" value="{{ values.closes_at }}" aria-label="Closing date and time">
-        <select id="tz" name="tz" aria-label="Time zone (UTC offset)" data-tz-default>
-          {% for o in offsets %}
-            <option value="{{ o }}" {% if o == (values.tz or '+00:00') %}selected{% endif %}>UTC{{ o }}</option>
-          {% endfor %}
-        </select>
+    <section class="step" data-step aria-labelledby="step-1">
+      <h2 id="step-1" tabindex="-1">Ask your question</h2>
+      <div class="field">
+        <label for="question">What do you want to ask?</label>
+        <textarea class="question" id="question" name="question" rows="3" required maxlength="{{ max_question }}" aria-describedby="question-help">{{ values.question }}</textarea>
+        <p class="help" id="question-help">People answer in their own words, so ask one open, neutral question.</p>
       </div>
-      <p class="help">Leave empty to close the poll yourself.</p>
-    </fieldset>
+      <div class="field" data-subs>
+        <label for="sub_questions">Sub-questions <span class="optional">(optional, one per line, up to {{ max_subs }})</span></label>
+        <textarea id="sub_questions" name="sub_questions" rows="3" aria-describedby="subs-help">{{ values.sub_questions }}</textarea>
+        <p class="help" id="subs-help">Use these when the issue has separate parts, for example fines and time limits. Each part gets its own result.</p>
+      </div>
+      <div class="step-nav" data-nav hidden><button type="button" class="button" data-next>Next: invite participants</button></div>
+    </section>
 
-    <div class="actions">
-      <button type="submit">Create the poll</button>
-    </div>
+    <section class="step" data-step aria-labelledby="step-2">
+      <h2 id="step-2" tabindex="-1">Invite participants</h2>
+      <fieldset>
+        <legend class="label">How will people get to the poll?</legend>
+        <div class="choices">
+          <label class="choice">
+            <input type="radio" name="delivery" value="email" id="by-email" {% if delivery != 'links' %}checked{% endif %}>
+            <strong>With an email list</strong>
+            <span class="help">We email each person their link. You also get one group link to share in a chat.</span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="delivery" value="links" id="by-links" {% if delivery == 'links' %}checked{% endif %}>
+            <strong>I'll hand out links myself</strong>
+            <span class="help">You get a list of separate links, one for each person.</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="only-email flow">
+        <div class="field">
+          <label for="addresses">Email addresses</label>
+          <textarea id="addresses" name="addresses" rows="6" aria-describedby="addresses-count addresses-help" autocomplete="off" spellcheck="false">{{ values.addresses }}</textarea>
+          <p class="num" id="addresses-count" data-count hidden></p>
+          <p class="help" id="addresses-help">Paste {{ min_links }} to {{ max_links }}, separated by commas, spaces or new lines. Each person can answer once. The list is stored encrypted and deleted when the poll closes.</p>
+        </div>
+        <label class="check"><input type="checkbox" name="email_now" id="email_now" value="yes" {% if email_now %}checked{% endif %}> <span>Email everyone their link as soon as the poll is created</span></label>
+        {% call ui.more("How the group link works") %}
+          <p>You'll get one group link to share in a chat such as WhatsApp. People enter their email address there, and we email them their own link. Only addresses on your list work.</p>
+        {% endcall %}
+      </div>
+
+      <div class="only-links">
+        <div class="field">
+          <label for="links">Number of links</label>
+          <input type="number" id="links" name="links" min="1" max="{{ max_links }}" inputmode="numeric" value="{{ values.links }}" aria-describedby="links-help">
+          <p class="help" id="links-help">One link per person, from {{ min_links }} to {{ max_links }}. Each link works once. They're shown once, right after creating, so save them then.</p>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend class="label">Closing time <span class="optional">(optional)</span></legend>
+        <div class="row">
+          <input type="datetime-local" id="closes_at" name="closes_at" value="{{ values.closes_at }}" aria-label="Closing date and time" aria-describedby="closes-help">
+          <select id="tz" name="tz" aria-label="Time zone (UTC offset)" data-tz-default>
+            {% for o in offsets %}
+              <option value="{{ o }}" {% if o == (values.tz or '+00:00') %}selected{% endif %}>UTC{{ o }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <p class="help" id="closes-help">Leave empty to close the poll yourself.</p>
+      </fieldset>
+      <div class="step-nav" data-nav hidden><button type="button" class="button" data-next>Next: review</button><button type="button" class="button secondary" data-back>Back</button></div>
+    </section>
+
+    <section class="step" data-step aria-labelledby="step-3">
+      <h2 id="step-3" tabindex="-1">Review and create</h2>
+      <dl class="review" data-review hidden>
+        <div><dt>Question <button type="button" data-go="1" aria-label="Edit the question">Edit</button></dt><dd class="question" data-show="question"></dd></div>
+        <div data-show-subs><dt>Sub-questions <button type="button" data-go="1" aria-label="Edit the sub-questions">Edit</button></dt><dd><ul data-show="subs"></ul></dd></div>
+        <div><dt>Participants <button type="button" data-go="2" aria-label="Edit the participants">Edit</button></dt><dd data-show="people"></dd></div>
+        <div><dt>Closing <button type="button" data-go="2" aria-label="Edit the closing time">Edit</button></dt><dd data-show="closing"></dd></div>
+      </dl>
+      {% call ui.privacy() %}
+        <p><strong>Answers are anonymous, to you as well.</strong> You'll see how many arrive and a summary report, never individual answers.</p>
+        <p>Members see how many links there are.{% if min_respondents > 1 %} With fewer than {{ min_respondents }} usable responses, the report shows only how many arrived.{% endif %}</p>
+      {% endcall %}
+      <div class="step-nav"><button type="submit" class="button" data-create>Create the poll</button><button type="button" class="button secondary" data-back data-nav hidden>Back</button></div>
+    </section>
   </form>
+  </div>
+  </div>
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('js/tz.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/tz.js') }}" defer></script><script src="{{ static_url('js/newpoll.js') }}" defer></script><script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

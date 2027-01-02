@@ -49,6 +49,9 @@ SIGNIN_SENT = ("If that address can sign in, we've sent a link. It works once, f
                "If nothing arrives, check your spam folder or try again.")
 
 
+CANT_CREATE = "Can't create the poll: "
+
+
 def utc_offsets() -> list[str]:
     """UTC offsets for the closing-time form: every half hour, plus the few quarter-hour zones."""
     minutes = sorted(set(range(-12 * 60, 14 * 60 + 1, 30)) | {345, 525, 765})
@@ -69,6 +72,12 @@ def parse_closes_at(local: str, offset: str) -> datetime | None:
         return datetime.fromisoformat(f"{local}{offset}")
     except ValueError:
         raise PollError("the closing time isn't a valid date and time") from None
+
+
+def start_step(error: str | None) -> int:
+    """The step of the new-poll form that holds what the error is about: 1 is the question, 2 the rest."""
+    about_question = ("the question ", "a sub-question ", "at most ")
+    return 1 if error is None or error.removeprefix(CANT_CREATE).lower().startswith(about_question) else 2
 
 
 def links_csv(links: list[str]) -> str:
@@ -157,7 +166,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                 token = auth.request_sign_in(db, address, cfg)
             if token is not None:
                 mailer(address, f"{cfg.base_url.rstrip('/')}/signin/{token}")
-        return message(request, "Check your email", SIGNIN_SENT.format(minutes=cfg.login_token_minutes))
+        return message(request, "Check your email", SIGNIN_SENT.format(minutes=cfg.login_token_minutes),
+                       look="email")
 
     @app.get("/signin/{token}", response_class=HTMLResponse)
     def signin_confirm(request: Request, token: str):
@@ -204,7 +214,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             if organiser is None:
                 return to_signin()
             rows = my_polls(db, organiser.id)
-        return page(request, "my_polls.html", {"organiser": organiser, "polls": rows})
+        return page(request, "my_polls.html", {"organiser": organiser, "polls": rows, "nav": "polls"})
 
     def new_form(request: Request, organiser: Organiser, *, values: dict | None = None,
                  error: str | None = None, status: int = 200) -> HTMLResponse:
@@ -213,7 +223,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             "min_links": cfg.min_links_per_poll, "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
             "max_question": cfg.max_question_chars,
             "delivery": (values or {}).get("delivery", "email"), "email_now": (values or {}).get("email_now", True),
-            "min_respondents": settings.config.pipeline.min_respondents}, status)
+            "min_respondents": settings.config.pipeline.min_respondents, "start_step": start_step(error)}, status)
 
     @app.get("/polls/new", response_class=HTMLResponse)
     def poll_new(request: Request):
@@ -257,7 +267,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                 return RedirectResponse("/signin", status_code=303)
             except PollError as e:
                 db.rollback()
-                return new_form(request, organiser, values=values, error=f"Can't create the poll: {e}.",
+                return new_form(request, organiser, values=values, error=f"{CANT_CREATE}{e}.",
                                 status=422)
             poll = db.get(Poll, created.poll_id)
             question_text = poll.question
@@ -378,7 +388,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                 return no_report(request, organiser, poll_id)
             view = simple_view(load_report(row.report_json), poll.question)
         return page(request, "report.html", {
-            "organiser": organiser, "view": view, "details_url": f"/polls/{poll_id}/report/details",
+            "organiser": organiser, "view": view, "poll_id": poll_id,
+            "details_url": f"/polls/{poll_id}/report/details",
             "back_url": f"/polls/{poll_id}"})
 
     @app.get("/polls/{poll_id}/report/details", response_class=HTMLResponse)
@@ -393,5 +404,5 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             view = details_view(load_report(row.report_json), poll.question, settings.config.pipeline,
                                 row.rerun_reason)
         return page(request, "report_details.html", {
-            "organiser": organiser, "view": view, "report_url": f"/polls/{poll_id}/report",
+            "organiser": organiser, "view": view, "poll_id": poll_id, "report_url": f"/polls/{poll_id}/report",
             "back_url": f"/polls/{poll_id}"})

@@ -1,42 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Your view{% endblock %}
 {% block content %}
-  <p class="eyebrow">Anonymous poll</p>
-  <h1>{{ view.question }}</h1>
-  {% if view.sub_questions %}
-    <div class="subs">
-      <p>You can also say what you think about:</p>
-      <ul>
-        {% for sub in view.sub_questions %}<li>{{ sub }}</li>{% endfor %}
+  <div class="split">
+    {% call ui.block(poll_look(view.poll_id)) %}
+      <p class="kicker">Anonymous poll</p>
+      {{ ui.question(view.question) }}
+      {% if view.sub_questions %}
+        <div class="asks">
+          <p>You can also say what you think about:</p>
+          <ul>{% for sub in view.sub_questions %}<li>{{ sub }}</li>{% endfor %}</ul>
+        </div>
+      {% endif %}
+    {% endcall %}
+
+    <div class="split-body answer flow">
+    <form method="post" action="/r/{{ token }}" class="flow" novalidate data-once>
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="response">Your view, in your own words</label>
+        {% if error %}{{ ui.error(error, "response-error") }}{% endif %}
+        <textarea id="response" name="response" rows="7" maxlength="{{ max_chars }}" required
+                  data-max="{{ max_chars }}" aria-describedby="response-help{% if error %} response-error{% endif %}"
+                  {% if error %}aria-invalid="true"{% endif %}>{{ text }}</textarea>
+        <p class="help" id="response-help">
+          Up to {{ max_chars }} characters. Please leave out names, unit numbers and other details that identify anyone.
+          <span class="counter" data-counter hidden></span>
+        </p>
+      </div>
+      {% call ui.privacy() %}
+        <p><strong>Nobody, including the organiser, can read individual responses.</strong> An AI service reads them to write one summary report, which says how many people hold each view and never quotes anyone.</p>
+        <p>In a small group, or when nearly everyone agrees, the counts can still make someone's view easy to guess.</p>
+      {% endcall %}
+      <button type="submit" class="button wide">Send my response</button>
+      <p class="help">You can respond once. After sending, this link stops working.</p>
+    </form>
+
+    {% call ui.more("More about your privacy") %}
+      <ul class="facts">
+        <li><strong>Anonymous.</strong> Your link isn't connected to what you write.</li>
+        <li><strong>Small polls.</strong> With fewer than {{ min_respondents }} usable responses, the report gives only the number received.</li>
+        <li><strong>{% if view.n_links == 1 %}This poll has 1 link.{% else %}This poll has {{ view.n_links }} links.{% endif %}</strong> If that's more than the number of people in your group, someone could answer more than once. {% if view.emailed %}The organiser chose the email addresses they went to.{% else %}The organiser hands out the links, and Fairtake can't check who uses them.{% endif %} Anyone who fills in several could work out other people's views from the counts.</li>
+        {% if view.emailed %}<li><strong>Your email address.</strong> It is stored encrypted with your link so we can email it to you, and deleted when the poll closes. It is never stored with your response. The email service that delivers the link sees both the address and the link.</li>{% endif %}
+        <li><strong>Read by an AI.</strong> The company that provides the AI service sees your text.</li>
+        <li><strong>Encrypted and deleted.</strong> Your response is encrypted, and deleted no later than 14 days after the report is made.</li>
       </ul>
+    {% endcall %}
     </div>
-  {% endif %}
-
-  <form method="post" action="/r/{{ token }}" class="respond" novalidate>
-    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-    <label for="response">Your view, in your own words</label>
-    {% if error %}<p class="error" id="response-error" role="alert">{{ error }}</p>{% endif %}
-    <textarea id="response" name="response" rows="7" maxlength="{{ max_chars }}" required
-              data-max="{{ max_chars }}" aria-describedby="response-help{% if error %} response-error{% endif %}"
-              {% if error %}aria-invalid="true"{% endif %}>{{ text }}</textarea>
-    <p class="help" id="response-help">
-      Up to {{ max_chars }} characters. Please leave out names, unit numbers and other details that identify anyone.
-      <span class="counter" data-counter hidden></span>
-    </p>
-    <button type="submit">Send my response</button>
-    <p class="help">You can respond once. After sending, this link stops working.</p>
-  </form>
-
-  <section class="privacy" aria-labelledby="privacy-heading">
-    <h2 id="privacy-heading">Your privacy</h2>
-    <ul>
-      <li><strong>Anonymous.</strong> Your link isn't connected to what you write, and nobody, including the organiser, can read individual responses.</li>
-      <li><strong>Counts are shown.</strong> The report says how many people hold each view. With fewer than {{ min_respondents }} usable responses it gives only the number received. In a small group, or when nearly everyone agrees, the counts can still make someone's view easy to guess.</li>
-      <li><strong>{% if view.n_links == 1 %}This poll has 1 link.{% else %}This poll has {{ view.n_links }} links.{% endif %}</strong> If that's more than the number of people in your group, someone could answer more than once. {% if view.emailed %}The organiser chose the email addresses they went to.{% else %}The organiser hands out the links, and Fairtake can't check who uses them.{% endif %} Anyone who fills in several could work out other people's views from the counts.</li>
-      {% if view.emailed %}<li><strong>Your email address.</strong> It is stored encrypted with your link so we can email it to you, and deleted when the poll closes. It is never stored with your response. The email service that delivers the link sees both the address and the link.</li>{% endif %}
-      <li><strong>Read by an AI.</strong> An AI service reads every response to write the summary report, so that provider sees your text. The report never quotes anyone.</li>
-      <li><strong>Encrypted and deleted.</strong> Your response is encrypted, and deleted no later than 14 days after the report is made.</li>
-    </ul>
-  </section>
+  </div>
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('js/counter.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/counter.js') }}" defer></script><script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

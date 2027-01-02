@@ -114,7 +114,17 @@ class Bar(BaseModel):
     label: str
     x_of_y: str  # "6 of 40 respondents"
     percent: int  # of all respondents, for the bar width
+    count: int  # shown on top of the tower
+    tower: int  # the tower's height in pixels
     reason: str  # one line on why people hold it
+
+
+TOWER_HEIGHT = 300  # pixels, for the largest view in the whole report
+
+
+def tower_height(count: int, largest: int) -> int:
+    """One scale for every question in a report, so equal counts always look equal."""
+    return max(round(TOWER_HEIGHT * count / largest), 3) if largest else 0
 
 
 class SharedPoint(BaseModel):
@@ -364,11 +374,12 @@ def simple_view(report: Report, question: str) -> SimpleReportView:
                                 run_line=_run_line(report))
     several = len(report.sub_issues) > 1
     n = report.n_respondents
+    largest = max((t.count for sub in report.sub_issues for t in sub.themes), default=0)
     subs = []
     for sub in report.sub_issues:
         labels = {t.stance_id: t.label for t in sub.themes}
-        bars = [Bar(label=t.label, x_of_y=t.x_of_y, percent=percent(t.count, n),
-                    reason=first_sentence(t.summary)) for t in sub.themes]
+        bars = [Bar(label=t.label, x_of_y=t.x_of_y, percent=percent(t.count, n), count=t.count,
+                    tower=tower_height(t.count, largest), reason=first_sentence(t.summary)) for t in sub.themes]
         shared = [SharedPoint(point=p.point, who=_who_shares(p, labels)) for p in sub.common_ground]
         subs.append(SimpleSubIssue(heading=sub.description if several else None, result=plain_result(sub),
                                    bars=bars, other_line=_other_line(sub),

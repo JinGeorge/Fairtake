@@ -1,64 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Report details{% endblock %}
 {% block content %}
-  <p class="eyebrow">Report details</p>
-  <h1>{{ view.question }}</h1>
-  <p class="lead">{{ view.respondents_line }}</p>
+  {% call ui.block(poll_look(poll_id), wide=True, foot=view.respondents_line) %}
+    <a class="back" href="{{ report_url }}">← Back to the report</a>
+    <p class="kicker">Report details</p>
+    {{ ui.question(view.question) }}
+  {% endcall %}
   {% if view.run_line %}
-    <p class="note">{{ view.run_line }}{% if view.rerun_reason %} Reason given: {{ view.rerun_reason }}{% endif %}</p>
+    <div class="run-line"><p class="notice">{{ view.run_line }}{% if view.rerun_reason %} Reason given: {{ view.rerun_reason }}{% endif %}</p></div>
   {% endif %}
 
   {% if view.too_few %}
-    <p class="result">{{ view.too_few_line }}</p>
+    <div class="report-part"><p class="result">{{ view.too_few_line }}</p></div>
   {% endif %}
 
   {% for sub in view.sub_issues %}
-    <section class="sub-issue">
-      <h2>{{ sub.heading }}</h2>
-      <p class="aside">{{ sub.addressed_line }}</p>
+    <section class="report-part">
+      <div class="flow-tight">
+        <h2>{{ sub.heading }}</h2>
+        <p class="help">{{ sub.addressed_line }}</p>
+      </div>
       <p class="result">{{ sub.result }}</p>
-      {% if sub.level_line %}<p>{{ sub.level_line }}</p>{% endif %}
+      {% if sub.level_line %}<p class="prose">{{ sub.level_line }}</p>{% endif %}
 
-      <div class="table-wrap">
-        <table class="views">
-          <thead>
-            <tr>
-              <th scope="col">View</th>
-              <th scope="col">Side</th>
-              <th scope="col">Of all respondents</th>
-              {% if sub.rows and sub.rows[0].of_addressed %}<th scope="col">Of those who addressed it</th>{% endif %}
-              {% if sub.show_contested %}<th scope="col">Hard to classify</th>{% endif %}
+      {# The roles keep it a table for screen readers when a phone stacks it. #}
+        <table class="detail-table" role="table" aria-label="Views on {{ sub.heading }}">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">View</th>
+              <th scope="col" role="columnheader">Side</th>
+              <th scope="col" role="columnheader">Of all respondents</th>
+              {% if sub.rows and sub.rows[0].of_addressed %}<th scope="col" role="columnheader">Of those who addressed it</th>{% endif %}
+              {% if sub.show_contested %}<th scope="col" role="columnheader">Hard to classify</th>{% endif %}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {% for row in sub.rows %}
-              <tr>
-                <th scope="row">{{ row.label }}{% if row.kind %} <span class="tag">{{ row.kind }}</span>{% endif %}</th>
-                <td>{{ row.side }}</td>
-                <td class="num">{{ row.of_total }}</td>
-                {% if row.of_addressed %}<td class="num">{{ row.of_addressed }}</td>{% endif %}
-                {% if sub.show_contested %}<td class="num">{% if row.contested is not none %}{{ row.contested }}{% else %}&ndash;{% endif %}</td>{% endif %}
+              <tr role="row">
+                <th scope="row" role="rowheader">{{ row.label }}{% if row.kind %} <span class="kind">{{ row.kind }}</span>{% endif %}</th>
+                <td role="cell" data-label="Side">{{ row.side }}</td>
+                <td class="num" role="cell" data-label="Of all respondents">{{ row.of_total }}</td>
+                {% if row.of_addressed %}<td class="num" role="cell" data-label="Of those who addressed it">{{ row.of_addressed }}</td>{% endif %}
+                {% if sub.show_contested %}<td class="num" role="cell" data-label="Hard to classify">{% if row.contested is not none %}{{ row.contested }}{% else %}&ndash;{% endif %}</td>{% endif %}
               </tr>
             {% endfor %}
           </tbody>
         </table>
-      </div>
-      {% if sub.other_line %}<p class="aside">{{ sub.other_line }}</p>{% endif %}
+      {% if sub.other_line %}<p class="help">{{ sub.other_line }}</p>{% endif %}
 
       {% if sub.sides %}
         <h3>For and against</h3>
-        <p>{{ sub.sides.for_ }} for, {{ sub.sides.against }} against{% if sub.sides.conditional %}, {{ sub.sides.conditional }} in favour only with conditions{% endif %}{% if sub.sides.alternative %}, {{ sub.sides.alternative }} proposing a different approach{% endif %}.</p>
-        <p>{{ sub.sides.sentence }}</p>
-        {% if sub.sides.flag_sentence %}<p class="aside">{{ sub.sides.flag_sentence }}</p>{% endif %}
+        <p class="prose">{{ sub.sides.for_ }} for, {{ sub.sides.against }} against{% if sub.sides.conditional %}, {{ sub.sides.conditional }} in favour only with conditions{% endif %}{% if sub.sides.alternative %}, {{ sub.sides.alternative }} proposing a different approach{% endif %}.</p>
+        <p class="prose">{{ sub.sides.sentence }}</p>
+        {% if sub.sides.flag_sentence %}<p class="help">{{ sub.sides.flag_sentence }}</p>{% endif %}
       {% endif %}
 
       <h3>How certain is this?</h3>
-      <p>{{ sub.robustness }}</p>
+      <p class="prose">{{ sub.robustness }}</p>
     </section>
   {% endfor %}
 
+  <div class="cards cards-half report-end">
+  <section class="card tint">
+    <h2>How this report was made</h2>
+    <p class="prose">{{ view.how_made }}</p>
+  </section>
+
   {% if not view.too_few %}
-  <section class="sub-issue">
+  <section class="card tint">
     <h2>Responses not counted</h2>
     {% if view.excluded %}
       <ul>
@@ -67,10 +76,10 @@
     {% else %}
       <p>Every response was counted.</p>
     {% endif %}
-    {% if view.contested_exclusions_line %}<p class="aside">{{ view.contested_exclusions_line }}</p>{% endif %}
+    {% if view.contested_exclusions_line %}<p class="help">{{ view.contested_exclusions_line }}</p>{% endif %}
   </section>
 
-  <section class="sub-issue">
+  <section class="card tint">
     <h2>Privacy checks</h2>
     <ul>
       {% for name, n in view.redactions %}<li>Removed before the AI wrote summaries: {{ name }}, in {{ n }} {{ "place" if n == 1 else "places" }}</li>{% endfor %}
@@ -80,17 +89,17 @@
   </section>
   {% endif %}
 
-  <section class="sub-issue">
+  <section class="card tint">
     <h2>What the terms mean</h2>
     <dl class="terms">
       {% for t in view.terms %}<dt>{{ t.term }}</dt><dd>{{ t.meaning }}</dd>{% endfor %}
     </dl>
   </section>
 
-  <section class="sub-issue">
-    <h2>How this report was made</h2>
-    <p>{{ view.how_made }}</p>
-  </section>
+  </div>
 
-  <p class="more"><a href="{{ report_url }}">Back to the report</a>{% if back_url %} · <a href="{{ back_url }}">Back to your poll</a>{% endif %}</p>
+  <div class="report-end actions">
+    <a class="button secondary" href="{{ report_url }}">Back to the report</a>
+    {% if back_url %}<a class="button quiet" href="{{ back_url }}">Back to your poll</a>{% endif %}
+  </div>
 {% endblock %}

@@ -132,7 +132,7 @@ def test_too_few_responses_shows_the_count_only(client, published):
         html = _get(client, path)
         assert "3 responses were received" in html
         assert "10 links were issued; 3 responses came back." in html
-        assert 'class="bars"' not in html and "<table" not in html
+        assert 'class="views"' not in html and "<table" not in html
         assert "Responses not counted" not in html and "Privacy checks" not in html
 
 
