@@ -6,7 +6,7 @@
   {% macro close_form(style) %}
     {% call ui.form("/polls/" ~ view.id ~ "/close") %}<button type="submit" class="button {{ style }}">Close the poll now</button>{% endcall %}
   {% endmacro %}
-  {% call ui.block(poll_look(view.id), wide=True) %}
+  {% call ui.block(poll_look(view.number), wide=True) %}
     <a class="back" href="/polls">← My polls</a>
     <p class="kicker">{{ view.status_label }}</p>
     {{ ui.question(view.question) }}
@@ -39,7 +39,7 @@
 
       {% if view.all_links_used_line %}
         <section class="card">
-          <h2>All links are used</h2>
+          <h2>{{ "The poll is full" if members and members.anyone else "All links are used" }}</h2>
           <p>{{ view.all_links_used_line }}</p>
           {% if view.too_few_line %}<p class="notice">{{ view.too_few_line }}</p>{% endif %}
           {{ close_form("") }}
@@ -47,7 +47,21 @@
         </section>
       {% endif %}
 
-      {% if members %}
+      {% if members and members.anyone %}
+        {% if not view.all_links_used_line %}
+        <section class="card">
+          <h2>Share the poll</h2>
+          <div class="field">
+            <label for="group-link">Link to share</label>
+            <div class="row">
+              <input type="text" id="group-link" class="links" value="{{ members.group_link }}" readonly aria-describedby="group-help">
+              <button type="button" class="button secondary" data-copy="group-link" aria-live="polite" hidden>Copy</button>
+            </div>
+            <p class="help" id="group-help">Anyone with this link can answer, once for each email address. They enter their address and get their own link by email. They can see how many responses have arrived.</p>
+          </div>
+        </section>
+        {% endif %}
+      {% elif members %}
         <section class="card">
           <h2>Invite participants</h2>
           {% if members.emailed_all %}
@@ -74,8 +88,14 @@
         </section>
       {% elif view.can_close and not view.all_links_used_line %}
         <section class="card">
-          <h2>Collecting responses</h2>
-          <p>Each person answers with the link you gave them. The links can't be shown again here.</p>
+          {% if links %}
+            <h2>Share the links</h2>
+            <p id="member-links-help">Give one link to each person. Each works once. This list has all of them, and some may already be used: Fairtake doesn't show which, because that could show who has answered.</p>
+            {{ ui.member_links(links, "secondary") }}
+          {% else %}
+            <h2>Collecting responses</h2>
+            <p>Each person answers with the link you gave them. This poll's links can't be shown again, because it was made before Fairtake kept a copy.</p>
+          {% endif %}
         </section>
       {% endif %}
 
@@ -163,4 +183,4 @@
     </div>
   </div>
 {% endblock %}
-{% block scripts %}{% if members or new_share_link %}<script src="{{ static_url('js/copy.js') }}" defer></script>{% endif %}<script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}
+{% block scripts %}{% if members or links or new_share_link %}<script src="{{ static_url('js/copy.js') }}" defer></script>{% endif %}<script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

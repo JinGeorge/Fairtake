@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Report{% endblock %}
 {% block content %}
-  {% call ui.block(poll_look(poll_id), wide=True, foot=view.respondents_line) %}
+  {% call ui.block(poll_look(number), wide=True, foot=view.respondents_line) %}
     {% if back_url %}<a class="back" href="{{ back_url }}">← Back to your poll</a>{% endif %}
     <p class="kicker">Poll report</p>
     {{ ui.question(view.question) }}

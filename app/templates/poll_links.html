@@ -2,23 +2,14 @@
 {% block title %}Member links{% endblock %}
 {% block content %}
   <div class="split">
-    {% call ui.block(poll_look(poll_id)) %}
+    {% call ui.block(poll_look(number)) %}
       <p class="kicker">Poll created</p>
       {{ ui.question(question) }}
     {% endcall %}
     <div class="split-body centred flow">
     <p class="lead">Your poll is open and ready for responses.</p>
-    <p class="notice"><strong>Save these {{ links|length }} links now.</strong> They can't be shown again. Give one link to each person; each works once.</p>
-
-    <div class="field">
-      <label for="links">Member links</label>
-      <textarea id="links" class="links" rows="{{ [links|length, 12]|min }}" readonly>{{ links|join('\n') }}</textarea>
-    </div>
-    <div class="actions stack-actions">
-      <a class="button" href="{{ csv_href }}" download="{{ csv_name }}">Download as CSV</a>
-      <button type="button" class="button secondary" data-copy="links" aria-live="polite" hidden>Copy</button>
-      <a class="button quiet" href="/polls/{{ poll_id }}">Go to the poll page</a>
-    </div>
+    <p class="notice"><strong>Give one of these {{ links.all|length }} links to each person.</strong> Each works once. You can come back to them on the poll page until the poll closes.</p>
+    {% call ui.member_links(links) %}<a class="button quiet" href="/polls/{{ poll_id }}">Go to the poll page</a>{% endcall %}
     </div>
   </div>
 {% endblock %}

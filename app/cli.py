@@ -15,7 +15,7 @@
 ``analyse`` only queues the run; ``python -m app.worker`` runs it.
 
 ``create-poll`` prints each member link once, on standard output (or writes
-them to ``--csv``). Only their hashes are stored, so they can't be shown again.
+them to ``--csv``). The organiser's poll page also shows them while the poll is open.
 ``create-share-link`` likewise prints a new report link once.
 """
 
@@ -123,7 +123,7 @@ def _dispatch(args, session, settings: AppSettings) -> int:
         state = "draft (run `publish` to open it)" if args.draft else "open"
         where = f" to {args.csv}" if args.csv else ""
         print(f"poll {created.poll_id}: {len(links)} links{where}, {state}. "
-              "They can't be shown again.", file=sys.stderr)
+              "The poll page shows them while it is open.", file=sys.stderr)
     elif args.command == "publish":
         publish_poll(session, args.poll_id)
         print(f"poll {args.poll_id} is open", file=sys.stderr)

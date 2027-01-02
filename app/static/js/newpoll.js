@@ -70,6 +70,7 @@
   var isAddress = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
   var headings = ["email", "emails", "e-mail", "email address", "email addresses"];
   var byEmail = function () { return field("by-email").checked; };
+  var byAnyone = function () { return field("by-anyone").checked; };
 
   function readAddresses() {
     var found = new Set(), problem = "";
@@ -139,7 +140,7 @@
           return fail(field("addresses"), "Add at least " + min + " addresses. In a smaller group the counts could show who said what.");
         }
         if (read.count > max) return fail(field("addresses"), "A poll can have at most " + max + " addresses. This list has " + read.count + ".");
-      } else {
+      } else if (!byAnyone()) {
         var n = field("links").valueAsNumber;
         if (!(Number.isInteger(n) && n >= min && n <= max)) {
           return fail(field("links"), "Enter a number from " + min + " to " + max + ".");
@@ -163,9 +164,10 @@
     }));
     var n = byEmail() ? readAddresses().count : field("links").valueAsNumber, now = byEmail() && field("email_now").checked;
     show("people").textContent =
-      now ? people(n) + ". Each gets an email with their link as soon as you create the poll."
+      byAnyone() ? "Anyone with the link, once for each email address. You get the link on the next page."
+      : now ? people(n) + ". Each gets an email with their link as soon as you create the poll."
       : byEmail() ? people(n) + " on your email list. Nobody is emailed until you choose to, on the poll page."
-      : n + " links for you to hand out. They're shown once, on the next page.";
+      : n + " links for you to hand out. You get them on the next page.";
     var closing = closesAt();
     show("closing").textContent = closing
       ? "Closes automatically on " + closing.toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) + ", your time."

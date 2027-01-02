@@ -91,6 +91,8 @@ In `_ui.html`; `base.html` imports it as `ui`.
 | `ui.tile(p)` | A poll on My polls. `p.place` decides the size |
 | `ui.view(bar)` | One view in a report: tower or bar, title, count, percentage, description |
 | `ui.meter(percent)` | A bar. The same numbers must be in text beside it |
+| `ui.member_links(links)` | The links an organiser hands out, with copy and CSV. Never mark which are used |
+| `ui.so_far(n)` | "12 responses so far", only on the pages of a poll anyone can answer |
 | `ui.privacy()` | Privacy facts, at the point where they matter |
 | `ui.more(summary)` | Extra detail, using `<details>`, so it works without JavaScript |
 | `ui.error(text, id)` | A field's error, joined to it with `aria-describedby` |
@@ -104,11 +106,11 @@ In `_ui.html`; `base.html` imports it as `ui`.
 
 ## 5. Colours and shapes
 
-`poll_look(poll_id)` gives a poll one of four colours and one of six shapes: 24 combinations, so two polls can look alike. The question always tells them apart.
+An organiser's polls are numbered as they are created (`polls.number`). `poll_look(number)` gives them the four colours in turn and one of six shapes. The first 24 all differ, then they repeat. The question always tells them apart.
 
-- **Seeded by the poll's id, hashed.** Never pass a link token, email address, question or response. Only UUIDs are accepted, and the id is never in the markup.
-- **The same everywhere, for good.** Status, question and page don't affect it. Nothing is stored.
-- **Frozen.** Changing the colours, the shapes, their order or the hash changes existing polls, and `test_existing_polls_never_change_their_look` fails. To add more, use the new set only for polls created after a cutover date.
+- **In turn, not random.** Random colours came out in runs, and one colour took over My polls. My polls lists the newest first, so neighbours usually differ; polls that move to another section can still end up side by side.
+- **The same everywhere, for good.** Status, question and page don't affect it.
+- **Frozen.** Changing the colours, the shapes, their order or the rule changes existing polls, and `test_existing_polls_never_change_their_look` fails. To add more, use the new set only for polls created after a cutover date.
 - **Decorative:** always `aria-hidden`, and never the only way to tell polls apart.
 - **Abstract:** a shape must not look like a chart, a tick, a cross, a person or the poll's subject.
 - **In its own grid cell,** so text can't run over it at any width.

@@ -2,7 +2,7 @@
 {% block title %}Delete responses{% endblock %}
 {% block content %}
   <div class="split">
-    {% call ui.block(poll_look(view.id)) %}
+    {% call ui.block(poll_look(view.number)) %}
       <a class="back" href="/polls/{{ view.id }}">← Back to the poll</a>
       <h1>Delete the responses?</h1>
     {% endcall %}

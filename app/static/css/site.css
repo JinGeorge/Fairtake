@@ -274,7 +274,8 @@ details.more > .inside { padding: var(--s2) 0 var(--s4); }
 .review dt button { min-height: 2.75rem; margin-block: -0.5rem; padding: 0 var(--s2); border: 0; background: none; color: var(--ink); font: 600 1rem/1 var(--font); text-decoration: underline; text-underline-offset: 0.16em; cursor: pointer; }
 .review dd { margin-top: var(--s1); font-weight: 600; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
 /* Only the fields for the chosen way of inviting people. */
-form:has(#by-links:checked) .only-email, form:has(#by-email:checked) .only-links { display: none; }
+form:not(:has(#by-email:checked)) .only-email, form:not(:has(#by-links:checked)) .only-links,
+form:not(:has(#by-anyone:checked)) .only-anyone, form:has(#by-anyone:checked) .only-listed { display: none; }
 
 /* ---- Report ---------------------------------------------------------------------- */
 .report-part { padding: clamp(1.9rem, 4vw, 3rem) clamp(0.6rem, 3.4vw, 3rem) 0; }

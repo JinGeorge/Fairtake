@@ -41,7 +41,7 @@
         <legend class="label">How will people get to the poll?</legend>
         <div class="choices">
           <label class="choice">
-            <input type="radio" name="delivery" value="email" id="by-email" {% if delivery != 'links' %}checked{% endif %}>
+            <input type="radio" name="delivery" value="email" id="by-email" {% if delivery not in ('links', 'anyone') %}checked{% endif %}>
             <strong>With an email list</strong>
             <span class="help">We email each person their link. You also get one group link to share in a chat.</span>
           </label>
@@ -50,8 +50,17 @@
             <strong>I'll hand out links myself</strong>
             <span class="help">You get a list of separate links, one for each person.</span>
           </label>
+          <label class="choice">
+            <input type="radio" name="delivery" value="anyone" id="by-anyone" {% if delivery == 'anyone' %}checked{% endif %}>
+            <strong>Anyone with the link</strong>
+            <span class="help">One link to share anywhere, for less serious questions. It takes up to {{ max_open }} responses.</span>
+          </label>
         </div>
       </fieldset>
+
+      <div class="only-anyone">
+        <p class="notice">People enter their email address and get their own link, so each address can answer once. Someone with two addresses can answer twice. Everyone can see how many responses have arrived.</p>
+      </div>
 
       <div class="only-email flow">
         <div class="field">
@@ -70,7 +79,7 @@
         <div class="field">
           <label for="links">Number of links</label>
           <input type="number" id="links" name="links" min="1" max="{{ max_links }}" inputmode="numeric" value="{{ values.links }}" aria-describedby="links-help">
-          <p class="help" id="links-help">One link per person, from {{ min_links }} to {{ max_links }}. Each link works once. They're shown once, right after creating, so save them then.</p>
+          <p class="help" id="links-help">One link per person, from {{ min_links }} to {{ max_links }}. Each link works once. You can see them on the poll page until the poll closes.</p>
         </div>
       </div>
 
@@ -99,7 +108,7 @@
       </dl>
       {% call ui.privacy() %}
         <p><strong>Answers are anonymous, to you as well.</strong> You'll see how many arrive and a summary report, never individual answers.</p>
-        <p>Members see how many links there are.{% if min_respondents > 1 %} With fewer than {{ min_respondents }} usable responses, the report shows only how many arrived.{% endif %}</p>
+        <p><span class="only-listed">Members see how many links there are.</span> <span class="only-anyone">Everyone with the link can see how many responses have arrived.</span>{% if min_respondents > 1 %} With fewer than {{ min_respondents }} usable responses, the report shows only how many arrived.{% endif %}</p>
       {% endcall %}
       <div class="step-nav"><button type="submit" class="button" data-create>Create the poll</button><button type="button" class="button secondary" data-back data-nav hidden>Back</button></div>
     </section>

@@ -17,7 +17,7 @@ from urllib.parse import unquote
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from organiser_client import build_app, create_poll_via_form, csrf_token, post, respond, sign_in
+from organiser_client import LINKS_RE, build_app, create_poll_via_form, csrf_token, post, respond, sign_in
 from report_samples import pet_report, stored
 from sqlalchemy import func, select
 
@@ -185,7 +185,7 @@ def test_poll_actions_need_csrf(owner, session):
 # ---------------------------------------------------------------------------
 
 
-def test_create_poll_shows_working_links_once_and_lists_it(app, owner, session):
+def test_create_poll_shows_working_links_and_lists_it(app, owner, session):
     poll_id, tokens = create_poll_via_form(owner, question="Should dogs be allowed?", links=4,
                                            sub_questions="Off-lead areas?\n\nQuiet hours?")
     assert len(tokens) == 4
@@ -194,7 +194,33 @@ def test_create_poll_shows_working_links_once_and_lists_it(app, owner, session):
     assert TestClient(app).get(f"/r/{tokens[0]}").status_code == 200
     listing = owner.get("/polls").text
     assert "Should dogs be allowed?" in listing and "0 of 4 responses received" in listing
-    assert tokens[0] not in owner.get(f"/polls/{poll_id}").text  # never shown again
+
+
+def test_the_poll_page_shows_the_links_until_it_closes(app, owner, session):
+    poll_id, tokens = create_poll_via_form(owner, links=3)
+    before = owner.get(f"/polls/{poll_id}").text
+    shown = LINKS_RE.search(before).group(1).split()
+    assert [link.rsplit("/", 1)[1] for link in shown] == tokens and "text/csv" in before
+    stored = session.get(Poll, poll_id).links_ciphertext
+    assert all(t.encode() not in stored for t in tokens)
+    # A used link stays in the list, unmarked: the organiser knows whose it is.
+    respond(TestClient(app), tokens[1], "Yes")
+    assert LINKS_RE.search(owner.get(f"/polls/{poll_id}").text).group(1).split() == shown
+    post(owner, f"/polls/{poll_id}/close")
+    after = owner.get(f"/polls/{poll_id}").text
+    assert not any(t in after for t in tokens)
+    session.expire_all()
+    poll = session.get(Poll, poll_id)
+    assert poll.links_ciphertext is None and poll.links_nonce is None
+
+
+def test_a_poll_from_before_links_were_kept_says_so(owner, session):
+    poll_id, tokens = create_poll_via_form(owner, links=3)
+    poll = session.get(Poll, poll_id)
+    poll.links_ciphertext = poll.links_nonce = None
+    session.commit()
+    r = owner.get(f"/polls/{poll_id}")
+    assert r.status_code == 200 and "can't be shown again" in unescape(r.text) and tokens[0] not in r.text
 
 
 def test_the_created_page_confirms_and_offers_the_links_as_csv(owner, session):

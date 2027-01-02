@@ -43,7 +43,8 @@ def test_a_poll_keeps_its_look_through_its_whole_life(app_and_owner, session):
     app, owner = app_and_owner
     poll_id, tokens = create_poll_via_form(owner, links=3)
     [look] = _looks(owner, f"/polls/{poll_id}")
-    assert look == (poll_look(poll_id).colour, str(poll_look(poll_id).svg))
+    number = session.get(Poll, poll_id).number
+    assert look == (poll_look(number).colour, str(poll_look(number).svg))
     assert _looks(owner, "/polls") == [look]
     assert _looks(TestClient(app), f"/r/{tokens[0]}") == [look]
     respond(TestClient(app), tokens[0], "Yes")
@@ -126,6 +127,16 @@ def test_my_polls_features_the_newest_report_and_moves_finished_polls_down(app_a
     assert places["featured"] == ["New report"]
     assert sorted(places["current"]) == ["Closed with answers", "Open"]  # still waiting for the organiser
     assert sorted(places["earlier"]) == ["Closed and empty", "Counts only", "Old report"]
+
+
+def test_my_polls_lists_newest_first_with_colours_in_turn(app_and_owner):
+    app, owner = app_and_owner
+    questions = [f"Question {c}?" for c in "CADBE"]
+    for q in questions:
+        create_poll_via_form(owner, question=q)
+    page = owner.get("/polls").text
+    assert re.findall(r'<span class="question-text">([^<]+)', page) == questions[::-1]
+    assert [colour for colour, _ in _looks(owner, "/polls")] == ["yellow", "lilac", "blue", "pink", "yellow"]
 
 
 def test_my_polls_without_a_report_features_nothing(app_and_owner):

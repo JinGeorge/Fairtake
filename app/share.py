@@ -68,10 +68,11 @@ def latest_report(session: Session, poll_id: uuid.UUID) -> Report | None:
 
 @dataclass(frozen=True)
 class SharedReport:
-    poll_id: uuid.UUID  # picks the poll's colour and shape; never written on the page
+    number: int  # picks the poll's colour and shape; never written on the page
     question: str
     report_json: dict[str, Any]
     rerun_reason: str | None
+    anyone: bool = False  # anyone with the poll's link could answer
 
 
 def shared_report(session: Session, token: str) -> SharedReport | None:
@@ -82,5 +83,6 @@ def shared_report(session: Session, token: str) -> SharedReport | None:
     row = latest_report(session, poll_id)
     if row is None:
         return None
-    return SharedReport(poll_id=poll_id, question=session.get(Poll, poll_id).question,
+    poll = session.get(Poll, poll_id)
+    return SharedReport(number=poll.number, question=poll.question, anyone=poll.max_responses is not None,
                         report_json=row.report_json, rerun_reason=row.rerun_reason)

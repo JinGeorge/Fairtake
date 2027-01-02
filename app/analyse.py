@@ -170,7 +170,7 @@ def build_poll_input(session: Session, master_key: bytes, poll: Poll) -> PollInp
         for i, row in enumerate(rows, start=1)
     ]
     return PollInput(poll_id=str(poll.id), question=poll.question, sub_questions=poll.sub_questions or None,
-                     n_invited=poll.n_invited, responses=responses)
+                     n_invited=poll.n_invited or None, responses=responses)
 
 
 def _record_common_ground(report: PipelineReport) -> None:

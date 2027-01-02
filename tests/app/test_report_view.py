@@ -237,3 +237,10 @@ def test_group_flags_on_an_old_report_are_still_explained():
     assert _details(report).sub_issues[0].sides.flag_sentence is None
     report.sub_issues[0].group_flags = ["allow"]
     assert "did not fit the for/against grouping" in _details(report).sub_issues[0].sides.flag_sentence
+
+
+def test_an_open_poll_says_anyone_could_answer():
+    report = load_report(stored(dues_report())).model_copy(update={"n_invited": None})
+    line = f"Open to anyone with the link; {report.n_respondents} usable responses came back."
+    assert simple_view(report, "Q?", anyone=True).respondents_line == line
+    assert details_view(report, "Q?", PIPE, anyone=True).respondents_line == line

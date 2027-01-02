@@ -1,19 +1,16 @@
 """The colour and shape of each poll's block (UIDesign.md, "Colours and shapes").
 
-``poll_look(poll_id)`` picks one of four colours and one of six shapes from the
-poll's id. The same id always gives the same pair, on every page and device, so
-nothing is stored. The id is hashed first and never appears in the markup. Only
-ever pass a poll's id: never a link token, an email address, a question or
-anything a member wrote.
+An organiser's polls are numbered from 0 in the order they are created
+(``Poll.number``). ``poll_look(number)`` gives them the four colours in turn, so
+no colour takes over My polls, and a shape that makes the first 24 all differ.
+The number never changes, so neither does the look, on any page or device.
 
-Changing ``COLOURS``, ``SHAPES`` (or their order) or the hash changes the look
+Changing ``COLOURS``, ``SHAPES`` (or their order) or the rule changes the look
 of existing polls. ``tests/app/test_artwork.py`` fails if that happens.
 """
 
 from __future__ import annotations
 
-import hashlib
-import uuid
 from dataclasses import dataclass
 
 from markupsafe import Markup
@@ -61,10 +58,7 @@ PAGE_LOOKS = {
 }
 
 
-def poll_look(poll_id: uuid.UUID | str) -> Look:
-    """Only a UUID is accepted, so a token or an email address can't be passed by mistake."""
-    if not isinstance(poll_id, uuid.UUID):
-        poll_id = uuid.UUID(poll_id)
-    n = int.from_bytes(hashlib.sha256(f"fairtake-look-1:{poll_id.hex}".encode()).digest()[:8], "big")
-    n, colour = divmod(n, len(COLOURS))
-    return Look(tuple(COLOURS)[colour], tuple(SHAPES)[n % len(SHAPES)])
+def poll_look(number: int) -> Look:
+    """The look of an organiser's poll number ``number``."""
+    shape = number + number // 12  # colours and shapes line up again every 12 polls: move on one shape
+    return Look(tuple(COLOURS)[number % len(COLOURS)], tuple(SHAPES)[shape % len(SHAPES)])

@@ -102,7 +102,12 @@ def sign_out(session: Session, session_id: str | None) -> None:
 
 
 def sign_out_everywhere(session: Session, organiser_id: uuid.UUID) -> int:
-    """End every session of this organiser, on every device. Commits."""
+    """End every session of this organiser and cancel their unused sign-in links. Commits.
+
+    Links go first: this waits for a sign-in already using one, whose new
+    session is then ended with the rest.
+    """
+    session.execute(delete(LoginToken).where(LoginToken.organiser_id == organiser_id))
     n = session.execute(delete(OrganiserSession).where(OrganiserSession.organiser_id == organiser_id)).rowcount
     session.commit()
     return n

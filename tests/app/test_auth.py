@@ -215,6 +215,32 @@ def test_sign_out_everywhere(app, outbox, session):
     assert session.scalar(select(func.count()).select_from(OrganiserSession)) == 1
 
 
+def test_sign_out_everywhere_cancels_unused_sign_in_links(db_url, master_key, sessions):
+    app, outbox = build_app(db_url, master_key, sessions, signin_rate_limit_per_minute=100)
+    a = sign_in(app, outbox, "pat@example.test")
+    visitor = TestClient(app, follow_redirects=False)
+    links = {}
+    for email in ("pat@example.test", "someone-else@example.test"):
+        request_link(visitor, email)
+        links[email] = outbox.token_for(email)
+
+    def use(email):
+        return visitor.post(f"/signin/{links[email]}", data={"csrf_token": csrf_token(visitor)}).status_code
+    a.post("/signout", data={"csrf_token": csrf_token(a, "/polls"), "everywhere": "yes"})
+    assert use("pat@example.test") == 400
+    assert use("someone-else@example.test") == 303  # nobody else's link is touched
+    assert sign_in(app, outbox, "pat@example.test").get("/polls").status_code == 200  # a new link works
+
+
+def test_plain_sign_out_leaves_unused_links(app, outbox):
+    a = sign_in(app, outbox, "pat@example.test")
+    visitor = TestClient(app, follow_redirects=False)
+    request_link(visitor, "pat@example.test")
+    a.post("/signout", data={"csrf_token": csrf_token(a, "/polls")})
+    r = visitor.post(f"/signin/{outbox.token_for('pat@example.test')}", data={"csrf_token": csrf_token(visitor)})
+    assert r.status_code == 303
+
+
 def test_signed_in_organiser_skips_the_sign_in_page(app, outbox):
     c = sign_in(app, outbox)
     r = c.get("/signin")

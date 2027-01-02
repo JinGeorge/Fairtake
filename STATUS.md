@@ -6,7 +6,7 @@ Last updated: 2027-01-02. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** every page redesigned, on the branch `ui-colour-blocks` (2027-01-02), see Done.
+- **Just finished:** every page redesigned, then open polls and links shown again, on the branch `ui-colour-blocks` (2027-01-02), see Done.
 - **Now:** the project owner reviews the redesign and keeps testing the app locally. Fix what they find.
 - **To do with it:** the README's two screenshots show the old design. New ones need a fresh analysis run (LLM calls).
 - **Next: a demo site for recruiters.** A static site on GitHub Pages: the problem, one eval poll's made-up responses beside its report, more reports, and the honest results. Needs a detailed plan and the owner's approval first.
@@ -105,8 +105,12 @@ To start the next step, open a new chat in this folder and type **start next ste
   - A poll needs at least 5 links or email addresses (`app.min_links_per_poll`), checked for the web form and the command line.
   - A poll with 3 or more usable responses gets a full report (`pipeline.min_respondents: 3`, was 5), because low turnout is common (app spec §3).
   - My polls shows only who is signed in. The poll page explains that responses are anonymous.
+- **Open polls and links shown again (2027-01-02):** app spec §2.1. Needs migrations 0005 and 0006 (`python -m alembic upgrade head`).
+  - **Anyone with the link:** a third way to invite people. Any email address gets one single-use link, up to 200 responses, and members see the count so far.
+  - **Links again:** the poll page shows handed-out links until the poll closes, never which are used. Polls created before this can't show theirs.
+  - **Checked:** tests, including racing submits at the cap, and the pages at 8 widths. Not checked: real email delivery for an open poll.
 - **UI redesign, "Colour blocks" (2027-01-02):** all pages, following `UIDesign.md`. No change to the database, the pipeline or what is stored.
-  - **Look:** chosen by the project owner from mockups of four styles. Each poll has one of four colours and six shapes, picked from its hashed id (`app/artwork.py`) and fixed by a test. An earlier redesign stays on the branch `ui-redesign`, unmerged.
+  - **Look:** chosen by the project owner from mockups of four styles. Each poll has one of four colours and six shapes, given in turn so no colour dominates (`app/artwork.py`, `polls.number`, migration 0006) and fixed by a test. An earlier redesign stays on the branch `ui-redesign`, unmerged.
   - **Reports:** views are towers on wide screens and bars on phones, on one scale across the report.
   - **My polls:** the newest full report comes first. Finished polls move to "Earlier polls", but a closed poll with responses stays at the top until it is analysed.
   - **New poll:** three steps with a review before any email is sent; one plain form without JavaScript.

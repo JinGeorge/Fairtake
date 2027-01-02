@@ -27,7 +27,7 @@ from app.email import Mailer, make_mailer
 from app.logs import access_log_middleware
 from app.members import poll_for_group_link, request_link
 from app.organiser_web import add_organiser_routes
-from app.polls import is_accepting, normalise_email
+from app.polls import is_accepting, is_full, normalise_email, responses_so_far
 from app.ratelimit import RateLimiter
 from app.report_view import details_view, load_report, simple_view
 from app.responses import LinkState, Outcome, open_link, submit
@@ -74,6 +74,8 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     report_limiter = RateLimiter(settings.config.app.report_rate_limit_per_minute)
     join_limiter = RateLimiter(settings.config.app.report_rate_limit_per_minute)  # a whole chat may tap it at once
     link_request_limiter = RateLimiter(settings.config.app.member_link_requests_per_hour, window_s=3600)
+    # Link requests to an organiser's open polls, so a shared link can't send endless email.
+    open_poll_limiter = RateLimiter(settings.config.app.member_emails_per_day, window_s=86400)
     signin_limiter = RateLimiter(settings.config.app.signin_rate_limit_per_minute)
     templates = Jinja2Templates(directory=HERE / "templates")  # autoescapes .html
     templates.env.globals["static_url"] = static_url
@@ -153,6 +155,10 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             return templates.TemplateResponse(request, "message.html", {
                 "title": "This poll has closed",
                 "body": "It is no longer taking responses."}, status_code=410)
+        if state is LinkState.FULL:
+            return templates.TemplateResponse(request, "message.html", {
+                "title": "This poll is full",
+                "body": "It has all the responses it can take, so it can't accept any more."}, status_code=410)
         return templates.TemplateResponse(request, "message.html", {
             "title": "This link has already been used or isn't valid",
             "body": "Each link works once. If you haven't responded yet, check that you "
@@ -189,6 +195,8 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
                 return link_page(request, LinkState.INVALID)
             if outcome is Outcome.CLOSED:
                 return link_page(request, LinkState.CLOSED)
+            if outcome is Outcome.FULL:
+                return link_page(request, LinkState.FULL)
             state, view = open_link(session, token)
         if state is not LinkState.OPEN:
             return link_page(request, state)
@@ -197,16 +205,17 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
 
     # -- the group link: ask for your own link by email (app.members) --------
 
-    def join_page(request: Request, token: str, poll, *, email: str = "", error: str | None = None,
+    def join_page(request: Request, session: Session, token: str, poll, *, email: str = "", error: str | None = None,
                   status: int = 200) -> HTMLResponse:
         csrf_token = csrf.token_for(request.cookies, secure)
         response = templates.TemplateResponse(request, "join.html", {
-            "token": token, "poll_id": poll.id, "question": poll.question, "email": email, "error": error,
+            "token": token, "number": poll.number, "question": poll.question, "email": email, "error": error,
+            "n_so_far": responses_so_far(session, poll) if poll.max_responses is not None else None,
             "csrf_field": csrf.FIELD, "csrf_token": csrf_token}, status_code=status)
         csrf.set_cookie(response, csrf_token, secure)
         return response
 
-    def no_group_link(request: Request, poll) -> HTMLResponse | None:
+    def no_group_link(request: Request, session: Session, poll) -> HTMLResponse | None:
         """The page to show instead if this group link can't be used."""
         if poll is None:
             return templates.TemplateResponse(request, "message.html", {
@@ -214,13 +223,15 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
                 "body": "Check that you copied the whole link, or ask the organiser for it."}, status_code=404)
         if not is_accepting(poll):
             return link_page(request, LinkState.CLOSED)
+        if is_full(session, poll):
+            return link_page(request, LinkState.FULL)
         return None
 
     @app.get("/join/{token}", response_class=HTMLResponse)
     def join(request: Request, token: str):
         with sessions() as session:
             poll = poll_for_group_link(session, token)
-            return no_group_link(request, poll) or join_page(request, token, poll)
+            return no_group_link(request, session, poll) or join_page(request, session, token, poll)
 
     @app.post("/join/{token}", response_class=HTMLResponse)
     def join_request(request: Request, token: str, email: str = Form(""), csrf_token: str = Form("")):
@@ -231,19 +242,27 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
                 status_code=403)
         with sessions() as session:
             poll = poll_for_group_link(session, token)
-            early = no_group_link(request, poll)
+            early = no_group_link(request, session, poll)
             if early is not None:
                 return early
             address = normalise_email(email)
             if address is None:
-                return join_page(request, token, poll, email=email, status=422,
+                return join_page(request, session, token, poll, email=email, status=422,
                                  error="That doesn't look like an email address. Please check it.")
             # From here the reply is the same whether or not the address is on the list.
+            anyone = poll.max_responses is not None
             if link_request_limiter.allow(f"{poll.id}:{address}"):
+                if anyone and not open_poll_limiter.allow(str(poll.owner_id)):
+                    return templates.TemplateResponse(request, "message.html", {
+                        "title": "No more links today",
+                        "body": "This poll has sent as many emails as it can for now. Please try again tomorrow."},
+                        status_code=429)
                 request_link(session, settings.master_key, poll, address)
         return templates.TemplateResponse(request, "message.html", {
             "title": "Check your email",
-            "body": "If that address is on the organiser's list, your link is on its way. It can take a minute, "
+            "body": "Your link is on its way. It can take a minute, so check your spam folder too. If you've "
+                    "already answered from that address, the link won't work again." if anyone else
+                    "If that address is on the organiser's list, your link is on its way. It can take a minute, "
                     "so check your spam folder too. Nothing there? Try the address the organiser has for you, "
                     "or ask them to check the list.",
             "look": "email",
@@ -262,9 +281,9 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             shared = shared_report(session, token)
         if shared is None:
             return report_unavailable(request)
-        view = simple_view(load_report(shared.report_json), shared.question)
+        view = simple_view(load_report(shared.report_json), shared.question, shared.anyone)
         return templates.TemplateResponse(request, "report.html", {
-            "view": view, "poll_id": shared.poll_id, "details_url": f"/report/{token}/details"})
+            "view": view, "number": shared.number, "details_url": f"/report/{token}/details"})
 
     @app.get("/report/{token}/details", response_class=HTMLResponse)
     def report_details(request: Request, token: str):
@@ -273,9 +292,9 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         if shared is None:
             return report_unavailable(request)
         view = details_view(load_report(shared.report_json), shared.question, settings.config.pipeline,
-                            shared.rerun_reason)
+                            shared.rerun_reason, shared.anyone)
         return templates.TemplateResponse(request, "report_details.html", {
-            "view": view, "poll_id": shared.poll_id, "report_url": f"/report/{token}"})
+            "view": view, "number": shared.number, "report_url": f"/report/{token}"})
 
     add_organiser_routes(app, settings=settings, sessions=sessions, templates=templates, mailer=mailer,
                          secure=secure)

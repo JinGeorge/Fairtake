@@ -4,7 +4,8 @@ Route handlers and the CLI call these; they hold no logic of their own
 (app spec §10, migration-ready rules).
 
 Closing a poll does two things for anonymity (app spec §3):
-- deletes its unused invites, so no link works any more, and its email list;
+- deletes its unused invites, so no link works any more, its email list, and
+  the stored copy of its links;
 - rewrites all its responses in one transaction, in random order, so they
   share one Postgres ``xmin`` and arrival order can't be read through SQL.
 """
@@ -37,7 +38,7 @@ class OrganiserGone(PollError):
 @dataclass(frozen=True)
 class CreatedPoll:
     poll_id: uuid.UUID
-    tokens: list[str]  # plain member tokens: shown once, never stored
+    tokens: list[str]  # plain member tokens
 
 
 def _now() -> datetime:
@@ -98,17 +99,22 @@ def get_or_create_organiser(session: Session, email: str) -> Organiser:
 def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id: uuid.UUID,
                 question: str, n_links: int | None = None, sub_questions: list[str] | None = None,
                 closes_at: datetime | None = None, publish: bool = True,
-                addresses: list[str] | None = None, email_now: bool = False,
+                addresses: list[str] | None = None, email_now: bool = False, anyone: bool = False,
                 now: datetime | None = None) -> CreatedPoll:
     """Create a poll with its data key and its member links. Commits.
 
-    Give either ``n_links``, or ``addresses`` (from ``app.members.parse_addresses``)
-    for one link per address and a group link; ``email_now`` then queues an
-    email to every address.
+    Give one of:
+    - ``n_links``, for links the organiser hands out;
+    - ``addresses`` (from ``app.members.parse_addresses``), for one link per
+      address and a group link; ``email_now`` then queues an email to each;
+    - ``anyone=True``, for one shared link that gives any address its own link
+      (``app.members.request_link``), up to ``max_open_poll_responses`` responses.
     """
     now = now or _now()
     if addresses is not None:
         n_links = len(addresses)
+    if anyone:
+        n_links = 0
     if n_links is None:
         raise PollError("enter the number of member links you need")
     question = _clean_text(question, "The question", cfg.max_question_chars)
@@ -116,7 +122,7 @@ def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id
     if len(subs) > cfg.max_sub_questions:
         raise PollError(f"at most {cfg.max_sub_questions} sub-questions")
     needed = "email addresses" if addresses is not None else "member links"
-    if n_links < cfg.min_links_per_poll:
+    if not anyone and n_links < cfg.min_links_per_poll:
         raise PollError(f"it needs at least {cfg.min_links_per_poll} {needed}, because in a smaller group "
                         "the counts could show who said what")
     if n_links > cfg.max_links_per_poll:
@@ -134,32 +140,51 @@ def create_poll(session: Session, master_key: bytes, cfg: AppConfig, *, owner_id
             Poll.owner_id == owner_id, Poll.group_token_hash.is_not(None), Poll.created_on == now.date()))
         if used + n_links > cfg.member_emails_per_day:
             raise PollError(f"you can add at most {cfg.member_emails_per_day} email addresses a day")
+    last = session.scalar(select(func.max(Poll.number)).where(Poll.owner_id == owner_id))
     poll_id = uuid.uuid4()
     data_key, wrapped = crypto.new_poll_key(master_key, poll_id)
     tokens = [new_token() for _ in range(n_links)]
+    shared = anyone or addresses is not None
+    links_ciphertext, links_nonce = (None, None) if shared else crypto.encrypt_links(
+        data_key, poll_id, "\n".join(tokens))
     session.add(Poll(id=poll_id, question=question, sub_questions=subs or None, status="draft",
                      closes_at=closes_at, n_invited=n_links, wrapped_key=wrapped, owner_id=owner_id,
+                     number=0 if last is None else last + 1,
                      created_on=now.date(), emailed_all=addresses is not None and email_now,
-                     group_token_hash=(hash_token(crypto.group_token(data_key, poll_id))
-                                       if addresses is not None else None)))
+                     max_responses=cfg.max_open_poll_responses if anyone else None,
+                     links_ciphertext=links_ciphertext, links_nonce=links_nonce,
+                     group_token_hash=hash_token(crypto.group_token(data_key, poll_id)) if shared else None))
     session.flush()
-    session.execute(insert(Invite), [{"poll_id": poll_id, "token_hash": hash_token(t)} for t in tokens])
+    if tokens:
+        session.execute(insert(Invite), [{"poll_id": poll_id, "token_hash": hash_token(t)} for t in tokens])
     if addresses is not None:
         session.execute(insert(PollMember), [
-            _member_row(data_key, poll_id, address, token, "queued" if email_now else "waiting")
+            member_row(data_key, poll_id, address, token, "queued" if email_now else "waiting")
             for address, token in zip(addresses, tokens, strict=True)])
-    session.add(PollEvent(poll_id=poll_id, event="created", detail=f"{n_links} links"))
+    session.add(PollEvent(poll_id=poll_id, event="created", detail="open link" if anyone else f"{n_links} links"))
     if publish:
         _open(session, poll_id)
     session.commit()
     return CreatedPoll(poll_id=poll_id, tokens=tokens)
 
 
-def _member_row(data_key: bytes, poll_id: uuid.UUID, address: str, token: str, status: str) -> dict:
+def member_row(data_key: bytes, poll_id: uuid.UUID, address: str, token: str, status: str) -> dict:
     member_id = uuid.uuid4()
     ciphertext, nonce = crypto.encrypt_member(data_key, poll_id, member_id, f"{address}\n{token}")
     return {"id": member_id, "poll_id": poll_id, "address_hash": crypto.address_hash(data_key, poll_id, address),
             "ciphertext": ciphertext, "nonce": nonce, "status": status}
+
+
+def member_tokens(master_key: bytes, poll: Poll) -> list[str]:
+    """Every link the organiser hands out, while the poll can still be answered; else empty.
+
+    Used links are in the list too, and nothing says which: the organiser
+    knows who has each link, so that would show who has answered.
+    """
+    if poll.links_ciphertext is None or poll.status not in ("draft", "open"):
+        return []
+    data_key = crypto.unwrap_key(master_key, poll.id, poll.wrapped_key)
+    return crypto.decrypt_links(data_key, poll.id, poll.links_ciphertext, poll.links_nonce).split("\n")
 
 
 def _open(session: Session, poll_id: uuid.UUID) -> None:
@@ -186,7 +211,7 @@ def publish_poll(session: Session, poll_id: uuid.UUID) -> None:
 def close_poll(session: Session, poll_id: uuid.UUID, *, automatic: bool = False) -> int:
     """Open → closed. Returns the number of responses. Commits.
 
-    The poll row is locked first: a submit holds a share lock on it until it
+    The poll row is locked first: a submit holds a lock on it until it
     commits, so no response can arrive after the rewrite below.
     """
     poll = _lock(session, poll_id)
@@ -194,6 +219,7 @@ def close_poll(session: Session, poll_id: uuid.UUID, *, automatic: bool = False)
         raise PollError(f"the poll is {poll.status}, not open")
     session.execute(delete(Invite).where(Invite.poll_id == poll_id))
     session.execute(delete(PollMember).where(PollMember.poll_id == poll_id))
+    poll.links_ciphertext = poll.links_nonce = None
     n = _rewrite_responses(session, poll_id)
     poll.status = "closed"
     session.add(PollEvent(poll_id=poll_id, event="closed", detail="automatic" if automatic else "manual"))
@@ -237,6 +263,15 @@ def close_expired_polls(session: Session, now: datetime | None = None) -> list[u
 def response_count(session: Session, poll_id: uuid.UUID) -> int:
     """The only thing an organiser learns about responses (app spec §3.5)."""
     return session.scalar(select(func.count()).select_from(Response).where(Response.poll_id == poll_id)) or 0
+
+
+def responses_so_far(session: Session, poll: Poll) -> int:
+    return session.scalar(select(func.count()).select_from(Response).where(Response.poll_id == poll.id)) or 0
+
+
+def is_full(session: Session, poll: Poll) -> bool:
+    """A poll anyone can answer that has all the responses it takes."""
+    return poll.max_responses is not None and responses_so_far(session, poll) >= poll.max_responses
 
 
 def is_accepting(poll: Poll, now: datetime | None = None) -> bool:

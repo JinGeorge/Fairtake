@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
@@ -397,3 +398,112 @@ def test_the_response_form_says_how_the_link_was_sent(web, send, mail):
 def test_group_links_never_reach_a_log_line():
     from app.logs import redact
     assert redact("GET /join/abc_DEF-123") == "GET /join/[token]"
+
+
+# -- a poll anyone with the link can answer ----------------------------------------------
+
+
+@pytest.fixture
+def open_poll(db_url, master_key, sessions):
+    """(app, owner, poll page path, shared link path) for a poll that takes up to ``cap`` responses."""
+    def _make(cap=200, **settings):
+        app, outbox = build_app(db_url, master_key, sessions, max_open_poll_responses=cap, **settings)
+        owner = sign_in(app, outbox, OWNER)
+        r = post(owner, "/polls/new", question="Pizza or curry?", delivery="anyone")
+        assert r.status_code == 303, r.text
+        page = r.headers["location"]
+        return app, owner, page, _group_path(owner.get(page).text)
+    return _make
+
+
+def test_any_address_gets_one_link_and_everyone_sees_the_count(open_poll, send, mail, session):
+    app, owner, page, path = open_poll()
+    assert "No responses yet" in TestClient(app).get(path).text
+    for address in (ADA, BEN, " ADA@example.test"):
+        assert "Your link is on its way" in _ask(app, path, address).text
+    assert send() == (2, 0)
+    [ada], [ben] = mail.tokens(ADA), mail.tokens(BEN)
+    assert ada != ben and OWNER not in mail.sent[0][1]  # strangers don't get the organiser's address
+    respond(TestClient(app), ada, "Pizza")
+    for visible in (path, f"/r/{ben}"):
+        assert "1 response so far" in TestClient(app).get(visible).text
+    after = owner.get(page).text
+    assert "1 response received" in after and path in after and ADA not in after
+    assert "1 response received" in owner.get("/polls").text
+
+    # Asking again after answering sends the same link, which no longer works.
+    _ask(app, path, ADA)
+    assert send() == (1, 0)
+    assert mail.tokens(ADA) == [ada, ada] and TestClient(app).get(f"/r/{ada}").status_code == 404
+
+
+def test_closing_an_open_poll_deletes_addresses_and_stops_the_link(open_poll, send, mail, session):
+    app, owner, page, path = open_poll()
+    _ask(app, path, ADA)
+    send()
+    post(owner, f"{page}/close")
+    assert session.scalar(select(func.count()).select_from(PollMember)) == 0
+    assert session.scalar(select(func.count()).select_from(Invite)) == 0
+    assert TestClient(app).get(path).status_code == 410
+    _ask(app, path, BEN)
+    assert session.scalar(select(func.count()).select_from(PollMember)) == 0
+
+
+def test_an_open_poll_stops_at_its_cap(open_poll, send, mail, session):
+    app, owner, page, path = open_poll(cap=2)
+    for address in LIST:
+        _ask(app, path, address)
+    send()
+    tokens = [mail.tokens(a)[0] for a in LIST]
+    late = TestClient(app, follow_redirects=False)
+    token = csrf_token(late, f"/r/{tokens[2]}")  # opens the form before the poll is full
+    for t in tokens[:2]:
+        respond(TestClient(app), t, "Curry")
+    r = late.post(f"/r/{tokens[2]}", data={"response": "Pizza", "csrf_token": token})
+    for full in (r, late.get(f"/r/{tokens[2]}"), late.get(path),
+                 late.post(path, data={"email": "new@example.test", "csrf_token": token})):
+        assert full.status_code == 410 and "This poll is full" in full.text
+    assert session.scalar(select(func.count()).select_from(Response)) == 2
+    html = owner.get(page).text
+    assert "The poll is full" in html and "all 2 responses" in html and path not in html
+
+
+def test_racing_responses_never_pass_the_cap(open_poll, send, mail, session, sessions, master_key):
+    app, _, _, path = open_poll(cap=3)
+    addresses = [f"p{i}@example.test" for i in range(8)]
+    for a in addresses:
+        _ask(app, path, a)
+    send()
+
+    def one(address):
+        with sessions() as s:
+            return submit(s, master_key, mail.tokens(address)[0], "Yes", 1000)
+    with ThreadPoolExecutor(8) as pool:
+        outcomes = list(pool.map(one, addresses))
+    assert outcomes.count(Outcome.ACCEPTED) == 3 and outcomes.count(Outcome.FULL) == 5
+    assert session.scalar(select(func.count()).select_from(Response)) == 3
+
+
+def test_racing_requests_make_one_link(open_poll, session, sessions, master_key):
+    open_poll()
+    poll_id = session.scalars(select(Poll.id)).one()
+
+    def ask(_):
+        with sessions() as s:
+            members.request_link(s, master_key, s.get(Poll, poll_id), ADA)
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(ask, range(6)))
+    assert session.scalar(select(func.count()).select_from(PollMember)) == 1
+    assert session.scalar(select(func.count()).select_from(Invite)) == 1
+
+
+def test_open_polls_have_a_daily_email_limit(open_poll, send):
+    app, _, _, path = open_poll(member_emails_per_day=2)
+    assert [_ask(app, path, a).status_code for a in LIST] == [200, 200, 429]
+    assert send() == (2, 0)
+
+
+def test_an_open_poll_has_no_list_to_email(open_poll):
+    _, owner, page, _ = open_poll()
+    assert "Email everyone" not in owner.get(page).text
+    assert post(owner, f"{page}/members/email").status_code == 409

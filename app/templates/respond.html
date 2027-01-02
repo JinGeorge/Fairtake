@@ -2,9 +2,10 @@
 {% block title %}Your view{% endblock %}
 {% block content %}
   <div class="split">
-    {% call ui.block(poll_look(view.poll_id)) %}
+    {% call ui.block(poll_look(view.number)) %}
       <p class="kicker">Anonymous poll</p>
       {{ ui.question(view.question) }}
+      {% if view.n_so_far is not none %}{{ ui.so_far(view.n_so_far) }}{% endif %}
       {% if view.sub_questions %}
         <div class="asks">
           <p>You can also say what you think about:</p>
@@ -39,7 +40,11 @@
       <ul class="facts">
         <li><strong>Anonymous.</strong> Your link isn't connected to what you write.</li>
         <li><strong>Small polls.</strong> With fewer than {{ min_respondents }} usable responses, the report gives only the number received.</li>
+        {% if view.n_so_far is not none %}
+        <li><strong>Open to anyone with the link.</strong> Each email address can answer once, but someone with several addresses could answer more than once. Anyone who does could work out other people's views from the counts. Everyone can see how many responses have arrived.</li>
+        {% else %}
         <li><strong>{% if view.n_links == 1 %}This poll has 1 link.{% else %}This poll has {{ view.n_links }} links.{% endif %}</strong> If that's more than the number of people in your group, someone could answer more than once. {% if view.emailed %}The organiser chose the email addresses they went to.{% else %}The organiser hands out the links, and Fairtake can't check who uses them.{% endif %} Anyone who fills in several could work out other people's views from the counts.</li>
+        {% endif %}
         {% if view.emailed %}<li><strong>Your email address.</strong> It is stored encrypted with your link so we can email it to you, and deleted when the poll closes. It is never stored with your response. The email service that delivers the link sees both the address and the link.</li>{% endif %}
         <li><strong>Read by an AI.</strong> The company that provides the AI service sees your text.</li>
         <li><strong>Encrypted and deleted.</strong> Your response is encrypted, and deleted no later than 14 days after the report is made.</li>

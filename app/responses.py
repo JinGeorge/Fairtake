@@ -18,13 +18,14 @@ from sqlalchemy.orm import Session
 
 from app import crypto
 from app.models import Invite, Poll, Response
-from app.polls import is_accepting
+from app.polls import is_accepting, is_full, responses_so_far
 from app.tokens import hash_token, looks_like_token
 
 
 class LinkState(enum.Enum):
     OPEN = "open"
     CLOSED = "closed"
+    FULL = "full"  # a poll anyone can answer, with all the responses it takes
     INVALID = "invalid"  # used, or never existed: deliberately the same
 
 
@@ -32,18 +33,20 @@ class Outcome(enum.Enum):
     ACCEPTED = "accepted"
     INVALID_LINK = "invalid_link"
     CLOSED = "closed"
+    FULL = "full"
     EMPTY = "empty"
     TOO_LONG = "too_long"
 
 
 @dataclass(frozen=True)
 class PollView:
-    """What a member sees: the question, and how many links were issued."""
-    poll_id: uuid.UUID  # picks the poll's colour and shape; never written on the page
+    """What a member sees: the question, and how many links were issued or responses received."""
+    number: int  # picks the poll's colour and shape; never written on the page
     question: str
     sub_questions: list[str]
     n_links: int  # fixed when the poll is created, so it says nothing about who has answered
     emailed: bool = False  # the links went out by email, from the organiser's list
+    n_so_far: int | None = None  # responses received; only for a poll anyone can answer
 
 
 def normalise(text: str) -> str:
@@ -66,22 +69,28 @@ def _poll_for(session: Session, token: str, *, lock: bool) -> Poll | None:
     stmt = (select(Poll).join(Invite, Invite.poll_id == Poll.id)
             .where(Invite.token_hash == hash_token(token)))
     if lock:
-        # A close (FOR UPDATE on the poll) waits for this submit to commit.
-        stmt = stmt.with_for_update(read=True, of=Poll)
+        # A close waits for this submit to commit, and so does another submit, so a cap can't be passed.
+        stmt = stmt.with_for_update(of=Poll)
     return session.scalars(stmt).one_or_none()
 
 
 def open_link(session: Session, token: str, now: datetime | None = None) -> tuple[LinkState, PollView | None]:
     """What the member's link shows. Reads only; uses nothing up."""
-    poll = _poll_for(session, token, lock=False)
-    session.rollback()
-    if poll is None:
-        return LinkState.INVALID, None
-    if not is_accepting(poll, now or datetime.now(UTC)):
-        return LinkState.CLOSED, None
-    return LinkState.OPEN, PollView(
-        poll_id=poll.id, question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited,
-        emailed=poll.group_token_hash is not None)
+    try:
+        poll = _poll_for(session, token, lock=False)
+        if poll is None:
+            return LinkState.INVALID, None
+        if not is_accepting(poll, now or datetime.now(UTC)):
+            return LinkState.CLOSED, None
+        anyone = poll.max_responses is not None
+        so_far = responses_so_far(session, poll) if anyone else None
+        if anyone and so_far >= poll.max_responses:
+            return LinkState.FULL, None
+        return LinkState.OPEN, PollView(
+            number=poll.number, question=poll.question, sub_questions=list(poll.sub_questions or []), n_links=poll.n_invited,
+            emailed=poll.group_token_hash is not None, n_so_far=so_far)
+    finally:
+        session.rollback()
 
 
 def submit(session: Session, master_key: bytes, token: str, raw_text: str, max_chars: int,
@@ -103,6 +112,9 @@ def submit(session: Session, master_key: bytes, token: str, raw_text: str, max_c
         if not is_accepting(poll, now or datetime.now(UTC)):
             session.rollback()
             return Outcome.CLOSED
+        if is_full(session, poll):
+            session.rollback()
+            return Outcome.FULL
         # Two submits racing on one link: the second waits on the row lock,
         # then finds the row gone and deletes nothing.
         deleted = session.execute(

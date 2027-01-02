@@ -75,6 +75,7 @@ def percent_received(n: int, n_invited: int) -> int:
 
 class PollRow(BaseModel):
     id: uuid.UUID
+    number: int
     question: str
     status_label: str
     responses_line: str
@@ -86,6 +87,7 @@ class PollRow(BaseModel):
 
 class PollPage(BaseModel):
     id: uuid.UUID
+    number: int
     question: str
     sub_questions: list[str]
     status: str
@@ -106,11 +108,13 @@ class PollPage(BaseModel):
     can_shred: bool
     retention_line: str | None
     anonymity_line: str | None  # until there is a report
-    all_links_used_line: str | None  # open, every link used: nothing more can arrive
+    all_links_used_line: str | None  # open, but every link is used or the poll is full
     too_few_line: str | None  # before Analyse, below the pipeline's size gate
 
 
-def all_links_used_line(status: str, n: int, n_invited: int) -> str | None:
+def all_links_used_line(status: str, n: int, n_invited: int, max_responses: int | None = None) -> str | None:
+    if status == "open" and max_responses is not None and n >= max_responses:
+        return f"This poll has all {max_responses} responses it can take. Close it to analyse them."
     if status != "open" or n_invited == 0 or n < n_invited:
         return None
     return "Every member link has been used, so no more responses can arrive. Close the poll to analyse them."
@@ -132,7 +136,7 @@ def my_polls(session: Session, organiser_id: uuid.UUID) -> list[PollRow]:
         select(Response.poll_id, func.count()).join(Poll, Poll.id == Response.poll_id)
         .where(Poll.owner_id == organiser_id).group_by(Response.poll_id)).all())
     polls = session.scalars(select(Poll).where(Poll.owner_id == organiser_id)
-                            .order_by(Poll.created_on.desc(), Poll.question)).all()
+                            .order_by(Poll.number.desc())).all()
     # Later runs overwrite earlier ones, leaving each poll's latest report.
     reports = {poll_id: tuple(rest) for poll_id, *rest in session.execute(
         select(Report.poll_id, Report.report_json["status"].astext, Report.report_json["n_received"].as_integer(),
@@ -155,7 +159,7 @@ def my_polls(session: Session, organiser_id: uuid.UUID) -> list[PollRow]:
         line = responses_line(counts.get(p.id, 0), p.n_invited)
         if p.wrapped_key is None:  # shredded: the rows are gone, the report still knows the count
             line = responses_line(received, p.n_invited) if received is not None else "Responses deleted"
-        return PollRow(id=p.id, question=p.question, status_label=status_label(p.status, report_status),
+        return PollRow(id=p.id, number=p.number, question=p.question, status_label=status_label(p.status, report_status),
                        responses_line=line, closes_line=closes_line(p), created_on=format_date(p.created_on),
                        report_ready=p.status == "analysed", place=place(p))
 
@@ -202,12 +206,13 @@ def poll_page(session: Session, poll: Poll, retention_days: int, min_respondents
     else:
         retention_line = None
 
-    used_up = all_links_used_line(poll.status, n, poll.n_invited)
+    used_up = all_links_used_line(poll.status, n, poll.n_invited, poll.max_responses)
     before_analyse = poll.status in ("closed", "failed") and not shredded and not runs
     few = too_few_line(n, min_respondents) if (used_up or before_analyse) else None
 
     return PollPage(
         id=poll.id,
+        number=poll.number,
         question=poll.question,
         sub_questions=list(poll.sub_questions or []),
         status=poll.status,

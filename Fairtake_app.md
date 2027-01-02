@@ -17,7 +17,7 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 
 **In scope for the MVP:**
 - one free-text question per poll, with optional sub-questions (pipeline §4.0);
-- member links by email from the organiser's list, through a group link, or handed out by the organiser (§2.1);
+- member links by email from the organiser's list, through a group link, handed out by the organiser, or for anyone with a shared link (§2.1);
 - English only;
 - one organiser per poll.
 
@@ -56,7 +56,19 @@ This spec covers the web app around the pipeline: build-order steps 3–5 in `CL
 - **An email list.** The organiser pastes the members' addresses. Each address gets one single-use link. It can reach the member in two ways, and a poll can use both:
   - **Email everyone:** the worker emails each address its link.
   - **Group link:** one link to post in a group chat (`/join/<token>`). A member opens it and enters their address. If it is on the list, their link is emailed to them. Reading that inbox is the check of who they are, so there is no account and no separate verification email.
-- **Separate links.** The organiser copies the links or downloads them as CSV and hands them out, as before.
+- **Separate links.** The organiser copies the links or downloads them as CSV and hands them out. The poll page shows them again until the poll closes.
+- **Anyone with the link (added 2027-01-02),** for less serious questions. One link to share (`/join/<token>`), with no list. Anyone enters an email address and is emailed their own single-use link.
+
+**Rules for a poll anyone can answer:**
+- Each address gets one link, so it can answer once. Someone with two addresses can answer twice; the new-poll page says so.
+- It stops at 200 responses (`app.max_open_poll_responses`, fixed in `polls.max_responses` when the poll is created). Submits to one poll take turns, so the cap can't be passed.
+- Members see how many responses have arrived so far, on the shared link and on the response form. There is no number of links to show, and the report says the poll was open to anyone.
+- The organiser sees the shared link and the count, never who asked for a link.
+- The emails don't name the organiser, because strangers can ask for one.
+- An organiser's open polls send at most 500 links a day (`app.member_emails_per_day`, counted in memory, apart from email lists).
+- The 5-link minimum doesn't apply. The size gate (§3, rule 6) does.
+
+**Showing separate links again (added 2027-01-02):** the links are stored encrypted under the poll's data key (`polls.links_ciphertext`) and deleted when the poll closes. The list always holds every link and never says which are used: the organiser knows who has each one, so that would show who has answered. Polls created before this can't show theirs. An organiser with an email list doesn't see members' own links, only the group link.
 
 **Rules:**
 - Asking again sends the **same** link, never a second one, so nobody can answer twice.
@@ -90,7 +102,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
    - *Residual risk:* someone with direct access to the database files might infer insertion order from physical row order, and while a poll is open, from `xmin`. That is accepted for the MVP and listed in §12.
 3. **Tokens are stored as hashes.**
    - A member link holds a random 128-bit token. The database stores only its SHA-256 hash.
-   - The plain token exists only in the link itself. For a poll with an email list, it is also stored encrypted, next to its address, until the poll closes (§2.1).
+   - The plain token exists only in the link itself. It is also stored encrypted until the poll closes: next to its address when it was emailed, or in the poll's list of links when the organiser hands them out (§2.1).
 4. **No tracking.**
    - No IP addresses, user agents, analytics or third-party scripts.
    - Members get no cookie other than a CSRF cookie on the form. Organisers also get a session cookie (§9).
@@ -104,7 +116,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
    - **The cost:** with 3 or 4 respondents, the counts make views easier to guess. The response form tells members the rule before they answer.
    - It applies to responses received and again to usable responses. It was off (1) from 2026-12-10 to 2026-12-28, then 5 until 2026-12-30; reports made then keep what they showed.
    - It does not stop link stuffing (§12).
-7. **Members see how many links were issued,** on the response form and on both report pages, so they can notice a poll with more links than the group has people. The number is fixed when the poll is created, so it says nothing about who has answered.
+7. **Members see how many links were issued,** on the response form and on both report pages, so they can notice a poll with more links than the group has people. The number is fixed when the poll is created, so it says nothing about who has answered. A poll anyone can answer has no such number: members see the responses received so far instead (§2.1).
 
 ---
 
@@ -136,7 +148,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
 
 | Table | Columns | Notes |
 |---|---|---|
-| `polls` | `id` (uuid), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `group_token_hash` (nullable), `emailed_all` (bool), `created_on` (date only) | Status is one of draft, open, closed, analysing, analysed, failed |
+| `polls` | `id` (uuid), `number` (per organiser, picks the colour), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `group_token_hash` (nullable), `max_responses` (nullable), `links_ciphertext`, `links_nonce` (nullable), `emailed_all` (bool), `created_on` (date only) | Status is one of draft, open, closed, analysing, analysed, failed |
 | `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only) | Organisers only |
 | `login_tokens` | `token_hash` (unique), `organiser_id`, `expires_at`, `used` (bool) | Magic-link tokens: single use, about 15 minutes |
 | `sessions` | `id_hash`, `organiser_id`, `expires_at` | Signed-in sessions, about 30 days; deleting rows signs out everywhere |
@@ -255,7 +267,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 
 **Rules:**
 - Tokens are single-use, short-lived and stored only as hashes. Session ids are stored as hashes too.
-- The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`. "Sign out everywhere" deletes all of the organiser's sessions.
+- The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`. "Sign out everywhere" deletes all of the organiser's sessions and their unused sign-in links.
 - No account discovery: the sign-in page always answers "If that address can sign in, we've sent a link."
 - Rate limits per email and per IP address, held in memory only. IP addresses are never stored (§3).
 - Every organiser route checks that the signed-in organiser owns the poll.
