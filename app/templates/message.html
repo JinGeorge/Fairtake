@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-  <h1>{{ title }}</h1>
-  <p class="lead">{{ body }}</p>
-  {% if link %}<p class="more"><a href="{{ link[0] }}">{{ link[1] }}</a></p>{% endif %}
+  <div class="split">
+    {% call ui.block(page_looks[look or "quiet"]) %}<h1{% if title|length > 40 %} class="long"{% endif %}>{{ title }}</h1>{% endcall %}
+    <div class="split-body centred flow">
+      <p class="lead">{{ body }}</p>
+      {% if link %}<div class="actions"><a class="button{% if not link_primary %} secondary{% endif %}" href="{{ link[0] }}">{{ link[1] }}</a></div>{% endif %}
+    </div>
+  </div>
 {% endblock %}

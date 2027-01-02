@@ -7,7 +7,8 @@
   the poll id and response id as associated data, so a ciphertext moved to
   another poll or row does not decrypt.
 - Each address on a poll's email list, with its link, is encrypted the same way
-  under its own label (``app.members``).
+  under its own label (``app.members``). So is the list of links an organiser
+  hands out, one ciphertext per poll (``app.polls.member_tokens``).
 - Shredding a poll deletes its wrapped key (``polls.wrapped_key`` = NULL); its
   ciphertexts are then unreadable.
 
@@ -32,6 +33,7 @@ NONCE_BYTES = 12
 _KEY_AAD = b"fairtake/poll-key/v1|"
 _RESPONSE_AAD = b"fairtake/response/v1|"
 _MEMBER_AAD = b"fairtake/member/v1|"
+_LINKS_AAD = b"fairtake/member-links/v1|"
 _ADDRESS_LABEL = b"fairtake/member-address/v1|"
 _GROUP_LABEL = b"fairtake/group-link/v1|"
 
@@ -101,6 +103,19 @@ def decrypt_member(data_key: bytes, poll_id: uuid.UUID, member_id: uuid.UUID, ci
         return AESGCM(data_key).decrypt(nonce, ciphertext, _MEMBER_AAD + poll_id.bytes + member_id.bytes).decode("utf-8")
     except InvalidTag:
         raise DecryptionError("member does not decrypt") from None
+
+
+def encrypt_links(data_key: bytes, poll_id: uuid.UUID, text: str) -> tuple[bytes, bytes]:
+    """Return ``(ciphertext, nonce)`` for the links a poll's organiser hands out."""
+    nonce = os.urandom(NONCE_BYTES)
+    return AESGCM(data_key).encrypt(nonce, text.encode("utf-8"), _LINKS_AAD + poll_id.bytes), nonce
+
+
+def decrypt_links(data_key: bytes, poll_id: uuid.UUID, ciphertext: bytes, nonce: bytes) -> str:
+    try:
+        return AESGCM(data_key).decrypt(nonce, ciphertext, _LINKS_AAD + poll_id.bytes).decode("utf-8")
+    except InvalidTag:
+        raise DecryptionError("member links do not decrypt") from None
 
 
 def address_hash(data_key: bytes, poll_id: uuid.UUID, address: str) -> str:

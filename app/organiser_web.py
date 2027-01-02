@@ -35,7 +35,7 @@ from app.polls import (
     PollError,
     close_poll,
     create_poll,
-    member_link,
+    member_link, member_tokens,
     normalise_email,
     publish_poll,
 )
@@ -47,6 +47,9 @@ from app.share import create_share_link, latest_report, report_link, revoke_shar
 
 SIGNIN_SENT = ("If that address can sign in, we've sent a link. It works once, for {minutes} minutes. "
                "If nothing arrives, check your spam folder or try again.")
+
+
+CANT_CREATE = "Can't create the poll: "
 
 
 def utc_offsets() -> list[str]:
@@ -69,6 +72,12 @@ def parse_closes_at(local: str, offset: str) -> datetime | None:
         return datetime.fromisoformat(f"{local}{offset}")
     except ValueError:
         raise PollError("the closing time isn't a valid date and time") from None
+
+
+def start_step(error: str | None) -> int:
+    """The step of the new-poll form that holds what the error is about: 1 is the question, 2 the rest."""
+    about_question = ("the question ", "a sub-question ", "at most ")
+    return 1 if error is None or error.removeprefix(CANT_CREATE).lower().startswith(about_question) else 2
 
 
 def links_csv(links: list[str]) -> str:
@@ -123,12 +132,20 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             return organiser, None, not_found(request, organiser)
         return organiser, poll, None
 
+    def link_list(poll_id: uuid.UUID, tokens: list[str]) -> dict:
+        """The links to hand out, for ``ui.member_links``. The page carries the CSV, so no route serves links."""
+        links = [member_link(cfg.base_url, t) for t in tokens]
+        return {"all": links, "csv_href": f"data:text/csv;charset=utf-8,{quote(links_csv(links))}",
+                "csv_name": f"fairtake-links-{str(poll_id)[:8]}.csv"}
+
     def poll_view(request: Request, db: Session, organiser: Organiser, poll: Poll, *,
                   error: str | None = None, status: int = 200, **extra) -> HTMLResponse:
         view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
+        tokens = member_tokens(settings.master_key, poll)
         members = member_panel(db, settings.master_key, cfg.base_url, poll)
         return page(request, "poll.html", {
-            "organiser": organiser, "view": view, "members": members, "error": error, **extra}, status)
+            "organiser": organiser, "view": view, "members": members,
+            "links": link_list(poll.id, tokens) if tokens else None, "error": error, **extra}, status)
 
     def back_to(poll_id: uuid.UUID) -> RedirectResponse:
         return RedirectResponse(f"/polls/{poll_id}", status_code=303)
@@ -157,7 +174,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                 token = auth.request_sign_in(db, address, cfg)
             if token is not None:
                 mailer(address, f"{cfg.base_url.rstrip('/')}/signin/{token}")
-        return message(request, "Check your email", SIGNIN_SENT.format(minutes=cfg.login_token_minutes))
+        return message(request, "Check your email", SIGNIN_SENT.format(minutes=cfg.login_token_minutes),
+                       look="email")
 
     @app.get("/signin/{token}", response_class=HTMLResponse)
     def signin_confirm(request: Request, token: str):
@@ -190,7 +208,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             else:
                 auth.sign_out(db, request.cookies.get(cookie))
         response = message(request, "You're signed out",
-                           "You've been signed out on every device." if everywhere else "You've been signed out.",
+                           "You've been signed out on every device, and any unused sign-in links no longer work." if everywhere else "You've been signed out.",
                            link=("/signin", "Sign in again"))
         response.delete_cookie(cookie, path="/", secure=secure, httponly=True, samesite="lax")
         return response
@@ -204,16 +222,16 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             if organiser is None:
                 return to_signin()
             rows = my_polls(db, organiser.id)
-        return page(request, "my_polls.html", {"organiser": organiser, "polls": rows})
+        return page(request, "my_polls.html", {"organiser": organiser, "polls": rows, "nav": "polls"})
 
     def new_form(request: Request, organiser: Organiser, *, values: dict | None = None,
                  error: str | None = None, status: int = 200) -> HTMLResponse:
         return page(request, "poll_new.html", {
             "organiser": organiser, "values": values or {}, "error": error, "offsets": OFFSETS,
             "min_links": cfg.min_links_per_poll, "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
-            "max_question": cfg.max_question_chars,
+            "max_question": cfg.max_question_chars, "max_open": cfg.max_open_poll_responses,
             "delivery": (values or {}).get("delivery", "email"), "email_now": (values or {}).get("email_now", True),
-            "min_respondents": settings.config.pipeline.min_respondents}, status)
+            "min_respondents": settings.config.pipeline.min_respondents, "start_step": start_step(error)}, status)
 
     @app.get("/polls/new", response_class=HTMLResponse)
     def poll_new(request: Request):
@@ -233,7 +251,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
         values = {"question": question, "sub_questions": sub_questions, "links": links,
                   "closes_at": closes_at, "tz": tz, "delivery": delivery, "addresses": addresses,
                   "email_now": bool(email_now)}
-        by_email = delivery == "email"
+        by_email, anyone = delivery == "email", delivery == "anyone"
         with sessions() as db:
             organiser = signed_in(db, request)
             if organiser is None:
@@ -241,6 +259,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             try:
                 if by_email:
                     n_links, listed = None, parse_addresses(addresses)
+                elif anyone:
+                    n_links, listed = None, None
                 else:
                     listed = None
                     try:
@@ -251,24 +271,21 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
                 created = create_poll(db, settings.master_key, cfg, owner_id=organiser.id, question=question,
                                       sub_questions=subs, n_links=n_links,
                                       closes_at=parse_closes_at(closes_at, tz), addresses=listed,
-                                      email_now=bool(email_now))
+                                      email_now=bool(email_now), anyone=anyone)
             except OrganiserGone:  # signed out and pruned while this request ran
                 db.rollback()
                 return RedirectResponse("/signin", status_code=303)
             except PollError as e:
                 db.rollback()
-                return new_form(request, organiser, values=values, error=f"Can't create the poll: {e}.",
+                return new_form(request, organiser, values=values, error=f"{CANT_CREATE}{e}.",
                                 status=422)
             poll = db.get(Poll, created.poll_id)
-            question_text = poll.question
-        if by_email:  # the links go out by email; the poll page shows the group link
+            question_text, number = poll.question, poll.number
+        if by_email or anyone:  # the links go out by email; the poll page shows the link to share
             return back_to(created.poll_id)
-        member_links = [member_link(cfg.base_url, t) for t in created.tokens]
-        # The links are shown once and stored only as hashes, so the page itself carries the CSV.
         return page(request, "poll_links.html", {
-            "organiser": organiser, "poll_id": created.poll_id, "question": question_text,
-            "links": member_links, "csv_href": f"data:text/csv;charset=utf-8,{quote(links_csv(member_links))}",
-            "csv_name": f"fairtake-links-{str(created.poll_id)[:8]}.csv"})
+            "organiser": organiser, "poll_id": created.poll_id, "number": number, "question": question_text,
+            "links": link_list(created.poll_id, created.tokens)})
 
     # -- one poll -----------------------------------------------------------
 
@@ -376,9 +393,10 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             row = latest_report(db, poll_id)
             if row is None:
                 return no_report(request, organiser, poll_id)
-            view = simple_view(load_report(row.report_json), poll.question)
+            view = simple_view(load_report(row.report_json), poll.question, poll.max_responses is not None)
         return page(request, "report.html", {
-            "organiser": organiser, "view": view, "details_url": f"/polls/{poll_id}/report/details",
+            "organiser": organiser, "view": view, "number": poll.number,
+            "details_url": f"/polls/{poll_id}/report/details",
             "back_url": f"/polls/{poll_id}"})
 
     @app.get("/polls/{poll_id}/report/details", response_class=HTMLResponse)
@@ -391,7 +409,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             if row is None:
                 return no_report(request, organiser, poll_id)
             view = details_view(load_report(row.report_json), poll.question, settings.config.pipeline,
-                                row.rerun_reason)
+                                row.rerun_reason, poll.max_responses is not None)
         return page(request, "report_details.html", {
-            "organiser": organiser, "view": view, "report_url": f"/polls/{poll_id}/report",
+            "organiser": organiser, "view": view, "number": poll.number, "report_url": f"/polls/{poll_id}/report",
             "back_url": f"/polls/{poll_id}"})

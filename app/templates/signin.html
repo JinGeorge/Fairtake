@@ -1,16 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-  <p class="eyebrow">For organisers</p>
-  <h1>Sign in to Fairtake</h1>
-  <p class="lead">Enter your email address and we'll send you a link to sign in. There's no password. Your first sign-in creates your account.</p>
-
-  <form method="post" action="/signin" class="stack">
-    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-    <label for="email">Email address</label>
-    <input type="email" id="email" name="email" autocomplete="email" required maxlength="320">
-    <button type="submit">Send me a sign-in link</button>
-  </form>
-
-  <p class="help">Fairtake stores organisers' email addresses so they can sign in. If an organiser adds a list of members' addresses to a poll, it is encrypted and deleted when the poll closes. To respond to a poll you don't need to sign in: open the link you were given.</p>
+  <div class="split">
+    {% call ui.block(page_looks.signin) %}<h1>Sign in to Fairtake</h1>{% endcall %}
+    <div class="split-body centred flow">
+      <p class="lead">No password needed. We'll email you a link that signs you in. Your first sign-in creates your account.</p>
+    {% call ui.form("/signin", "flow") %}
+      <div class="field">
+        <label for="email">Email address</label>
+        <input type="email" id="email" name="email" autocomplete="email" required maxlength="320">
+      </div>
+      <button type="submit" class="button wide">Send me a sign-in link</button>
+    {% endcall %}
+    <div>
+    {% call ui.more("Here to answer a poll?") %}
+      <p>You don't need to sign in. Open the link you were given.</p>
+    {% endcall %}
+    {% call ui.more("What we store") %}
+      <p>Fairtake stores organisers' email addresses so they can sign in. If an organiser adds a list of members' addresses to a poll, it is encrypted and deleted when the poll closes.</p>
+    {% endcall %}
+    </div>
+    </div>
+  </div>
 {% endblock %}
+{% block scripts %}<script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

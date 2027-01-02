@@ -114,7 +114,17 @@ class Bar(BaseModel):
     label: str
     x_of_y: str  # "6 of 40 respondents"
     percent: int  # of all respondents, for the bar width
+    count: int  # shown on top of the tower
+    tower: int  # the tower's height in pixels
     reason: str  # one line on why people hold it
+
+
+TOWER_HEIGHT = 300  # pixels, for the largest view in the whole report
+
+
+def tower_height(count: int, largest: int) -> int:
+    """One scale for every question in a report, so equal counts always look equal."""
+    return max(round(TOWER_HEIGHT * count / largest), 3) if largest else 0
 
 
 class SharedPoint(BaseModel):
@@ -202,17 +212,21 @@ class DetailsReportView(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _respondents_line(report: Report) -> str:
+def _respondents_line(report: Report, anyone: bool = False) -> str:
     """Counts links, not people: the app can't tell who used a link (app spec §3)."""
     issued = _plural(report.n_invited or 0, "link was", "links were") + " issued"
     if report.status != "ok":  # stopped by the size gate: say how many arrived, not how many were usable
         n = report.n_received
         if report.n_invited:
             return f"{issued}; {_plural(n, 'response', 'responses')} came back."
+        if anyone:
+            return f"Open to anyone with the link; {_plural(n, 'response', 'responses')} came back."
         return f"{_plural(n, 'member', 'members')} responded."
     n = report.n_respondents
     if report.n_invited:
         return f"{issued}; {_plural(n, 'usable response', 'usable responses')} came back."
+    if anyone:
+        return f"Open to anyone with the link; {_plural(n, 'usable response', 'usable responses')} came back."
     return f"{_plural(n, 'member', 'members')} gave a view."
 
 
@@ -355,20 +369,21 @@ def load_report(report_json: dict[str, Any]) -> Report:
     return Report.model_validate(report_json)
 
 
-def simple_view(report: Report, question: str) -> SimpleReportView:
+def simple_view(report: Report, question: str, anyone: bool = False) -> SimpleReportView:
     """The default page at the report link (§8.1)."""
     question = report.question or question
     if report.status != "ok":
-        return SimpleReportView(question=question, respondents_line=_respondents_line(report), too_few=True,
+        return SimpleReportView(question=question, respondents_line=_respondents_line(report, anyone), too_few=True,
                                 too_few_line=_too_few_line(report), sub_issues=[], not_counted_line=None,
                                 run_line=_run_line(report))
     several = len(report.sub_issues) > 1
     n = report.n_respondents
+    largest = max((t.count for sub in report.sub_issues for t in sub.themes), default=0)
     subs = []
     for sub in report.sub_issues:
         labels = {t.stance_id: t.label for t in sub.themes}
-        bars = [Bar(label=t.label, x_of_y=t.x_of_y, percent=percent(t.count, n),
-                    reason=first_sentence(t.summary)) for t in sub.themes]
+        bars = [Bar(label=t.label, x_of_y=t.x_of_y, percent=percent(t.count, n), count=t.count,
+                    tower=tower_height(t.count, largest), reason=first_sentence(t.summary)) for t in sub.themes]
         shared = [SharedPoint(point=p.point, who=_who_shares(p, labels)) for p in sub.common_ground]
         subs.append(SimpleSubIssue(heading=sub.description if several else None, result=plain_result(sub),
                                    bars=bars, other_line=_other_line(sub),
@@ -376,7 +391,7 @@ def simple_view(report: Report, question: str) -> SimpleReportView:
     total = report.excluded.total
     not_counted = (f"{_plural(total, 'response', 'responses')} "
                    f"{'wasn' if total == 1 else 'weren'}'t counted (empty, off-topic or no clear view).") if total else None
-    return SimpleReportView(question=question, respondents_line=_respondents_line(report), too_few=False,
+    return SimpleReportView(question=question, respondents_line=_respondents_line(report, anyone), too_few=False,
                             too_few_line=None, sub_issues=subs, not_counted_line=not_counted,
                             certainty_line=_certainty_line(report),
                             run_line=_run_line(report))
@@ -423,7 +438,7 @@ def _detail_sub(sub: SubIssueReport, n: int) -> DetailSubIssue:
 
 
 def details_view(report: Report, question: str, settings: PipelineSettings,
-                 rerun_reason: str | None = None) -> DetailsReportView:
+                 rerun_reason: str | None = None, anyone: bool = False) -> DetailsReportView:
     """The details page: both denominators, side-level calls, robustness, how it was made (§8.2)."""
     question = report.question or question
     ok = report.status == "ok"
@@ -436,7 +451,7 @@ def details_view(report: Report, question: str, settings: PipelineSettings,
     how_made = HOW_MADE_SINGLE if report.meta.mode == "single" else HOW_MADE
     return DetailsReportView(
         question=question,
-        respondents_line=_respondents_line(report),
+        respondents_line=_respondents_line(report, anyone),
         too_few=not ok,
         too_few_line=None if ok else _too_few_line(report),
         sub_issues=[_detail_sub(s, report.n_respondents) for s in report.sub_issues] if ok else [],

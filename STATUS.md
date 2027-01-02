@@ -1,13 +1,14 @@
 # Fairtake status
 
-Last updated: 2026-12-30. Update this file at the end of every build step, in the same commit.
+Last updated: 2027-01-02. Update this file at the end of every build step, in the same commit.
 
 ## Now and next
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** four fixes from the project owner's own testing of the app (2026-12-30), see Done.
-- **Now:** the project owner keeps testing the app locally. Fix what they find.
+- **Just finished:** every page redesigned, then open polls and links shown again, on the branch `ui-colour-blocks` (2027-01-02), see Done.
+- **Now:** the project owner reviews the redesign and keeps testing the app locally. Fix what they find.
+- **To do with it:** the README's two screenshots show the old design. New ones need a fresh analysis run (LLM calls).
 - **Next: a demo site for recruiters.** A static site on GitHub Pages: the problem, one eval poll's made-up responses beside its report, more reports, and the honest results. Needs a detailed plan and the owner's approval first.
 - **On hold (owner's choice, 2026-12-30): roadmap item 9, a pilot with a real group.**
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
@@ -104,7 +105,17 @@ To start the next step, open a new chat in this folder and type **start next ste
   - A poll needs at least 5 links or email addresses (`app.min_links_per_poll`), checked for the web form and the command line.
   - A poll with 3 or more usable responses gets a full report (`pipeline.min_respondents: 3`, was 5), because low turnout is common (app spec §3).
   - My polls shows only who is signed in. The poll page explains that responses are anonymous.
-
+- **Open polls and links shown again (2027-01-02):** app spec §2.1. Needs migrations 0005 and 0006 (`python -m alembic upgrade head`).
+  - **Anyone with the link:** a third way to invite people. Any email address gets one single-use link, up to 200 responses, and members see the count so far.
+  - **Links again:** the poll page shows handed-out links until the poll closes, never which are used. Polls created before this can't show theirs.
+  - **Checked:** tests, including racing submits at the cap, and the pages at 8 widths. Not checked: real email delivery for an open poll.
+- **UI redesign, "Colour blocks" (2027-01-02):** all pages, following `UIDesign.md`. No change to the database, the pipeline or what is stored.
+  - **Look:** chosen by the project owner from mockups of four styles. Each poll has one of four colours and six shapes, given in turn so no colour dominates (`app/artwork.py`, `polls.number`, migration 0006) and fixed by a test. An earlier redesign stays on the branch `ui-redesign`, unmerged.
+  - **Reports:** views are towers on wide screens and bars on phones, on one scale across the report.
+  - **My polls:** the newest full report comes first. Finished polls move to "Earlier polls", but a closed poll with responses stays at the top until it is analysed.
+  - **New poll:** three steps with a review before any email is sent; one plain form without JavaScript.
+  - **Also changed:** My polls shows the real count after responses are deleted (it showed 0) and marks count-only reports "Too few responses"; wrong addresses and crashes now show a page instead of raw text.
+  - **Checked:** 38 pages at 10 widths from 320 to 1920px, and again without JavaScript at 3 widths, with no overflow or text over shapes; the new-poll steps by script in the browser. Not checked: a real phone, a screen reader, or browsers other than Chrome.
 ## Roadmap
 
 The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, as are item 7 (with labels by Claude, not a person), item 8 (its run failed on one check) and item 10. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.

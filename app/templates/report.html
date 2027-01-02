@@ -1,50 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Report{% endblock %}
 {% block content %}
-  <p class="eyebrow">Poll report</p>
-  <h1>{{ view.question }}</h1>
-  <p class="lead">{{ view.respondents_line }}</p>
-  {% if view.run_line %}<p class="note">{{ view.run_line }}</p>{% endif %}
+  {% call ui.block(poll_look(number), wide=True, foot=view.respondents_line) %}
+    {% if back_url %}<a class="back" href="{{ back_url }}">← Back to your poll</a>{% endif %}
+    <p class="kicker">Poll report</p>
+    {{ ui.question(view.question) }}
+  {% endcall %}
 
+  {% if view.run_line %}<div class="run-line"><p class="notice">{{ view.run_line }}</p></div>{% endif %}
   {% if view.too_few %}
-    <p class="result">{{ view.too_few_line }}</p>
+    <div class="report-part">
+      <p class="result">{{ view.too_few_line }}</p>
+    </div>
   {% else %}
     {% for sub in view.sub_issues %}
-      <section class="sub-issue">
-        {% if sub.heading %}<h2>{{ sub.heading }}</h2>{% endif %}
+      <section class="report-part">
+        {% if sub.heading %}<h2>{{ sub.heading }}</h2>{% else %}<h2 class="small-title">The result</h2>{% endif %}
         <p class="result">{{ sub.result }}</p>
-
-        <ul class="bars">
-          {% for bar in sub.bars %}
-            <li class="bar">
-              <div class="bar-head">
-                <span class="bar-label">{{ bar.label }}</span>
-                <span class="bar-count">{{ bar.x_of_y }}</span>
-              </div>
-              <svg class="bar-track" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <rect class="bar-bg" width="100" height="6" rx="3"/>
-                <rect class="bar-fill" width="{{ [bar.percent, 1]|max }}" height="6" rx="3"/>
-              </svg>
-              <p class="bar-reason">{{ bar.reason }}</p>
-            </li>
-          {% endfor %}
+        <ul class="views">
+          {% for bar in sub.bars %}{{ ui.view(bar) }}{% endfor %}
         </ul>
-        {% if sub.other_line %}<p class="aside">{{ sub.other_line }}</p>{% endif %}
-        {% if sub.not_addressed_line %}<p class="aside">{{ sub.not_addressed_line }}</p>{% endif %}
+        {% if sub.other_line %}<p class="help">{{ sub.other_line }}</p>{% endif %}
+        {% if sub.not_addressed_line %}<p class="help">{{ sub.not_addressed_line }}</p>{% endif %}
 
         {% if sub.shared %}
+          <div class="notice">
           <h3>Shared across views</h3>
           <ul class="shared">
             {% for point in sub.shared %}
               <li>{{ point.point }}{% if point.who %}<span class="who">{{ point.who }}</span>{% endif %}</li>
             {% endfor %}
           </ul>
+          </div>
         {% endif %}
       </section>
     {% endfor %}
-    {% if view.not_counted_line %}<p class="aside">{{ view.not_counted_line }}</p>{% endif %}
-    {% if view.certainty_line %}<p class="note">{{ view.certainty_line }}</p>{% endif %}
   {% endif %}
 
-  <p class="more"><a href="{{ details_url }}">See full details and how this was counted</a>{% if back_url %} · <a href="{{ back_url }}">Back to your poll</a>{% endif %}</p>
+  <section class="card tint report-end">
+    <h2>{% if view.too_few %}More about this report{% else %}How sure is this?{% endif %}</h2>
+    {% if view.not_counted_line %}<p>{{ view.not_counted_line }}</p>{% endif %}
+    {% if view.certainty_line %}<p>{{ view.certainty_line }}</p>{% endif %}
+    {% if not view.too_few %}
+      {% call ui.more("How to read the numbers") %}
+        <p>Within each question, a usable response counts towards one view. Each tower or bar shows how many people hold that view.</p>
+      {% endcall %}
+    {% endif %}
+    <div class="actions"><a class="button secondary" href="{{ details_url }}">See full details and how this was counted</a></div>
+  </section>
 {% endblock %}

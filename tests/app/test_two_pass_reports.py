@@ -26,7 +26,11 @@ def test_an_old_report_reads_as_it_did(path):
     saved = json.loads(path.read_text(encoding="utf-8"))
     report = load_report(saved["stored"])
     assert report.sub_issues[0].contested_count is not None  # a real two-pass report
-    assert simple_view(report, "q").model_dump(mode="json") == saved["simple"]
+    simple = simple_view(report, "q").model_dump(mode="json")
+    for sub in simple["sub_issues"]:
+        for bar in sub["bars"]:
+            del bar["count"], bar["tower"]  # added later, for drawing only: no wording
+    assert simple == saved["simple"]
     assert details_view(report, "q", PIPE, None).model_dump(mode="json") == saved["details"]
     assert render_text(report) == saved["text"]
     assert "twice" in saved["details"]["how_made"]

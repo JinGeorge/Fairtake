@@ -8,7 +8,7 @@ Members say what they think in their own words, through single-use links. Nobody
 |---|---|
 | <img src="docs/images/response-form.png" alt="Response form with one text box and a privacy summary" width="400"> | <img src="docs/images/report.png" alt="Report showing five views with counts, and no majority" width="400"> |
 
-*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out; since then, the result line has changed to lead with exact counts.*
+*A made-up poll with 24 made-up responses, run through the app. The report is shown as it came out; since then, the pages have been redesigned and the result line has changed to lead with exact counts.*
 
 ## The idea
 

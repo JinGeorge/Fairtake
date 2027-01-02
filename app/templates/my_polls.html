@@ -1,31 +1,29 @@
 {% extends "base.html" %}
 {% block title %}My polls{% endblock %}
 {% block content %}
-  <div class="title-row">
-    <h1>My polls</h1>
-    <a class="button" href="/polls/new">New poll</a>
-  </div>
-
   {% if polls %}
-    <ul class="poll-list">
-      {% for p in polls %}
-        <li>
-          <a class="poll-link" href="/polls/{{ p.id }}">{{ p.question }}</a>
-          <span class="poll-meta">
-            <span class="tag">{{ p.status_label }}</span>
-            {{ p.responses_line }} · created {{ p.created_on }}
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
+    {% set earlier = polls|selectattr("place", "equalto", "earlier")|list %}
+    {% set featured = polls|selectattr("place", "equalto", "featured")|list %}
+    {% set current = polls|selectattr("place", "equalto", "current")|list %}
+    <div class="title-row">
+      <h1>My polls</h1>
+      <a class="button" href="/polls/new">New poll</a>
+    </div>
+    {% if featured or current %}
+      <ul class="tiles">{% for p in featured + current %}{{ ui.tile(p) }}{% endfor %}</ul>
+    {% endif %}
+    {% if earlier %}
+      <h2 class="tiles-title">Earlier polls</h2>
+      <ul class="tiles tiles-earlier">{% for p in earlier %}{{ ui.tile(p) }}{% endfor %}</ul>
+    {% endif %}
   {% else %}
-    <p class="note">No polls yet. Create one to get member links you can hand out.</p>
+    <div class="split">
+      {% call ui.block(page_looks.new) %}<h1>Ask your first question</h1>{% endcall %}
+      <div class="split-body centred flow">
+        <p class="lead">No polls yet. Write a question and invite your group. People answer in their own words, and you get one report of every view.</p>
+        <p><a class="button" href="/polls/new">New poll</a></p>
+      </div>
+    </div>
   {% endif %}
-
-  <p class="more aside">Signed in as {{ organiser.email }}</p>
-  <form method="post" action="/signout">
-    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-    <input type="hidden" name="everywhere" value="yes">
-    <button type="submit" class="link">Sign out on every device</button>
-  </form>
 {% endblock %}
+{% block scripts %}<script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

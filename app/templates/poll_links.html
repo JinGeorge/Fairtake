@@ -1,18 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Member links{% endblock %}
 {% block content %}
-  <p class="eyebrow">Poll created</p>
-  <h1>{{ question }}</h1>
-  <p>Your poll is open and ready for responses.</p>
-  <p class="callout"><strong>Save these {{ links|length }} links now.</strong> They can't be shown again. Give one link to each member; each works once.</p>
-
-  <label for="links">Member links</label>
-  <textarea id="links" class="links" rows="{{ [links|length, 12]|min }}" readonly>{{ links|join('\n') }}</textarea>
-  <div class="actions">
-    <a class="button" href="{{ csv_href }}" download="{{ csv_name }}">Download as CSV</a>
-    <button type="button" class="secondary" data-copy="links" hidden>Copy</button>
+  <div class="split">
+    {% call ui.block(poll_look(number)) %}
+      <p class="kicker">Poll created</p>
+      {{ ui.question(question) }}
+    {% endcall %}
+    <div class="split-body centred flow">
+    <p class="lead">Your poll is open and ready for responses.</p>
+    <p class="notice"><strong>Give one of these {{ links.all|length }} links to each person.</strong> Each works once. You can come back to them on the poll page until the poll closes.</p>
+    {% call ui.member_links(links) %}<a class="button quiet" href="/polls/{{ poll_id }}">Go to the poll page</a>{% endcall %}
+    </div>
   </div>
-
-  <p class="more"><a href="/polls/{{ poll_id }}">Go to the poll page</a></p>
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('js/copy.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/copy.js') }}" defer></script><script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

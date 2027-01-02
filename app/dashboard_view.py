@@ -21,13 +21,14 @@ from app.retention import shredded_on
 from app.share import active_share_links, latest_report
 
 STATUS_LABELS = {
-    "draft": "Draft: member links don't work yet",
-    "open": "Open",
+    "draft": "Draft",
+    "open": "Collecting responses",
     "closed": "Closed",
-    "analysing": "Analysing",
+    "analysing": "Preparing report",
     "analysed": "Report ready",
     "failed": "Analysis failed",
 }
+TOO_FEW_LABEL = "Too few responses"  # analysed, but stopped by the size gate: the report is a count only
 ANONYMITY_LINE = ("Responses are anonymous. You'll see how many arrive, then a summary report once they are "
                   "analysed, but never individual answers.")
 STAGE_LABELS = {
@@ -58,21 +59,41 @@ def shredded_count_line(received: int, n_invited: int) -> str:
     return f"{responses_line(received, n_invited)}, since deleted"
 
 
+def status_label(status: str, report_status: str | None) -> str:
+    """``report_status`` is the latest report's own status, if there is a report."""
+    if status == "analysed" and report_status == "too_few_responses":
+        return TOO_FEW_LABEL
+    return STATUS_LABELS[status]
+
+
+def percent_received(n: int, n_invited: int) -> int:
+    """For the progress bar. Rounded, but never full or empty unless it really is."""
+    if n_invited <= 0 or n <= 0:
+        return 0
+    return 100 if n >= n_invited else min(max(round(100 * n / n_invited), 1), 99)
+
+
 class PollRow(BaseModel):
     id: uuid.UUID
+    number: int
     question: str
     status_label: str
     responses_line: str
+    closes_line: str | None
     created_on: str
+    report_ready: bool  # the tile leads to the report instead of the poll page
+    place: str = "current"  # where it goes on My polls: "featured", "current" or "earlier"
 
 
 class PollPage(BaseModel):
     id: uuid.UUID
+    number: int
     question: str
     sub_questions: list[str]
     status: str
     status_label: str
     responses_line: str
+    received_percent: int | None  # for the progress bar; None when there is nothing to show
     closes_line: str | None
     can_publish: bool
     can_close: bool
@@ -87,11 +108,13 @@ class PollPage(BaseModel):
     can_shred: bool
     retention_line: str | None
     anonymity_line: str | None  # until there is a report
-    all_links_used_line: str | None  # open, every link used: nothing more can arrive
+    all_links_used_line: str | None  # open, but every link is used or the poll is full
     too_few_line: str | None  # before Analyse, below the pipeline's size gate
 
 
-def all_links_used_line(status: str, n: int, n_invited: int) -> str | None:
+def all_links_used_line(status: str, n: int, n_invited: int, max_responses: int | None = None) -> str | None:
+    if status == "open" and max_responses is not None and n >= max_responses:
+        return f"This poll has all {max_responses} responses it can take. Close it to analyse them."
     if status != "open" or n_invited == 0 or n < n_invited:
         return None
     return "Every member link has been used, so no more responses can arrive. Close the poll to analyse them."
@@ -113,10 +136,40 @@ def my_polls(session: Session, organiser_id: uuid.UUID) -> list[PollRow]:
         select(Response.poll_id, func.count()).join(Poll, Poll.id == Response.poll_id)
         .where(Poll.owner_id == organiser_id).group_by(Response.poll_id)).all())
     polls = session.scalars(select(Poll).where(Poll.owner_id == organiser_id)
-                            .order_by(Poll.created_on.desc(), Poll.question)).all()
-    return [PollRow(id=p.id, question=p.question, status_label=STATUS_LABELS[p.status],
-                    responses_line=responses_line(counts.get(p.id, 0), p.n_invited),
-                    created_on=format_date(p.created_on)) for p in polls]
+                            .order_by(Poll.number.desc())).all()
+    # Later runs overwrite earlier ones, leaving each poll's latest report.
+    reports = {poll_id: tuple(rest) for poll_id, *rest in session.execute(
+        select(Report.poll_id, Report.report_json["status"].astext, Report.report_json["n_received"].as_integer(),
+               Report.created_at)
+        .join(Poll, Poll.id == Report.poll_id).where(Poll.owner_id == organiser_id).order_by(Report.run_index))}
+
+    full = [p.id for p in polls if p.status == "analysed" and p.id in reports
+            and status_label(p.status, reports[p.id][0]) != TOO_FEW_LABEL]
+    newest = max(full, key=lambda poll_id: reports[poll_id][2], default=None)
+
+    def place(p: Poll) -> str:
+        """The newest full report is featured. Polls with nothing left to do are "earlier"."""
+        if p.id == newest:
+            return "featured"
+        nothing_to_do = p.status == "analysed" or (p.status == "closed" and not counts.get(p.id, 0))
+        return "earlier" if nothing_to_do else "current"
+
+    def row(p: Poll) -> PollRow:
+        report_status, received, _ = reports.get(p.id, (None, None, None))
+        line = responses_line(counts.get(p.id, 0), p.n_invited)
+        if p.wrapped_key is None:  # shredded: the rows are gone, the report still knows the count
+            line = responses_line(received, p.n_invited) if received is not None else "Responses deleted"
+        return PollRow(id=p.id, number=p.number, question=p.question, status_label=status_label(p.status, report_status),
+                       responses_line=line, closes_line=closes_line(p), created_on=format_date(p.created_on),
+                       report_ready=p.status == "analysed", place=place(p))
+
+    return [row(p) for p in polls]
+
+
+def closes_line(poll: Poll) -> str | None:
+    if poll.closes_at is None or poll.status not in ("draft", "open"):
+        return None
+    return f"Closes automatically on {format_time(poll.closes_at)}."
 
 
 def poll_page(session: Session, poll: Poll, retention_days: int, min_respondents: int,
@@ -130,16 +183,14 @@ def poll_page(session: Session, poll: Poll, retention_days: int, min_respondents
     shredded = poll.wrapped_key is None
     links = active_share_links(session, poll.id)
     count_line = responses_line(n, poll.n_invited)
+    report = latest_report(session, poll.id)
+    report_status = report.report_json.get("status") if report is not None else None
+    received = n
     if shredded:
         # The rows are gone; the report still records how many were received.
-        report = latest_report(session, poll.id)
         received = report.report_json.get("n_received") if report is not None else None
         count_line = (shredded_count_line(received, poll.n_invited) if received is not None
                       else "The responses have been deleted")
-
-    closes_line = None
-    if poll.closes_at is not None and poll.status in ("draft", "open"):
-        closes_line = f"Closes automatically on {format_time(poll.closes_at)}."
 
     failed_line = None
     if poll.status == "failed" or (job is not None and job.status == "failed" and poll.status != "analysing"):
@@ -155,18 +206,21 @@ def poll_page(session: Session, poll: Poll, retention_days: int, min_respondents
     else:
         retention_line = None
 
-    used_up = all_links_used_line(poll.status, n, poll.n_invited)
+    used_up = all_links_used_line(poll.status, n, poll.n_invited, poll.max_responses)
     before_analyse = poll.status in ("closed", "failed") and not shredded and not runs
     few = too_few_line(n, min_respondents) if (used_up or before_analyse) else None
 
     return PollPage(
         id=poll.id,
+        number=poll.number,
         question=poll.question,
         sub_questions=list(poll.sub_questions or []),
         status=poll.status,
-        status_label=STATUS_LABELS[poll.status],
+        status_label=status_label(poll.status, report_status),
         responses_line=count_line,
-        closes_line=closes_line,
+        received_percent=(percent_received(received, poll.n_invited)
+                          if poll.n_invited and received is not None else None),
+        closes_line=closes_line(poll),
         can_publish=poll.status == "draft",
         can_close=poll.status == "open",
         can_analyse=poll.status in ("closed", "failed") and n > 0 and not shredded,

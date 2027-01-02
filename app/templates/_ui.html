@@ -1,0 +1,113 @@
+{# Shared pieces. Import with context, so forms can read the CSRF token:
+     {% import "_ui.html" as ui with context %}
+   How and when to use each one: UIDesign.md, "Components". #}
+
+{# A POST form with its CSRF field: {% call ui.form("/polls/1/close") %}<button>…{% endcall %} #}
+{% macro form(action, class="") %}
+<form method="post" action="{{ action }}"{% if class %} class="{{ class }}"{% endif %} data-once>
+  <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+  {{ caller() }}
+</form>
+{% endmacro %}
+
+{# Type size for a question: long ones get smaller type. Goes inside class="". #}
+{% macro size(text) %}{% if text|length > 220 %}longest{% elif text|length > 80 %}long{% endif %}{% endmacro %}
+
+{# The question as a page heading. #}
+{% macro question(text) %}<h1 class="{{ size(text) }}">{{ text }}</h1>{% endmacro %}
+
+{# A colour block: {% call ui.block(poll_look(number), wide=True) %}<h1>…</h1>{% endcall %}
+   ``foot`` is the line at the bottom left, beside the shape. #}
+{% macro block(look, wide=False, foot="") %}
+<div class="block {{ look.css }}{% if wide %} block-wide{% endif %}">
+  <div class="block-main">{{ caller() }}</div>
+  <div class="block-foot">{% if foot %}<p class="lead">{{ foot }}</p>{% endif %}</div>
+  {{ look.svg }}
+</div>
+{% endmacro %}
+
+{% macro error(text, id="") %}<p class="field-error"{% if id %} id="{{ id }}"{% endif %} role="alert">{{ text }}</p>{% endmacro %}
+
+{# Expandable text: {% call ui.more("How we counted") %}…{% endcall %} #}
+{% macro more(summary, open=False) %}
+<details class="more"{% if open %} open{% endif %}>
+  <summary>{{ summary }}</summary>
+  <div class="inside flow">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{% macro privacy() %}
+<div class="notice">{{ caller() }}</div>
+{% endmacro %}
+
+{# A share of a whole. Decorative: the numbers must also be in text next to it. #}
+{% macro meter(percent) %}
+<svg class="meter" aria-hidden="true" focusable="false">{% if percent %}<rect width="{{ percent }}%" height="100%" rx="10"/>{% endif %}</svg>
+{% endmacro %}
+
+{# One view in a report: a tower on wide screens, a bar on a phone (site.css). Every view looks
+   the same: colour never says for or against. #}
+{% macro view(bar) %}
+<li class="view">
+  <div class="tower" aria-hidden="true"><b>{{ bar.count }}</b><svg height="{{ bar.tower }}" focusable="false"><rect width="100%" height="100%"/></svg></div>
+  <div class="view-text">
+    <h3>{{ bar.label }}</h3>
+    {{ meter([bar.percent, 1]|max) }}
+    <p class="view-count">{{ bar.x_of_y }} · {{ bar.percent }}%</p>
+    <p>{{ bar.reason }}</p>
+  </div>
+</li>
+{% endmacro %}
+
+{# The links an organiser hands out. ``links`` comes from organiser_web.link_list. #}
+{% macro member_links(links, main="") %}
+<div class="field">
+  <label for="links">Member links</label>
+  <textarea id="links" class="links" rows="{{ [links.all|length, 12]|min }}" readonly{{ ' aria-describedby="member-links-help"'|safe if main }}>{{ links.all|join('\n') }}</textarea>
+</div>
+<div class="actions stack-actions">
+  <a class="button {{ main }}" href="{{ links.csv_href }}" download="{{ links.csv_name }}">Download as CSV</a>
+  <button type="button" class="button secondary" data-copy="links" aria-live="polite" hidden>Copy</button>
+  {{ caller() if caller }}
+</div>
+{% endmacro %}
+
+{# "12 responses so far", on the pages of a poll anyone can answer. #}
+{% macro so_far(n) %}<p class="facts-line num">{% if n == 0 %}No responses yet{% else %}{{ n }} {{ "response" if n == 1 else "responses" }} so far{% endif %}</p>{% endmacro %}
+
+{% macro poll_links(p, main) %}
+<div class="actions">
+  {% if p.report_ready %}
+    <a class="button {{ main }}" href="/polls/{{ p.id }}/report" aria-label="View report: {{ p.question }}">View report</a>
+    <a class="button quiet" href="/polls/{{ p.id }}" aria-label="Manage poll: {{ p.question }}">Manage</a>
+  {% else %}
+    <a class="button {{ main }}" href="/polls/{{ p.id }}" aria-label="Manage poll: {{ p.question }}">Manage poll</a>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# A poll on My polls. ``p.place`` is "featured" (the newest report), "current" or "earlier". #}
+{% macro tile(p) %}
+{% set look = poll_look(p.number) %}
+<li class="block tile tile-{{ p.place }} {{ look.css }}{% if p.place == "featured" %} block-wide{% endif %}">
+  {% if p.place == "earlier" %}
+    <div class="block-main">
+      <h3 class="{{ size(p.question) }}"><span class="question-text">{{ p.question }}</span></h3>
+      <p><strong>{{ p.status_label }}</strong> · {{ p.responses_line }}</p>
+    </div>
+    <div class="block-foot">{{ poll_links(p, "quiet") }}</div>
+  {% else %}
+    <div class="block-main">
+      <p class="kicker">{{ p.status_label }}</p>
+      <h2 class="{{ size(p.question) }}"><span class="question-text">{{ p.question }}</span></h2>
+    </div>
+    <div class="block-foot">
+      <p class="facts-line num">{{ p.responses_line }}</p>
+      <p>Created {{ p.created_on }}</p>
+      {% if p.closes_line %}<p>{{ p.closes_line }}</p>{% endif %}
+      {{ poll_links(p, "" if p.place == "featured" else "secondary") }}
+    </div>
+  {% endif %}
+  {{ look.svg }}
+</li>
+{% endmacro %}

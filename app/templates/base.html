@@ -1,3 +1,4 @@
+{% import "_ui.html" as ui with context %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,24 +6,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
   <title>{% block title %}Fairtake{% endblock %} · Fairtake</title>
+  <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ static_url('css/site.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
-  <header class="brand">
-    <span class="brand-mark" aria-hidden="true"></span>Fairtake
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="bar-top">
     {% if organiser %}
+      <a class="wordmark" href="/polls">Fairtake</a>
       <nav class="nav" aria-label="Organiser">
-        <a href="/polls">My polls</a>
-        <form method="post" action="/signout" class="inline">
-          <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-          <button type="submit" class="link">Sign out</button>
-        </form>
+        <a href="/polls"{% if nav == "polls" %} aria-current="page"{% endif %}>My polls</a>
+        <button type="button" class="avatar-button" popovertarget="account" aria-label="Your account"><span aria-hidden="true">{{ organiser.email[0] }}</span></button>
       </nav>
+      <div class="menu" id="account" popover>
+        <p>Signed in as {{ organiser.email }}</p>
+        {% call ui.form("/signout") %}<button type="submit">Sign out</button>{% endcall %}
+        {% call ui.form("/signout") %}<input type="hidden" name="everywhere" value="yes"><button type="submit">Sign out on every device</button>{% endcall %}
+      </div>
+    {% else %}
+      <span class="wordmark">Fairtake</span>
     {% endif %}
   </header>
-  <main class="card">
+  <main class="page" id="main">
     {% block content %}{% endblock %}
   </main>
   <footer class="foot">Anonymous feedback, fairly summarised.</footer>

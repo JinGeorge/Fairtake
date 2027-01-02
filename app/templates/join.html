@@ -1,17 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Get your link{% endblock %}
 {% block content %}
-  <p class="eyebrow">Anonymous poll</p>
-  <h1>{{ question }}</h1>
-  <p class="lead">Enter your email address and we'll send you your own link to answer. If we already emailed you one, you'll get the same link again.</p>
+  <div class="split">
+    {% call ui.block(poll_look(number)) %}
+      <p class="kicker">Anonymous poll</p>
+      {{ ui.question(question) }}
+      {% if n_so_far is not none %}{{ ui.so_far(n_so_far) }}{% endif %}
+    {% endcall %}
+    <div class="split-body centred flow">
+    <p class="lead">Enter your email address and we'll send you your own link to answer. If we already emailed you one, you'll get the same link again.</p>
 
-  <form method="post" action="/join/{{ token }}" class="stack">
-    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-    <label for="email">Email address</label>
-    {% if error %}<p class="error" id="email-error" role="alert">{{ error }}</p>{% endif %}
-    <input type="email" id="email" name="email" autocomplete="email" required maxlength="320" value="{{ email }}"{% if error %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
-    <button type="submit">Email me my link</button>
-  </form>
-
-  <p class="help">Use the address the organiser has for you. It is only used to send your link and is never stored with your answer.</p>
+    {% call ui.form("/join/" ~ token, "flow") %}
+      <div class="field">
+        <label for="email">Email address</label>
+        {% if error %}{{ ui.error(error, "email-error") }}{% endif %}
+        <input type="email" id="email" name="email" autocomplete="email" required maxlength="320" value="{{ email }}" aria-describedby="email-help{% if error %} email-error{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+        <p class="help" id="email-help">{% if n_so_far is none %}Use the address the organiser has for you. {% else %}Each address can answer once. {% endif %}It is only used to send your link, is deleted when the poll closes, and is never stored with your answer.</p>
+      </div>
+      <button type="submit" class="button wide">Email me my link</button>
+    {% endcall %}
+    </div>
+  </div>
 {% endblock %}
+{% block scripts %}<script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

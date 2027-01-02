@@ -105,6 +105,7 @@ app:
   max_sub_questions: 5
   min_links_per_poll: 5      # fewer links or email addresses than this and the poll isn't created
   max_links_per_poll: 200    # member links per poll; the largest poll tested had 180 responses
+  max_open_poll_responses: 200  # a poll anyone with the link can answer stops at this many responses; fixed when it is created
   base_url: http://127.0.0.1:8010  # start of every link the app makes; `python -m app.serve` listens on this port
   rate_limit_per_minute: 30  # requests per client to /r/ routes; counted in memory only, never stored
   report_rate_limit_per_minute: 120  # requests per client to /report/ routes, counted apart from /r/ (members often share one IP)
@@ -116,7 +117,7 @@ app:
   signin_rate_limit_per_minute: 10  # requests per client to /signin routes; counted in memory only
   signin_emails_per_hour: 5  # sign-in emails per address per hour; counted in memory only
   # Member email lists (app spec §2.1)
-  member_emails_per_day: 500 # addresses an organiser can add per day, over all their polls
+  member_emails_per_day: 500 # addresses an organiser can add per day, over all their polls; also link requests per day to their open polls (in memory)
   member_email_batch: 20     # emails the worker sends per round, so a long list doesn't hold up an analysis
   member_link_requests_per_hour: 5  # times one address can ask for its link through a group link; in memory only
   # Retention (app spec §4)

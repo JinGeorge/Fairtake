@@ -110,7 +110,14 @@ class Poll(Base):
     # The data key wrapped under the master key; NULL once shredded (app spec §4).
     wrapped_key: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organisers.id"), index=True)
-    # Set only for a poll with an email list (app.members).
+    # 0, 1, 2… over the organiser's polls, in the order they were made. Picks the colour (app.artwork).
+    number: Mapped[int] = mapped_column(Integer, default=0)
+    # Set only for a poll anyone with the link can answer: how many responses it takes. ``n_invited`` is then 0.
+    max_responses: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The links the organiser hands out, encrypted, so they can be shown again. NULL once closed.
+    links_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    links_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # Set for a poll with an email list or one anyone can answer (app.members).
     group_token_hash: Mapped[str | None] = mapped_column(String(HASH_LEN), nullable=True, unique=True)
     emailed_all: Mapped[bool] = mapped_column(Boolean, default=False)
     created_on: Mapped[date] = mapped_column(Date, default=_today)
@@ -132,6 +139,8 @@ class Invite(Base):
 
 class PollMember(Base):
     """One address on a poll's email list, with its member link, encrypted (``app.members``).
+
+    In a poll anyone can answer, a row is added when an address first asks for a link.
 
     ``status`` is about the email only: waiting (not asked for yet), queued,
     sent or failed. Nothing here says whether the member has answered. Every
