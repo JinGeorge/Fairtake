@@ -4,8 +4,10 @@ Counts requests per client over a sliding minute. Held in memory only and
 never written anywhere, so no IP address is stored (app spec §3.4, §9). Keys
 are hashed anyway, so a memory dump holds no plain addresses either.
 
-Behind a proxy every request appears to come from the proxy; when deploying,
-key on the proxy's client header instead (app spec §10, hosting).
+Behind a proxy every request appears to come from the proxy, so there
+``client_of`` reads the visitor's address from the header the proxy sets
+(``FAIRTAKE_CLIENT_IP_HEADER``). Name only a header the proxy overwrites: a
+visitor could fill in any other one to get round the limits.
 """
 
 from __future__ import annotations
@@ -14,6 +16,14 @@ import hashlib
 import threading
 import time
 from collections import deque
+
+from starlette.requests import Request
+
+
+def client_of(request: Request, header: str | None) -> str | None:
+    """Whom to count a request against."""
+    forwarded = request.headers.get(header, "").strip() if header else ""
+    return forwarded or (request.client and request.client.host)
 
 
 class RateLimiter:

@@ -1,0 +1,45 @@
+# Publishes the demo's front page to GitHub Pages. Does nothing until the repository
+# variable DEMO_URL is set (docs/hosting-the-demo.md).
+name: front page
+
+on:
+  push:
+    branches: [main]
+    paths: ["front_page/**", "app/static/**", "app/templates/_ui.html", "app/demo_data/**", "app/report_view.py",
+            "app/artwork.py", ".github/workflows/front-page.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: front-page
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.DEMO_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-app.txt
+      - run: python -m pip install -r requirements-app.txt
+      - name: Build
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}
+        run: python -m front_page.build --demo-url "$DEMO_URL" --out _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5

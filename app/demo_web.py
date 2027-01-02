@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import auth, csrf
 from app.demo import DemoFull, load_sample, start_workspace
-from app.ratelimit import RateLimiter
+from app.ratelimit import RateLimiter, client_of
 from app.report_view import load_report, simple_view
 from app.settings import AppSettings
 from app.share import latest_report
@@ -51,7 +51,7 @@ def add_demo_routes(app: FastAPI, *, settings: AppSettings, sessions: sessionmak
         with sessions() as db:
             if auth.organiser_for(db, request.cookies.get(cookie)) is not None:
                 return RedirectResponse("/polls", status_code=303)
-            if not limiter.allow(request.client and request.client.host):
+            if not limiter.allow(client_of(request, settings.client_ip_header)):
                 return message(request, "Too many workspaces", "You've opened several demo workspaces already. "
                                "Please try again in an hour.", 429)
             try:

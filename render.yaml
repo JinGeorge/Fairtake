@@ -1,0 +1,21 @@
+# The public demo on Render's free plan. Setup steps: docs/hosting-the-demo.md.
+services:
+  - type: web
+    name: fairtake-demo
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /healthz
+    envVars:
+      - key: FAIRTAKE_DEMO
+        value: "true"
+      - key: FAIRTAKE_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: FAIRTAKE_MASTER_KEY
+        generateValue: true
+      - key: FAIRTAKE_DATABASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

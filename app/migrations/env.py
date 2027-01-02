@@ -15,7 +15,7 @@ from alembic import context
 
 from app.db import make_engine
 from app.models import Base
-from app.settings import DATABASE_URL_VAR, DEFAULT_DEV_DATABASE_URL
+from app.settings import DEFAULT_DEV_DATABASE_URL, database_url_from
 from pipeline.config import REPO_ROOT
 
 config = context.config
@@ -35,7 +35,7 @@ def _url() -> str:
         pass
     else:
         load_dotenv(REPO_ROOT / ".env")
-    return os.environ.get(DATABASE_URL_VAR) or DEFAULT_DEV_DATABASE_URL
+    return database_url_from(os.environ) or DEFAULT_DEV_DATABASE_URL
 
 
 def _configure(connection) -> None:

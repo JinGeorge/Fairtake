@@ -427,5 +427,8 @@ A way to show the working app to recruiters, on free hosting. On only when `FAIR
 - **Made-up answers are shown, stored ones never are.** `/polls/{id}/sample` reads the sample file, not the database, and works only for a poll copied from a sample. §3.5 still holds for every other poll.
 - **No sign-in and no emails.** `/signin` leads to the front page, and polls that need email addresses are refused. `prod` therefore allows `email_backend: console` in the demo.
 - **Limits on AI cost:** analyses per workspace, and per day over all visitors. The daily count has its own table (`demo_usage`), so deleting a workspace can't lower it. Also limited: workspaces per visitor and in total, polls, and links per poll.
-- **One process.** `python -m app.serve --with-worker` runs the worker in a thread, for hosts with no free background workers.
-- **Hosting: Render and Neon (free), with a GitHub Pages front page.** §10 rules out Render for real polls because its logs may hold member links. That is accepted for the demo only, and its front page says so. Never run a real group's poll on it.
+- **One process.** `python -m app.serve --migrate --with-worker` updates the database and runs the worker in a thread, for hosts with no free background workers.
+- **Visitors behind the proxy** are told apart by the header named in `FAIRTAKE_CLIENT_IP_HEADER`. Render's docs don't say which header to trust; `CF-Connecting-IP` is used, and must be checked once it is live. The first entry of `X-Forwarded-For` can be faked. The daily limit doesn't depend on any of this.
+- **The image** (`Dockerfile`, `.dockerignore`) holds only the app, pipeline and schema: no evaluation sets or answer keys.
+- **Front page** (`front_page/`): a static page built from the finished sample with the app's own view model and styles. It asks `/healthz` until the demo is awake, for at most three minutes.
+- **Hosting: Render and Neon (free), with a GitHub Pages front page.** Setup: `docs/hosting-the-demo.md`. §10 rules out Render for real polls because its logs may hold member links. That is accepted for the demo only, and its front page says so. Never run a real group's poll on it.

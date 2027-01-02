@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session, sessionmaker
@@ -29,7 +29,7 @@ from app.logs import access_log_middleware
 from app.members import poll_for_group_link, request_link
 from app.organiser_web import add_organiser_routes
 from app.polls import is_accepting, is_full, normalise_email, responses_so_far
-from app.ratelimit import RateLimiter
+from app.ratelimit import RateLimiter, client_of
 from app.report_view import details_view, load_report, simple_view
 from app.responses import LinkState, Outcome, open_link, submit
 from app.settings import AppSettings
@@ -89,7 +89,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     @app.middleware("http")
     async def headers_and_limits(request: Request, call_next):
         path = request.url.path
-        client = request.client and request.client.host
+        client = client_of(request, settings.client_ip_header)
         if path.startswith("/r/"):
             allowed = limiter.allow(client)
         elif path.startswith("/join/"):
@@ -121,6 +121,11 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
         return response
 
     app.middleware("http")(access_log_middleware)
+
+    @app.get("/healthz")
+    def healthz():
+        """Is the app up? Says nothing else. Any site may ask: the demo's front page waits for it (front_page/)."""
+        return PlainTextResponse("ok", headers={"Access-Control-Allow-Origin": "*"})
 
     # -- pages for addresses that don't exist and for errors ------------------
 

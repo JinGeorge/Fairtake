@@ -6,10 +6,10 @@ Last updated: 2027-01-02. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** demo mode for recruiters, on the branch `app/demo-mode` (2027-01-02), see Done. Not hosted yet.
+- **Just finished:** demo mode, and everything needed to host it for free, on the branch `app/demo-mode` (2027-01-02), see Done. Not online yet.
 - **Now:** the project owner reviews the redesign and keeps testing the app locally. Fix what they find.
 - **README rewritten (2027-01-02)** for the new design and features, with four new screenshots. The report shown is saved output from the fresh test set (w2, run 1), so no LLM calls were needed.
-- **Next: host the demo for free** (app spec §14; replaces the static-only plan). Left to do: package the app for Render with a Neon database, read the visitor's address from the proxy so limits count visitors separately, set `base_url` from the environment, and make the GitHub Pages front page that wakes the app. The owner creates the accounts and enters the secrets.
+- **Next: put the demo online.** Merge `app/demo-mode`, then the owner follows `docs/hosting-the-demo.md` (OpenAI key, Neon, Render, GitHub Pages). Afterwards, check that visitors are counted apart, and add the address to the README.
 - **On hold (owner's choice, 2026-12-30): roadmap item 9, a pilot with a real group.**
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
 - **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
@@ -119,6 +119,8 @@ To start the next step, open a new chat in this folder and type **start next ste
 
 - **Demo mode (2027-01-02):** `FAIRTAKE_DEMO=true` gives each visitor a temporary workspace with two sample polls, their made-up answers, and limits on analyses (app spec §14, migration `0007`). `app.serve --with-worker` runs the worker in the web process.
   - **Live check** (once, `gpt-6-luna`, poll 3): allow 28, restrictions 9, ban 1, other 2. The intended split is 32 / 6 / 2, so the leading view was right and the counts were up to 4 off.
+- **Hosting for the demo (2027-01-02):** `Dockerfile`, `render.yaml`, the front page (`front_page/`, published by `.github/workflows/front-page.yml`) and the setup guide. `requirements-app.txt` holds what the app needs, without the evaluation packages.
+  - **Checked** in a container held to Render's free limits (0.1 CPU, 512 MB): starts in 34 seconds, pages in under a second, one live analysis of poll 3 in 36 seconds (27 / 10 / 2, other 1), about 115 MB of memory. The front page noticed the container waking. Not checked: Render, Neon and GitHub Pages themselves.
 
 ## Roadmap
 

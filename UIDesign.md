@@ -163,4 +163,4 @@ An organiser's polls are numbered as they are created (`polls.number`). `poll_lo
 ## 10. Change log
 
 - **2027-01-02:** first version. All pages redesigned.
-- **2027-01-02:** public demo: `.demo-bar`, the front page and the made-up answers page.
+- **2027-01-02:** public demo: `.demo-bar`, the front page and the made-up answers page. Also the static front page (`front_page/`), which uses the same stylesheet and macros.

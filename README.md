@@ -131,7 +131,7 @@ For polls that use email addresses, the worker sends the member links. With the 
 
 To send real emails, set `email_backend: smtp` in `config.yaml` and the `FAIRTAKE_SMTP_*` values in `.env` (see `.env.example`). The mail server must support STARTTLS, usually on port 587.
 
-**Demo mode:** set `FAIRTAKE_DEMO=true` in `.env` and start the app with `python -m app.serve --with-worker`. Visitors then get a temporary workspace with sample polls, with no sign-in and no emails.
+**Demo mode:** set `FAIRTAKE_DEMO=true` in `.env` and start the app with `python -m app.serve --with-worker`. Visitors then get a temporary workspace with sample polls, with no sign-in and no emails. To host it for free, see [docs/hosting-the-demo.md](docs/hosting-the-demo.md).
 
 ## Tests and evaluation
 
@@ -154,6 +154,7 @@ This runs the evaluation on the five development polls and does call the LLM. Th
 | `app/` | Web app: organiser pages, member invites, response form, reports, encryption, worker |
 | `pipeline/` | The analysis: grouping, counting, writing, checks |
 | `schema/` | Report format |
+| `front_page/` | The demo's static front page |
 | `eval/`, `baseline/` | Scoring, and the versions compared |
 | `evalset/` | Development polls |
 | `evalset_unseen/`, `evalset_unseen2/`, `evalset_unseen3/` | The three locked test sets, in the order of the results table |

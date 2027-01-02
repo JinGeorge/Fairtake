@@ -1,25 +1,10 @@
-# LLM providers (the active one is chosen in config.yaml)
-openai             # OpenAI, and any OpenAI-compatible endpoint via llm.base_url
-anthropic          # optional second adapter
-python-dotenv      # load API keys from .env
-pydantic           # report and LLM output schemas
-pyyaml             # config.yaml
+-r requirements-app.txt  # the web app and the pipeline
 
-# Web app (Fairtake_app.md)
-sqlalchemy>=2      # database models and sessions
-alembic            # migrations
-cryptography       # AES-GCM envelope encryption of responses
-psycopg[binary]    # Postgres driver
-fastapi            # web routes
-uvicorn            # web server (python -m app.serve)
-jinja2             # server-rendered, autoescaped templates
-python-multipart   # form parsing
-httpx              # FastAPI's test client
-
-# Evaluation
+# Evaluation and tests
 numpy
 scipy              # Hungarian matching for stance alignment
 scikit-learn       # F1, Cohen's kappa
+httpx              # FastAPI's test client
 pytest             # unit tests for deterministic code
 
 # No embeddings library is needed for the stance-coding design (v2.2).
