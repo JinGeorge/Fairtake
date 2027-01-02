@@ -122,3 +122,12 @@ app:
   member_link_requests_per_hour: 5  # times one address can ask for its link through a group link; in memory only
   # Retention (app spec §4)
   retention_days: 14         # responses and the data key are shredded this long after the first report (or after closing, if never analysed)
+  # Public demo (app spec §14): used only when FAIRTAKE_DEMO is on. No emails are sent.
+  demo:
+    workspace_hours: 24        # a visitor's workspace, with its polls and answers, is deleted after this long
+    max_workspaces: 200        # at one time, over all visitors
+    workspaces_per_hour: 5     # per client; counted in memory only
+    max_polls: 8               # per workspace, with the two sample polls
+    max_links: 40              # member links per poll
+    analyses_per_workspace: 5  # with re-runs and retries
+    analyses_per_day: 100      # over all visitors (UTC day); about $0.20 at $0.002 each

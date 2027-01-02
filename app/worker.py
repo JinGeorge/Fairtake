@@ -1,6 +1,6 @@
 """The Analyse worker (app spec §7, §10): ``python -m app.worker``.
 
-Each round it:
+Each round it first deletes expired demo workspaces (``app.demo``), then:
 1. closes open polls whose closing time has passed;
 2. fails running jobs whose worker died, so they can be retried;
 3. shreds polls past their retention time (``app.retention_days``);
@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import threading
 import time
 
 from sqlalchemy import Engine
@@ -31,6 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.analyse import claim_next_job, fail_orphaned_jobs, release_job, run_job
 from app.auth import prune_organisers
 from app.db import make_engine, make_sessionmaker
+from app.demo import delete_expired_workspaces
 from app.email import OpenMail, make_open_mail
 from app.members import send_due
 from app.polls import close_expired_polls
@@ -49,12 +51,15 @@ def run_once(engine: Engine, sessions: sessionmaker[Session], settings: AppSetti
              open_mail: OpenMail | None = None) -> bool:
     """One round. Returns True if a job was run."""
     with sessions() as session:
+        expired = delete_expired_workspaces(session)
         closed = close_expired_polls(session)
         orphaned = fail_orphaned_jobs(session)
         shredded = shred_due(session, settings.config.app.retention_days)
         pruned = prune_organisers(session)
         sent, given_up = send_due(session, settings.master_key, settings.config.app,
                                   open_mail or make_open_mail(settings))
+    if expired:
+        log.info("deleted %d expired demo workspaces", expired)
     for poll_id in closed:
         log.info("closed poll %s", poll_id)
     for job_id in orphaned:
@@ -92,6 +97,24 @@ def run_worker(settings: AppSettings, *, once: bool = False) -> None:
                 time.sleep(interval)
     finally:
         engine.dispose()
+
+
+def start_in_background(settings: AppSettings, retry_s: float = 10.0) -> threading.Thread:
+    """Run the worker inside the web process, for a host with no separate worker (``app.serve --with-worker``).
+
+    An error (the database waking up, for example) ends the round, not the worker.
+    """
+    def loop() -> None:
+        while True:
+            try:
+                run_worker(settings)
+            except Exception as e:  # noqa: BLE001 - type only: a message could hold response text
+                log.warning("worker stopped: %s; starting again", type(e).__name__)
+                time.sleep(retry_s)
+
+    thread = threading.Thread(target=loop, name="worker", daemon=True)
+    thread.start()
+    return thread
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,0 +1,92 @@
+{% import "_ui.html" as ui with context %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src {{ demo_url }}; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Fairtake turns anonymous answers into one fair report. The AI reads and sorts; code does the counting.">
+  <meta name="theme-color" content="#ffffff">
+  <title>Fairtake: ask your group, hear every view</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+  <script src="wake.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="bar-top">
+    <span class="wordmark">Fairtake</span>
+    <nav class="nav" aria-label="Project"><a href="https://github.com/JinGeorge/Fairtake">GitHub</a></nav>
+  </header>
+  <main class="page" id="main">
+    <div class="split">
+      {% call ui.block(look) %}<h1>Ask your group. Hear every view.</h1>{% endcall %}
+      <div class="split-body centred flow">
+        <p class="lead">Fairtake collects anonymous answers in people's own words and turns them into one fair report.</p>
+        <p>AI summaries tend to skip small minorities and misjudge close results. Here the AI only reads, sorts and describes the answers. Ordinary code does all the counting.</p>
+        <p><a class="button" href="{{ demo_url }}/">Open the live demo</a></p>
+        <p class="help" role="status" data-wake="{{ demo_url }}">The demo sleeps when nobody is using it, and can take a minute or two to open.</p>
+        <p class="help">No account or email needed. Run the AI analysis yourself, or make your own poll.</p>
+      </div>
+    </div>
+
+    <section class="report-part" aria-labelledby="example">
+      <h2 id="example">A real report, from made-up answers</h2>
+      <p class="prose">This is what Fairtake wrote about 42 made-up answers to a swimming club's question. It was chosen because it is close. Views held by one person still appear.</p>
+    </section>
+    <div class="run-line">
+    {% call ui.block(sample_look, wide=True, foot=view.respondents_line) %}
+      <p class="kicker">Poll report</p>
+      <h3 class="{{ ui.size(view.question) }}">{{ view.question }}</h3>
+    {% endcall %}
+    </div>
+    {% for sub in view.sub_issues %}
+      <section class="report-part">
+        <p class="result">{{ sub.result }}</p>
+        <ul class="views">{% for bar in sub.bars %}{{ ui.view(bar) }}{% endfor %}</ul>
+        {% if sub.other_line %}<p class="help">{{ sub.other_line }}</p>{% endif %}
+        {% if sub.shared %}
+          <div class="notice">
+            <h3>Shared across views</h3>
+            <ul class="shared">{% for point in sub.shared %}<li>{{ point.point }}{% if point.who %}<span class="who">{{ point.who }}</span>{% endif %}</li>{% endfor %}</ul>
+          </div>
+        {% endif %}
+        {% if view.certainty_line %}<p class="help">{{ view.certainty_line }}</p>{% endif %}
+        {% call ui.more("Read all " ~ answers|length ~ " answers and judge it yourself") %}
+          <p>You can read these only because they are made up. In a real poll no page shows them, not even to the organiser.</p>
+          <ul class="sample-answers">{% for text in answers %}<li>{{ text }}</li>{% endfor %}</ul>
+        {% endcall %}
+      </section>
+    {% endfor %}
+
+    <div class="cards cards-half report-end">
+      <section class="card">
+        <h2>How it works</h2>
+        <ol>
+          <li>People answer one open question through single-use links.</li>
+          <li>The AI sorts each answer into a view and describes the views.</li>
+          <li>Code counts, decides what is a majority, and blocks quotes from the answers.</li>
+          <li>A last AI check looks for details that could identify someone.</li>
+        </ol>
+      </section>
+      <section class="card">
+        <h2>How well it works</h2>
+        <p>In the newest test, on 6 polls analysed 3 times each, every minority view was found and no names or home numbers reached a report.</p>
+        <p>It called the size of the majority correctly in 14 of 21 cases, which failed the target. Most misses were one level too low, so reports now lead with exact counts.</p>
+        <p class="help">All test answers were made up, and no real group has used Fairtake yet.</p>
+      </section>
+      <section class="card tint">
+        <h2>Built with</h2>
+        <p>Python, FastAPI, Postgres and plain CSS, with answers encrypted in the database. It has its own evaluation harness, which compares it with a single strong AI prompt.</p>
+        <p><a href="https://github.com/JinGeorge/Fairtake">Code, tests and full results on GitHub</a></p>
+      </section>
+      <section class="card tint">
+        <h2>About the demo</h2>
+        <p>Each visitor gets a separate workspace that is deleted after about a day. The demo sends no emails and limits how many analyses can run.</p>
+        <p>Please don't enter real names or private information.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="foot">Anonymous feedback, fairly summarised.</footer>
+</body>
+</html>

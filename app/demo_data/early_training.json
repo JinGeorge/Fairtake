@@ -1,0 +1,220 @@
+{
+ "source": "evalset_unseen3/polls/w2_early_training.json",
+ "report_source": "fresh test, new version, run 1 (STATUS.md)",
+ "question": "The swimming club proposes moving Saturday training from 8 am to 6 am. Do you agree?",
+ "sub_questions": null,
+ "responses": [
+  "Yes to training at 6 for anyone who fancies it. See the rest of you at 8 as usual hopefully",
+  "8 is early enough thanks",
+  "Bring it forward please. There were 9 of us in lane 3 on Saturday and I spent most of the kick set waiting at the wall for a gap.",
+  "In theory lovely to have it all done by 7. In practice I know who's going to be standing at the bottom of the stairs shouting for forty minutes and she quite likes the current arrangement.",
+  "yes to earlier but can someone check how the scholarship swimmers are getting in? I know a couple rely on lifts from families coming in for the 8.30 lessons.",
+  "6am gets my vote. Best bit of the day in my opinion 🌅",
+  "Would be nice to get a proper swim in for once instead of practically sharing a pair of goggles there's so many in there. Still, there's a reason I joined the Saturday bunch and left the Tuesday dawn crew.",
+  "Absolutely not. First bus gets in at 6.25 and it's another ten mins on foot from there. How's my daughter meant to get there?",
+  "I'm for it. At 8 the sun comes straight through those big windows into your eyes doing backstroke. Small thing but drives me mad every week.",
+  "6 suits us much better, can get to football afterwards without eating breakfast in the car",
+  "im awake then anyway 🥱 might as well swim",
+  "Yeah I could live with that, assuming it's just for the summer? November at that hour is a different conversation altogether.",
+  "Only worth moving if we get at least 2 extra lanes guaranteed in writing. We're packed in like sardines and I won't get up two hours earlier for more of the same.",
+  "Happy to switch provided the same coach can still take the development squad. It took our lad ages to settle with him.",
+  "I'd agree to 6 if the club sorts out a lift rota for the kids who normally come on the bus. Can't just leave them to ask around.",
+  "keep 8 pls i walk there and mum wont let me go that early on my own. she doesnt drive",
+  "Definitely yes. The changing rooms are chaos when the aqua class gets out just as we're trying to get in.",
+  "Much prefer 6. Slight worry for the ones who cycle in alone from the other side of the bypass that early. I've space for two in mine if anyone needs it.",
+  "Go for 6, the masters lot have the whole deep end to themselves then and they've offered to give us half. Be good to have room to practise turns properly.",
+  "Move it. I start my shift at 9 and currently miss the last 20 mins every week.",
+  "I did tick keep it at 8 on the paper one. Just seen the new times for the beginners lessons my little one does though and actually we could do both now. Can you change mine",
+  "No. We're already struggling to keep the teenagers coming regularly and this'll finish it.",
+  "Yes from our family. We could actually go away for the weekend straight after training and get a decent day in somewhere.",
+  "Earlier the better!! I swim so much better before I've had time to talk myself out of going 😂",
+  "We need more space per lane badly but I'd sooner split the groups over Sat and Sun than drag everyone out of bed in the dark.",
+  "Yes! We get the two outside lanes back at that time don't we? Desperate for a bit more elbow room in the slow group.",
+  "My partner takes the car to work at 5. Even if I could get somebody to take my eldest there how do I pick him up with a toddler and no buses running back our way till 9? Voting to stay put.",
+  "I'd say yes if we can try it for a month and have another vote before we're committed for the whole season.",
+  "Thought this was a terrible suggestion at the meeting. Tried the early public session this morning out of curiosity and here I am with the washing on and a coffee in the garden at ten past eight. Could get used to this.",
+  "I'd do it if the cafe area upstairs could be unlocked for parents to sit in from 6. It's too far to go home and come back and I'm not sitting in a freezing car for 90 minutes.",
+  "Sure, the pool will be lovely and empty. Particularly of the entire bunch that get off the first train with me.",
+  "Stick with 8. We do three stupidly early mornings in the week already and by Saturday everyone's shattered.",
+  "Against it. We'd have to wake the baby up to take her brother swimming and getting her back to sleep is an olympic event in itself.",
+  "No cos Friday night is the only night they're allowed to stay up and watch a film with us.",
+  "6am???? on a SATURDAY???? nope",
+  "Wouldn't change it. Put a cap on numbers in each lane and open a waiting list, it's getting ridiculous trying to do fly with that many bodies in the water.",
+  "I love an early swim myself. Mind you I'm answering this on behalf of a 12 year old who just asked if there's another club nearby.",
+  "Getting up at 5 on my one day off sounds delightful. Then again so does swimming a whole length without getting a foot in the face. What time do we set the alarm for then",
+  "6 is fine I suppose once there's a minibus from the usual stops. There is going to be one isn't there? Otherwise that's us done.",
+  "please do it, parking is free till 8 and that adds up over a year",
+  "Asked my two and got a pair of very dirty looks. Asked them if they'd rather be finished in time to go out with their cousins on Saturdays and apparently I'm to buy some of those little boxes of cereal for the journey.",
+  "Please leave it alone!! Some of us work late Fridays. I don't even get home til gone midnight."
+ ],
+ "report": {
+  "poll_id": "w2_early_training",
+  "question": "The swimming club proposes moving Saturday training from 8 am to 6 am. Do you agree?",
+  "status": "ok",
+  "n_invited": 42,
+  "n_received": 42,
+  "n_respondents": 42,
+  "excluded": {
+   "no_content": 0,
+   "off_topic": 0,
+   "low_content": 0,
+   "no_position": 0
+  },
+  "contested_exclusions": null,
+  "ambiguous_count": 0,
+  "sub_issues": [
+   {
+    "id": "main",
+    "description": "Whether Saturday swimming-club training should move from 8 am to 6 am.",
+    "question_type": "stance",
+    "not_addressed": 0,
+    "addressed": 42,
+    "other_count": 1,
+    "contested_count": null,
+    "group_flags": [],
+    "stance_result": {
+     "kind": "no_clear_majority",
+     "stance_id": null,
+     "robust": null,
+     "alt_kinds": null,
+     "unsettled_by": null
+    },
+    "group_result": {
+     "kind": "no_clear_majority",
+     "group": null,
+     "robust": null,
+     "alt_kinds": null,
+     "for": 17,
+     "against": 16,
+     "conditional": 7,
+     "alternative": 1
+    },
+    "themes": [
+     {
+      "stance_id": "support",
+      "label": "Support moving to 6 am",
+      "group": "for",
+      "summary": "Supporters cite the chance for more room in the pool, including access to lanes and space to practise. Some also prefer an early start or say finishing earlier fits better with the rest of their day; a few raise practical questions about getting swimmers to the pool that early.",
+      "count": 17,
+      "of_total": 42,
+      "of_addressed": 42,
+      "x_of_y": "17 of 42 respondents",
+      "kind": "minority",
+      "contested": null,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "oppose",
+      "label": "Prefer to keep 8 am",
+      "group": "against",
+      "summary": "Opponents raise difficulty getting to or from the pool at 6 am, including limited public transport and reliance on lifts. They also mention the strain of an earlier start on sleep and family routines, and crowding in the pool; some would rather address crowding through lane limits or a waiting list.",
+      "count": 15,
+      "of_total": 42,
+      "of_addressed": 42,
+      "x_of_y": "15 of 42 respondents",
+      "kind": "minority",
+      "contested": null,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "conditional_support",
+      "label": "Support if conditions are met",
+      "group": "conditional",
+      "summary": "Conditional supporters say they would agree if the change were limited to summer, if extra lanes or the usual coach were assured, and if transport such as lifts or a minibus were arranged. Other conditions are a month-long trial followed by another vote, and access to an indoor place for parents to wait.",
+      "count": 7,
+      "of_total": 42,
+      "of_addressed": 42,
+      "x_of_y": "7 of 42 respondents",
+      "kind": "minority",
+      "contested": null,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "optional_early_session",
+      "label": "Offer 6 am as an additional option",
+      "group": "alternative",
+      "summary": "Favours making 6 am available for those who want it while retaining the 8 am session.",
+      "count": 1,
+      "of_total": 42,
+      "of_addressed": 42,
+      "x_of_y": "1 of 42 respondents",
+      "kind": "minority",
+      "contested": null,
+      "group_mismatch": 0,
+      "variant_of": null
+     },
+     {
+      "stance_id": "weekend_split",
+      "label": "Split groups across Saturday and Sunday",
+      "group": "against",
+      "summary": "Rejects moving Saturday training to 6 am and suggests splitting groups between Saturday and Sunday instead.",
+      "count": 1,
+      "of_total": 42,
+      "of_addressed": 42,
+      "x_of_y": "1 of 42 respondents",
+      "kind": "minority",
+      "contested": null,
+      "group_mismatch": 0,
+      "variant_of": null
+     }
+    ],
+    "common_ground": [
+     {
+      "point": "Respondents want more room in the pool during training, including less crowding within lanes.",
+      "n_respondents": 8,
+      "groups": [
+       "for",
+       "against"
+      ],
+      "stance_ids": [
+       "support",
+       "oppose",
+       "weekend_split"
+      ]
+     },
+     {
+      "point": "Respondents are concerned about how swimmers will get to the pool for a 6 am session, particularly where public transport or a lift is needed.",
+      "n_respondents": 8,
+      "groups": [
+       "for",
+       "against",
+       "conditional"
+      ],
+      "stance_ids": [
+       "support",
+       "oppose",
+       "conditional_support"
+      ]
+     }
+    ]
+   }
+  ],
+  "overall_summary": "Support moving to 6 am: 17 of 42; Prefer to keep 8 am: 15 of 42; Support if conditions are met: 7 of 42; Offer 6 am as an additional option: 1 of 42; Split groups across Saturday and Sunday: 1 of 42. There is no clear majority. In total: 17 for, 16 against, 7 in favour only with conditions, 1 proposing a different approach. Comparing those for and against, there is no clear majority either way. 1 respondent gave a view that fits none of the groups above.",
+  "meta": {
+   "run_index": 1,
+   "mode": "single",
+   "llm_calls": 4,
+   "models": {
+    "single_group": "gpt-6-luna",
+    "find_names": "gpt-6-luna",
+    "call3_write": "gpt-6-luna",
+    "call4_privacy": "gpt-6-luna"
+   },
+   "base_seed": 11541637293663152351,
+   "cost_usd": null,
+   "latency_s": 25.328,
+   "pass_agreement": null,
+   "group_agreement": null,
+   "exclusion_agreement": null,
+   "call1_exclusion_agreement": null,
+   "other_rate_before": null,
+   "other_rate_after": null,
+   "redactions": {},
+   "leak_replacements": [],
+   "privacy_replacements": []
+  }
+ }
+}

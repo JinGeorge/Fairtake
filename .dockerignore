@@ -1,0 +1,11 @@
+# Only what the app needs to run. Everything else stays out of the image, above all
+# .env, the evaluation sets with their answer keys, and saved results.
+*
+!app
+!pipeline
+!schema
+!config.yaml
+!alembic.ini
+!requirements-app.txt
+**/__pycache__
+**/*.pyc

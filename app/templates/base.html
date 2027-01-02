@@ -15,6 +15,7 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to the content</a>
+  {% if demo %}<p class="demo-bar">This is a demo. Don't enter real names or private information.</p>{% endif %}
   <header class="bar-top">
     {% if organiser %}
       <a class="wordmark" href="/polls">Fairtake</a>
@@ -23,9 +24,9 @@
         <button type="button" class="avatar-button" popovertarget="account" aria-label="Your account"><span aria-hidden="true">{{ organiser.email[0] }}</span></button>
       </nav>
       <div class="menu" id="account" popover>
-        <p>Signed in as {{ organiser.email }}</p>
-        {% call ui.form("/signout") %}<button type="submit">Sign out</button>{% endcall %}
-        {% call ui.form("/signout") %}<input type="hidden" name="everywhere" value="yes"><button type="submit">Sign out on every device</button>{% endcall %}
+        <p>{% if organiser.demo_expires_at %}Temporary demo workspace{% else %}Signed in as {{ organiser.email }}{% endif %}</p>
+        {% call ui.form("/signout") %}<button type="submit">{% if organiser.demo_expires_at %}Leave this workspace for good{% else %}Sign out{% endif %}</button>{% endcall %}
+        {% if not organiser.demo_expires_at %}{% call ui.form("/signout") %}<input type="hidden" name="everywhere" value="yes"><button type="submit">Sign out on every device</button>{% endcall %}{% endif %}
       </div>
     {% else %}
       <span class="wordmark">Fairtake</span>

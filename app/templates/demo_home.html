@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Demo{% endblock %}
+{% block content %}
+  <div class="split">
+    {% call ui.block(page_looks.home) %}
+      <h1>Ask your group. Hear every view.</h1>
+    {% endcall %}
+    <div class="split-body centred flow">
+      <p class="lead">Fairtake collects anonymous answers in people's own words and turns them into one fair report.</p>
+      <p>AI summaries tend to skip small minorities and misjudge close results. Here the AI only reads, sorts and describes the answers. Ordinary code does all the counting.</p>
+      {% if organiser %}
+        <p><a class="button" href="/polls">Back to your demo workspace</a></p>
+      {% else %}
+        {% call ui.form("/demo", "flow") %}<button type="submit" class="button">Try the demo</button>{% endcall %}
+        <p class="help">No account or email needed. You get your own workspace, which is deleted after {{ hours }} hours.</p>
+      {% endif %}
+      <div class="notice">
+        <h2>What to try</h2>
+        <ol>
+          <li>Read a finished report, and check it against the made-up answers behind it.</li>
+          <li>Run the AI analysis yourself on 40 made-up answers. It usually takes under a minute.</li>
+          <li>Make your own poll and answer it through its links.</li>
+        </ol>
+      </div>
+      <div>
+        {% call ui.more("How well it works") %}
+          <p>In the newest test, on 6 polls analysed 3 times each, every minority view was found and no names or home numbers reached a report.</p>
+          <p>It called the size of the majority correctly in 14 of 21 cases, which failed the target. Most misses were one level too low. Reports therefore lead with exact counts. All test answers were made up.</p>
+        {% endcall %}
+        {% call ui.more("How the demo differs from the real app") %}
+          <p>The demo sends no emails and limits how many analyses can run. Its hosting company may log the addresses of pages you open. The two sample polls show their answers because they are made up. In any other poll, no page shows individual answers.</p>
+        {% endcall %}
+      </div>
+      <p><a href="https://github.com/JinGeorge/Fairtake">Code and full results on GitHub</a></p>
+    </div>
+  </div>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/once.js') }}" defer></script>{% endblock %}

@@ -8,6 +8,7 @@
   {% endcall %}
 
   {% if view.run_line %}<div class="run-line"><p class="notice">{{ view.run_line }}</p></div>{% endif %}
+  {% if sample_url %}<div class="run-line"><p class="notice">The answers behind this report are made up. <a href="{{ sample_url }}">Read them and judge the report yourself</a>.</p></div>{% endif %}
   {% if view.too_few %}
     <div class="report-part">
       <p class="result">{{ view.too_few_line }}</p>

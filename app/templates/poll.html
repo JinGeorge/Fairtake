@@ -29,6 +29,14 @@
       {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
       {% if view.failed_line %}<p class="notice warm">{{ view.failed_line }}</p>{% endif %}
 
+      {% if sample_url %}
+        <section class="card tint">
+          <h2>{% if view.has_report %}Check the report yourself{% else %}A sample poll{% endif %}</h2>
+          <p>These answers are made up, so the demo can show them. In a real poll you'd never see them.</p>
+          <p><a class="button secondary" href="{{ sample_url }}">Read the made-up answers</a></p>
+        </section>
+      {% endif %}
+
       {% if view.can_publish %}
         <section class="card">
           <h2>Open the poll</h2>

@@ -9,6 +9,7 @@ from sqlalchemy import inspect, text
 
 from app.db import make_engine
 from app.models import Base
+from app.serve import migrate
 from pipeline.config import REPO_ROOT
 
 
@@ -33,6 +34,15 @@ def test_upgrade_matches_models(migrated):
         ctx = MigrationContext.configure(conn, opts={"compare_type": True})
         diff = compare_metadata(ctx, Base.metadata)
     assert diff == []
+
+
+def test_serve_can_bring_the_database_up_to_date(db_url):
+    migrate(db_url)
+    migrate(db_url)  # a second start changes nothing
+    engine = make_engine(db_url)
+    with engine.connect() as conn:
+        assert compare_metadata(MigrationContext.configure(conn), Base.metadata) == []
+    engine.dispose()
 
 
 def test_downgrade_removes_everything(migrated):

@@ -106,3 +106,14 @@ def test_error_messages_never_echo_the_key():
 @pytest.mark.parametrize("url, port", [("http://127.0.0.1:8010", 8010), ("https://fairtake.example", 8000)])
 def test_the_app_listens_on_the_port_its_links_use(url, port):
     assert default_port(url) == port
+
+
+def test_demo_is_off_by_default_and_needs_no_mail_server():
+    assert build_settings(env(), NO_CACHE).demo is False
+    s = build_settings(env(env="prod", database_url=PG, demo="true"), with_email(NO_CACHE, "console"))
+    assert s.demo is True
+
+
+def test_a_mistyped_demo_setting_refuses_to_start():
+    with pytest.raises(SettingsError, match="FAIRTAKE_DEMO"):
+        build_settings(env(demo="ture"), NO_CACHE)
