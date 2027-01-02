@@ -1,4 +1,4 @@
-"""Run the web app: ``python -m app.serve [--host 127.0.0.1] [--port N]``.
+"""Run the web app: ``python -m app.serve [--host 127.0.0.1] [--port N] [--with-worker]``.
 
 The port comes from ``app.base_url`` in config.yaml unless ``--port`` is given, so the
 links the app makes open the app itself.
@@ -18,6 +18,7 @@ import uvicorn
 from app.logs import configure_logging
 from app.main import create_app
 from app.settings import SettingsError, load_settings
+from app.worker import make_client, start_in_background
 
 
 def default_port(base_url: str) -> int:
@@ -29,6 +30,7 @@ def main() -> int:
     p = argparse.ArgumentParser(prog="python -m app.serve")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=None, help="default: the port in app.base_url")
+    p.add_argument("--with-worker", action="store_true", help="also run the worker, in this process")
     args = p.parse_args()
     configure_logging()
     try:
@@ -36,6 +38,13 @@ def main() -> int:
     except SettingsError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if args.with_worker:
+        try:
+            make_client(settings)  # a missing API key should stop the start, not every analysis
+        except Exception as e:  # noqa: BLE001
+            print(f"error: the worker can't start: {e}", file=sys.stderr)
+            return 2
+        start_in_background(settings)
     uvicorn.run(create_app(settings), host=args.host, port=args.port or default_port(settings.config.app.base_url), access_log=False,
                 log_config=None, server_header=False, date_header=False)
     return 0

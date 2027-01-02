@@ -26,6 +26,7 @@ from pipeline.config import REPO_ROOT, Settings, load_config
 ENV_VAR = "FAIRTAKE_ENV"
 DATABASE_URL_VAR = "FAIRTAKE_DATABASE_URL"
 MASTER_KEY_VAR = "FAIRTAKE_MASTER_KEY"
+DEMO_VAR = "FAIRTAKE_DEMO"
 MASTER_KEY_BYTES = 32
 SMTP_VARS = {"host": "FAIRTAKE_SMTP_HOST", "port": "FAIRTAKE_SMTP_PORT", "username": "FAIRTAKE_SMTP_USER",
              "password": "FAIRTAKE_SMTP_PASSWORD", "sender": "FAIRTAKE_SMTP_FROM"}
@@ -55,6 +56,7 @@ class AppSettings:
     master_key: bytes = field(repr=False)
     config: Settings = field(repr=False)
     smtp: SmtpSettings | None = field(default=None, repr=False)
+    demo: bool = False  # the public demo (app.demo): temporary workspaces, no sign-in, no emails
 
     @property
     def max_response_chars(self) -> int:
@@ -72,6 +74,13 @@ def parse_master_key(value: str | None) -> bytes:
     if len(key) != MASTER_KEY_BYTES:
         raise SettingsError(f"{MASTER_KEY_VAR} must decode to {MASTER_KEY_BYTES} bytes")
     return key
+
+
+def parse_demo(value: str | None) -> bool:
+    choice = (value or "").strip().lower()
+    if choice not in ("", "0", "false", "1", "true"):
+        raise SettingsError(f"{DEMO_VAR} must be true or false")
+    return choice in ("1", "true")
 
 
 def parse_smtp(environ: Mapping[str, str]) -> SmtpSettings:
@@ -93,12 +102,13 @@ def build_settings(environ: Mapping[str, str], config: Settings) -> AppSettings:
         raise SettingsError(f"{ENV_VAR} must be dev or prod")
     master_key = parse_master_key(environ.get(MASTER_KEY_VAR))
     database_url = environ.get(DATABASE_URL_VAR, "").strip()
+    demo = parse_demo(environ.get(DEMO_VAR))
     if env == "prod":
         if config.llm.cache_dir is not None:
             raise SettingsError("llm.cache_dir must be null in production (it would store response text on disk)")
         if not database_url:
             raise SettingsError(f"{DATABASE_URL_VAR} must be set in production")
-        if config.app.email_backend == "console":
+        if config.app.email_backend == "console" and not demo:  # the demo sends no emails
             raise SettingsError("app.email_backend must not be console in production "
                                 "(sign-in links would only be printed)")
     smtp = parse_smtp(environ) if config.app.email_backend == "smtp" else None
@@ -108,6 +118,7 @@ def build_settings(environ: Mapping[str, str], config: Settings) -> AppSettings:
         master_key=master_key,
         config=config,
         smtp=smtp,
+        demo=demo,
     )
 
 

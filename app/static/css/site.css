@@ -69,6 +69,7 @@ strong { font-weight: 700; }
 
 /* ---- Page frame ----------------------------------------------------------- */
 .bar-top, .page, .foot { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: var(--edge); }
+.demo-bar { padding: var(--s2) var(--edge); background: var(--ink); color: #fff; text-align: center; font-size: 1rem; font-weight: 600; }
 .bar-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: clamp(4rem, 6vw, 5.25rem); }
 .bar-top > * { margin-inline: clamp(0.5rem, 1vw, 0.75rem); }
 .page { flex: 1 0 auto; }
@@ -243,6 +244,11 @@ details.more > .inside { padding: var(--s2) 0 var(--s4); }
 .tint .meter { background: #fff; }
 .meter rect { fill: var(--ink); }
 
+/* The demo: a sample poll's made-up answers. */
+@media (min-width: 56rem) { .stay { position: sticky; top: var(--s4); } }
+.sample-answers { list-style: none; padding: 0; }
+.sample-answers li { padding: var(--s3) 0; border-top: 1px solid var(--ink); overflow-wrap: anywhere; }
+
 /* ---- New poll ------------------------------------------------------------------ */
 .steps { list-style: none; padding: 0; margin-top: var(--s5) !important; display: flex; flex-wrap: wrap; gap: var(--s3); }
 .steps li { display: flex; align-items: center; gap: var(--s3); min-height: 2.5rem; font-weight: 600; font-size: 1.125rem; }
@@ -268,6 +274,8 @@ details.more > .inside { padding: var(--s2) 0 var(--s4); }
 .choices { display: grid; gap: var(--s3); }
 .choice { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--s3); padding: 1.1rem 1.25rem; border: var(--line); border-radius: 1.4rem; cursor: pointer; }
 .choice:hover, .choice:has(input:checked) { background: var(--tint); }
+.choice:has(input:disabled) { border-style: dashed; cursor: not-allowed; }
+.choice:has(input:disabled):hover { background: none; }
 .choice .help { grid-column: 2; font-weight: 400; letter-spacing: 0; }
 .review > div { padding: var(--s4) 0; border-top: var(--line); }
 .review dt { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 1rem; }

@@ -98,6 +98,8 @@ In `_ui.html`; `base.html` imports it as `ui`.
 | `ui.error(text, id)` | A field's error, joined to it with `aria-describedby` |
 | `.card`, `.card.tint` | A part of a page with its own action; a part that only informs |
 | `.notice`, `.notice.warm`, `.notice.error` | Something to know, take care over, or fix |
+| `.demo-bar` | The notice above the header, on every page of the public demo and nowhere else |
+| `.stay` | A tinted card that stays in view beside a long list (the demo's made-up answers) |
 | `message.html` | Confirmations, closed or used links, errors. `look` picks the block |
 
 **Buttons:** `.button` is the one main action. `.secondary` is outlined, for other actions. `.quiet` is an underlined link that sits beside buttons. Put irreversible actions inside `ui.more`, or on their own page with a confirmation, never beside the main action. The exception is closing a poll when every link is used: then it is the main action.
@@ -161,3 +163,4 @@ An organiser's polls are numbered as they are created (`polls.number`). `poll_lo
 ## 10. Change log
 
 - **2027-01-02:** first version. All pages redesigned.
+- **2027-01-02:** public demo: `.demo-bar`, the front page and the made-up answers page.

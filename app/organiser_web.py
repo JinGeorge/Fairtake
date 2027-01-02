@@ -26,7 +26,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import auth, csrf
 from app.analyse import request_analyse
-from app.dashboard_view import my_polls, poll_page
+from app.dashboard_view import PollPage, format_time, my_polls, poll_page
+from app.demo import check_new_poll, count_analysis
 from app.email import Mailer
 from app.members import email_everyone, member_panel, parse_addresses, retry_failed
 from app.models import Organiser, Poll
@@ -91,6 +92,8 @@ def links_csv(links: list[str]) -> str:
 def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessionmaker[Session],
                          templates: Jinja2Templates, mailer: Mailer, secure: bool) -> None:
     cfg = settings.config.app
+    if settings.demo:
+        cfg = cfg.model_copy(update={"max_links_per_poll": min(cfg.max_links_per_poll, cfg.demo.max_links)})
     cookie = auth.cookie_name(secure)
     email_limiter = RateLimiter(cfg.signin_emails_per_hour, window_s=3600)
 
@@ -138,13 +141,23 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
         return {"all": links, "csv_href": f"data:text/csv;charset=utf-8,{quote(links_csv(links))}",
                 "csv_name": f"fairtake-links-{str(poll_id)[:8]}.csv"}
 
+    def view_of(db: Session, organiser: Organiser, poll: Poll) -> PollPage:
+        view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
+        if organiser.demo_expires_at is not None and poll.wrapped_key is not None:
+            view.retention_line = f"This demo workspace is deleted on {format_time(organiser.demo_expires_at)}."
+        return view
+
+    def sample_url(poll: Poll) -> str | None:
+        """Where a demo sample's made-up answers are shown. Nothing for any other poll."""
+        return f"/polls/{poll.id}/sample" if settings.demo and poll.demo_sample else None
+
     def poll_view(request: Request, db: Session, organiser: Organiser, poll: Poll, *,
                   error: str | None = None, status: int = 200, **extra) -> HTMLResponse:
-        view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
+        view = view_of(db, organiser, poll)
         tokens = member_tokens(settings.master_key, poll)
         members = member_panel(db, settings.master_key, cfg.base_url, poll)
         return page(request, "poll.html", {
-            "organiser": organiser, "view": view, "members": members,
+            "organiser": organiser, "view": view, "members": members, "sample_url": sample_url(poll),
             "links": link_list(poll.id, tokens) if tokens else None, "error": error, **extra}, status)
 
     def back_to(poll_id: uuid.UUID) -> RedirectResponse:
@@ -158,6 +171,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
 
     @app.get("/signin", response_class=HTMLResponse)
     def signin_form(request: Request):
+        if settings.demo:  # no accounts: the front page opens a workspace
+            return RedirectResponse("/", status_code=303)
         with sessions() as db:
             if signed_in(db, request) is not None:
                 return RedirectResponse("/polls", status_code=303)
@@ -165,6 +180,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
 
     @app.post("/signin", response_class=HTMLResponse)
     def signin_request(request: Request, email: str = Form(""), csrf_token: str = Form("")):
+        if settings.demo:
+            return RedirectResponse("/", status_code=303)
         if not csrf.is_valid(request.cookies, csrf_token, secure):
             return bad_csrf(request)
         address = normalise_email(email)
@@ -230,7 +247,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             "organiser": organiser, "values": values or {}, "error": error, "offsets": OFFSETS,
             "min_links": cfg.min_links_per_poll, "max_links": cfg.max_links_per_poll, "max_subs": cfg.max_sub_questions,
             "max_question": cfg.max_question_chars, "max_open": cfg.max_open_poll_responses,
-            "delivery": (values or {}).get("delivery", "email"), "email_now": (values or {}).get("email_now", True),
+            "delivery": "links" if settings.demo else (values or {}).get("delivery", "email"), "email_now": (values or {}).get("email_now", True),
             "min_respondents": settings.config.pipeline.min_respondents, "start_step": start_step(error)}, status)
 
     @app.get("/polls/new", response_class=HTMLResponse)
@@ -257,6 +274,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             if organiser is None:
                 return to_signin()
             try:
+                if settings.demo:
+                    check_new_poll(db, organiser.id, cfg.demo, delivery)
                 if by_email:
                     n_links, listed = None, parse_addresses(addresses)
                 elif anyone:
@@ -351,6 +370,8 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
     def poll_analyse(request: Request, poll_id: uuid.UUID, rerun_reason: str = Form(""),
                      csrf_token: str = Form("")):
         def do(db):
+            if settings.demo:
+                count_analysis(db, db.get(Poll, poll_id).owner_id, cfg.demo)
             request_analyse(db, poll_id, rerun_reason=rerun_reason or None)
         return action(request, poll_id, csrf_token, do)
 
@@ -371,7 +392,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             organiser, poll, early = _owned(db, request, poll_id)
             if early is not None:
                 return early
-            view = poll_page(db, poll, cfg.retention_days, settings.config.pipeline.min_respondents)
+            view = view_of(db, organiser, poll)
         return page(request, "poll_delete.html", {"organiser": organiser, "view": view})
 
     @app.post("/polls/{poll_id}/delete")
@@ -396,7 +417,7 @@ def add_organiser_routes(app: FastAPI, *, settings: AppSettings, sessions: sessi
             view = simple_view(load_report(row.report_json), poll.question, poll.max_responses is not None)
         return page(request, "report.html", {
             "organiser": organiser, "view": view, "number": poll.number,
-            "details_url": f"/polls/{poll_id}/report/details",
+            "details_url": f"/polls/{poll_id}/report/details", "sample_url": sample_url(poll),
             "back_url": f"/polls/{poll_id}"})
 
     @app.get("/polls/{poll_id}/report/details", response_class=HTMLResponse)

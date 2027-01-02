@@ -138,6 +138,18 @@ class EvalSettings(_Settings):
         return (REPO_ROOT / getattr(self, name)).resolve()
 
 
+class DemoConfig(_Settings):
+    """Limits of the public demo (``app.demo``). Used only when ``FAIRTAKE_DEMO`` is on."""
+
+    workspace_hours: int = Field(default=24, ge=1)
+    max_workspaces: int = Field(default=200, ge=1)
+    workspaces_per_hour: int = Field(default=5, ge=1)
+    max_polls: int = Field(default=8, ge=1)
+    max_links: int = Field(default=40, ge=1)
+    analyses_per_workspace: int = Field(default=5, ge=0)
+    analyses_per_day: int = Field(default=100, ge=0)
+
+
 class AppConfig(_Settings):
     """Web app tunables (Fairtake_app.md). Secrets live in .env, never here."""
 
@@ -163,6 +175,7 @@ class AppConfig(_Settings):
     member_link_requests_per_hour: int = Field(default=5, ge=1)
     # Retention (app spec §4).
     retention_days: int = Field(default=14, ge=1)
+    demo: DemoConfig = Field(default_factory=DemoConfig)
 
 
 class Settings(_Settings):

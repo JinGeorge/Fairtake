@@ -131,6 +131,8 @@ For polls that use email addresses, the worker sends the member links. With the 
 
 To send real emails, set `email_backend: smtp` in `config.yaml` and the `FAIRTAKE_SMTP_*` values in `.env` (see `.env.example`). The mail server must support STARTTLS, usually on port 587.
 
+**Demo mode:** set `FAIRTAKE_DEMO=true` in `.env` and start the app with `python -m app.serve --with-worker`. Visitors then get a temporary workspace with sample polls, with no sign-in and no emails.
+
 ## Tests and evaluation
 
 ```powershell

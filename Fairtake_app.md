@@ -148,8 +148,8 @@ Even the organiser can't learn whether a given person answered; they only see ho
 
 | Table | Columns | Notes |
 |---|---|---|
-| `polls` | `id` (uuid), `number` (per organiser, picks the colour), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `group_token_hash` (nullable), `max_responses` (nullable), `links_ciphertext`, `links_nonce` (nullable), `emailed_all` (bool), `created_on` (date only) | Status is one of draft, open, closed, analysing, analysed, failed |
-| `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only) | Organisers only |
+| `polls` | `id` (uuid), `number` (per organiser, picks the colour), `question`, `sub_questions` (json, nullable), `status`, `closes_at` (nullable), `n_invited`, `wrapped_key`, `owner_id`, `group_token_hash` (nullable), `max_responses` (nullable), `links_ciphertext`, `links_nonce` (nullable), `emailed_all` (bool), `created_on` (date only), `demo_sample` (nullable, §14) | Status is one of draft, open, closed, analysing, analysed, failed |
+| `organisers` | `id` (uuid), `email` (unique, lowercased), `created_on` (date only), `demo_expires_at` (nullable, §14) | Organisers only |
 | `login_tokens` | `token_hash` (unique), `organiser_id`, `expires_at`, `used` (bool) | Magic-link tokens: single use, about 15 minutes |
 | `sessions` | `id_hash`, `organiser_id`, `expires_at` | Signed-in sessions, about 30 days; deleting rows signs out everywhere |
 | `invites` | `poll_id`, `token_hash` (unique) | Unused links only: a link's row is deleted when it is used (§3). No timestamps, no response reference |
@@ -159,6 +159,7 @@ Even the organiser can't learn whether a given person answered; they only see ho
 | `share_links` | `poll_id`, `token_hash`, `revoked` (bool) | Report link; can be revoked and replaced |
 | `jobs` | `id` (uuid), `poll_id`, `status`, `stage` (nullable), `rerun_reason` (nullable), `error` (nullable), `created_at`, `started_at` (nullable), `finished_at` (nullable) | Analyse runs (§7). Status is one of queued, running, done, failed. `stage` shows progress. `error` holds an error type only, never response text |
 | `poll_events` | `poll_id`, `event`, `detail`, `created_at` | Audit log: created, opened, closed, analysed, re-run with reason, shredded. Never holds response content. |
+| `demo_usage` | `day`, `analyses` | Analyses started in the public demo each UTC day (§14) |
 
 The response count is `SELECT count(*) FROM responses WHERE poll_id = …`. `n_invited` is the number of links issued.
 
@@ -303,7 +304,7 @@ Both layers are rendered by templates from the same stored report JSON. **No LLM
 - **Now: local only, with Docker Compose** running the web app, the worker and Postgres. Email uses the console setting (§9), so no email provider is needed yet.
 - **Later: a small VPS** (for example Hetzner or DigitalOcean) running the same Compose setup, with Caddy in front for HTTPS. Caddy is configured so request logs hold neither tokens nor IP addresses, which keeps §3 true end to end.
 - **Before going live:** a domain and an email provider (SPF and DKIM); backups, kept for at most 14 days (§4), since they hold encrypted responses and wrapped data keys; a privacy notice and terms (what is stored, the 14-day deletion, responses sent to an AI provider); a check of where the server and the AI provider are located if members are in places with strict privacy laws; and the production checks from §4 (no LLM cache, no console email).
-- Platform hosts (Fly.io, Render, Railway) are not planned, because their request logs usually can't be controlled; using one would mean moving member tokens to a URL fragment (§3).
+- Platform hosts (Fly.io, Render, Railway) are not planned, because their request logs usually can't be controlled; using one would mean moving member tokens to a URL fragment (§3). The public demo is the exception (§14).
 
 **Layout:**
 
@@ -414,3 +415,17 @@ The app is built as a thin end-to-end slice, then filled out:
 12. ~~**Response length**~~ **Decided:** 1,000 characters (§10).
 13. ~~**Backup retention**~~ **Decided:** at most 14 days, so a shredded poll stays readable from a backup for at most 14 days after the shred (§4, §12).
 14. ~~**Who hands out the member links**~~ **Decided (2026-12-28):** the app can email them from the organiser's list, and a group link lets members ask for theirs; handing them out by hand stays possible (§2.1).
+
+---
+
+## 14. Public demo (decided 2027-01-02)
+
+A way to show the working app to recruiters, on free hosting. On only when `FAIRTAKE_DEMO=true`; without it none of the routes below exist. Code: `app/demo.py`, `app/demo_web.py`, `app/demo_data/`. Limits: `app.demo` in `config.yaml`.
+
+- **Workspaces.** One click on the front page makes an organiser row with no real address (`demo-…@demo.invalid`, `demo_expires_at` set), a session, and two sample polls. The worker deletes the row and everything under it after 24 hours, or at its next round if it wasn't running then.
+- **Samples.** One has its report (fresh test, poll w2, run 1); the other (dev poll 3) is ready to analyse. They are copies in `app/demo_data`, so the app never reads an eval folder.
+- **Made-up answers are shown, stored ones never are.** `/polls/{id}/sample` reads the sample file, not the database, and works only for a poll copied from a sample. §3.5 still holds for every other poll.
+- **No sign-in and no emails.** `/signin` leads to the front page, and polls that need email addresses are refused. `prod` therefore allows `email_backend: console` in the demo.
+- **Limits on AI cost:** analyses per workspace, and per day over all visitors. The daily count has its own table (`demo_usage`), so deleting a workspace can't lower it. Also limited: workspaces per visitor and in total, polls, and links per poll.
+- **One process.** `python -m app.serve --with-worker` runs the worker in a thread, for hosts with no free background workers.
+- **Hosting: Render and Neon (free), with a GitHub Pages front page.** §10 rules out Render for real polls because its logs may hold member links. That is accepted for the demo only, and its front page says so. Never run a real group's poll on it.

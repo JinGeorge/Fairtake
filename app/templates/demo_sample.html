@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Made-up answers{% endblock %}
+{% block content %}
+  {% call ui.block(poll_look(number), wide=True, foot=answers|length ~ " made-up answers") %}
+    <a class="back" href="/polls/{{ poll_id }}">← Back to the poll</a>
+    <p class="kicker">Sample poll</p>
+    {{ ui.question(question) }}
+  {% endcall %}
+  <div class="cards cards-two">
+    <section class="card tint stay" aria-labelledby="found">
+      <h2 id="found">What the report found</h2>
+      {% if report %}
+        {% for sub in report.sub_issues %}
+          {% if sub.heading %}<h3>{{ sub.heading }}</h3>{% endif %}
+          <ul>{% for bar in sub.bars %}<li><strong>{{ bar.label }}:</strong> {{ bar.x_of_y }}</li>{% endfor %}</ul>
+        {% endfor %}
+        <p><a class="button secondary" href="/polls/{{ poll_id }}/report">Read the report</a></p>
+      {% else %}
+        <p>Nothing yet. Read a few answers, then run the analysis and see whether the report is fair to them.</p>
+        <p><a class="button" href="/polls/{{ poll_id }}">Go to the analysis</a></p>
+      {% endif %}
+      <p class="help">You can read these answers only because they are made up. In a real poll no page shows them, not even to the organiser.</p>
+    </section>
+    <section class="card" aria-labelledby="answers">
+      <h2 id="answers">The answers</h2>
+      <ul class="sample-answers">{% for text in answers %}<li>{{ text }}</li>{% endfor %}</ul>
+    </section>
+  </div>
+{% endblock %}

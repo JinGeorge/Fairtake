@@ -23,6 +23,7 @@ from starlette.exceptions import HTTPException
 from app import csrf
 from app.artwork import PAGE_LOOKS, poll_look
 from app.db import make_engine, make_sessionmaker
+from app.demo_web import add_demo_routes
 from app.email import Mailer, make_mailer
 from app.logs import access_log_middleware
 from app.members import poll_for_group_link, request_link
@@ -81,6 +82,7 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
     templates.env.globals["static_url"] = static_url
     templates.env.globals["poll_look"] = poll_look
     templates.env.globals["page_looks"] = PAGE_LOOKS
+    templates.env.globals["demo"] = settings.demo  # shows the demo notice on every page
 
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
@@ -163,6 +165,9 @@ def create_app(settings: AppSettings, sessions: sessionmaker[Session] | None = N
             "title": "This link has already been used or isn't valid",
             "body": "Each link works once. If you haven't responded yet, check that you "
                     "copied the whole link, or ask the organiser for a new one."}, status_code=404)
+
+    if settings.demo:  # before the usual front page, so its "/" is the one that answers
+        add_demo_routes(app, settings=settings, sessions=sessions, templates=templates, secure=secure)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):

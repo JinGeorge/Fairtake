@@ -73,6 +73,8 @@ class Organiser(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     created_on: Mapped[date] = mapped_column(Date, default=_today)
+    # Set only for a visitor's workspace in the public demo: when it is deleted (app.demo).
+    demo_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @validates("email")
     def _lower(self, _key: str, value: str) -> str:
@@ -120,6 +122,8 @@ class Poll(Base):
     # Set for a poll with an email list or one anyone can answer (app.members).
     group_token_hash: Mapped[str | None] = mapped_column(String(HASH_LEN), nullable=True, unique=True)
     emailed_all: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The sample (app/demo_data) this demo poll was copied from: its answers are made up and may be shown.
+    demo_sample: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_on: Mapped[date] = mapped_column(Date, default=_today)
 
 
@@ -216,6 +220,15 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DemoUsage(Base):
+    """Analyses started in the public demo on one UTC day. Kept apart, so deleting a workspace can't lower it."""
+
+    __tablename__ = "demo_usage"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    analyses: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class PollEvent(Base):

@@ -6,10 +6,10 @@ Last updated: 2027-01-02. Update this file at the end of every build step, in th
 
 To start the next step, open a new chat in this folder and type **start next step**. Work happens on the `dev` branch, one commit per step, with a PR at the end of each stage (see Roadmap).
 
-- **Just finished:** every page redesigned, then open polls and links shown again, on the branch `ui-colour-blocks` (2027-01-02), see Done.
+- **Just finished:** demo mode for recruiters, on the branch `app/demo-mode` (2027-01-02), see Done. Not hosted yet.
 - **Now:** the project owner reviews the redesign and keeps testing the app locally. Fix what they find.
 - **README rewritten (2027-01-02)** for the new design and features, with four new screenshots. The report shown is saved output from the fresh test set (w2, run 1), so no LLM calls were needed.
-- **Next: a demo site for recruiters.** A static site on GitHub Pages: the problem, one eval poll's made-up responses beside its report, more reports, and the honest results. Needs a detailed plan and the owner's approval first.
+- **Next: host the demo for free** (app spec §14; replaces the static-only plan). Left to do: package the app for Render with a Neon database, read the visitor's address from the proxy so limits count visitors separately, set `base_url` from the environment, and make the GitHub Pages front page that wakes the app. The owner creates the accounts and enters the secrets.
 - **On hold (owner's choice, 2026-12-30): roadmap item 9, a pilot with a real group.**
 - **Majority calls stay a known weakness:** the strict score is still 14 of 21 on the fresh set. A better grouping prompt is the remaining option, and needs another unseen set to be confirmed.
 - **Also seen, smaller:** common-ground points sometimes ask for a whole plan that no single respondent supports (w1).
@@ -116,6 +116,10 @@ To start the next step, open a new chat in this folder and type **start next ste
   - **New poll:** three steps with a review before any email is sent; one plain form without JavaScript.
   - **Also changed:** My polls shows the real count after responses are deleted (it showed 0) and marks count-only reports "Too few responses"; wrong addresses and crashes now show a page instead of raw text.
   - **Checked:** 38 pages at 10 widths from 320 to 1920px, and again without JavaScript at 3 widths, with no overflow or text over shapes; the new-poll steps by script in the browser. Not checked: a real phone, a screen reader, or browsers other than Chrome.
+
+- **Demo mode (2027-01-02):** `FAIRTAKE_DEMO=true` gives each visitor a temporary workspace with two sample polls, their made-up answers, and limits on analyses (app spec §14, migration `0007`). `app.serve --with-worker` runs the worker in the web process.
+  - **Live check** (once, `gpt-6-luna`, poll 3): allow 28, restrictions 9, ban 1, other 2. The intended split is 32 / 6 / 2, so the leading view was right and the counts were up to 4 off.
+
 ## Roadmap
 
 The original build order is complete: the evaluation set, the pipeline and the web app MVP. This is what comes next, in order. Items 1 to 6 are done, as are item 7 (with labels by Claude, not a person), item 8 (its run failed on one check) and item 10. Each item gets its own plan and its own commit on `dev`. A PR to main comes at the end of each stage: **Better reports** (items 4 and 5), **Stronger evidence** (6, 7, 8 and 10), **Pilot** (9). Something urgent, such as a security fix, can have its own PR.
